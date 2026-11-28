@@ -3,6 +3,7 @@ import argparse,hashlib,re,struct,subprocess,tempfile
 from pathlib import Path
 from zipfile import ZipFile
 from live_patch import apply
+from native_pre_trace import apply as apply_native_pre
 HERE=Path(__file__).resolve().parent
 BASE='0cbe7761a024372a9064671064a04ab9268e8d818cd3e7fc307286c9b375ef5a'
 SIG=re.compile(r'META-INF/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC))',re.I)
@@ -23,6 +24,8 @@ def build(a,w):
     assert trace.is_file(),'expected Link trace hook class'
     trace.unlink()
     apply(pkg)
+    apply_native_pre(pkg)
+    run('python3','-m','unittest','discover','-s',HERE,'-p','test_native_pre*.py')
     for name in ('WideBridgeLog','WideBridge','WideTelemetry','WideCamera'):
         for p in pkg.glob(name+'*.smali'):
             s=p.read_text()

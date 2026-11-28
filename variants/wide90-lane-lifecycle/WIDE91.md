@@ -1,8 +1,9 @@
-# wide.91 開發建置｜高德一般版號誌候選
+# wide.91 開發建置｜高德一般版號誌候選＋原生 PRE 診斷
 
-- 基底為 SHA256 固定 wide.88，加回 wide.90 車道生命週期功能及 Link 號誌候選擴充。
-- 版本名稱 wide.91，versionCode 26110803；保留原 wide.90 發行 tag 與 APK。
-- 原始 status 2/4 推定綠/紅，其餘未知；只送 experimental_link_phase，不更動 lights 或控制欄位。現有 C4 仍顯示中性倒數。
-- App 原生 PRE 擷取為獨立實驗建置；本版不含正式 PRE 線性控制或85門檻控車修改。
-- CI 產物未簽章，不能安裝。待合法原簽章環境完成新 APK 簽署、驗證與獨立 prerelease。不可重用 wide.90 的簽章區塊。
-- 先前 commit 5c3532c 的 Android CI 已成功，版本號更新後需再次核實建置。
+- 固定 wide.88 SHA256 基底，保留 wide.90 車道生命週期功能及 Link 號誌候選。
+- wide.91 / versionCode 26110803；原 wide.90 release 不變。
+- 2/4 推定綠/紅，其餘未知，只送 experimental_link_phase；不變更 lights 或控制欄位。
+- 同一 APK 加入原生 SmartSpeed qV/wV 診斷擷取；啟用既有紀錄開關時記錄原生狀態、輸出、目標、距離、路線世代和原始速限。
+- 800 m 原生計算上限不變。道路速限嚴格 >85 的分類在離線 audit 中，不採策略目標或實際車速。未修改原生門檻，也不新增線性控制或 C4 授權。
+- 固定基底 DEX 呼叫與欄位型別已核對；17 項本機 Python 測試通過，建置時重新執行；整體 Android DEX 組裝與實機仍待驗證。
+- CI 產物未簽章，不能安裝。須原簽章環境重新簽署並核對憑證與完整 APK 後才可發行。不可重用舊簽章區塊。
