@@ -1,0 +1,23 @@
+{
+  "strict": {
+    "guide_events": 11,
+    "guide_without_road_context": 11,
+    "route_invalid": 5,
+    "source_switch": 1,
+    "unique_eligible_guides": 0,
+    "unique_optimal_guides": 0,
+    "withdrawal": 9
+  },
+  "selected_geometry_only": {
+    "eligible_status_snapshots": 12,
+    "guide_events": 11,
+    "guide_with_road_context": 7,
+    "guide_without_road_context": 4,
+    "route_valid": 5,
+    "source_switch": 1,
+    "unique_eligible_guides": 7,
+    "unique_optimal_guides": 1,
+    "withdrawal": 9
+  },
+  "note": "Locally executed reference replay on the private 2026-11-28 wide.89 archive. No raw coordinates, timestamps or archive published. Diagnostic selected-geometry mode is not a claim of full packets or absolute lane validity."
+}
