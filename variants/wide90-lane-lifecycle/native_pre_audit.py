@@ -32,10 +32,15 @@ def classify(d):
     output = speed(d.get('output_kph'))
     if target is None or output is None:
         return 'missing_speed'
-    # 85 is an observation threshold, not actual ego speed or authorization.
-    # Keep native transition identity; only classify the speed reference.
-    high = [speed(d.get(k)) for k in ('raw_limit_kph', 'corrected_limit_kph', 'previous_output_kph', 'target_kph', 'output_kph')]
-    return state + ('_high_reference' if any(v is not None and v >= HIGHWAY_KPH for v in high) else '_low_reference')
+    # Only an observed road-limit field can classify the current road.
+    # Never promote a policy target, previous output or ego speed to a road limit.
+    # Raw provider limit is not independently verified; this is observation only.
+    road = speed(d.get('raw_limit_kph'))
+    if road is None:
+        return state + '_road_limit_unknown'
+    # Future mainline limit is not separately available in this capture.
+    # Do not infer it from the recovery target.
+    return state + ('_high_reference' if road > HIGHWAY_KPH else '_low_reference')
 
 
 def review(path):
@@ -66,7 +71,7 @@ def review(path):
                         if isinstance(p, dict) and p.get('KEY_TYPE') == 10001:
                             counts['legacy_raw_10001'] += 1
                             v = speed(p.get('LIMITED_SPEED'))
-                            if v is not None and v >= HIGHWAY_KPH:
+                            if v is not None and v > HIGHWAY_KPH:
                                 counts['legacy_high_limit_only'] += 1
                     elif event.get('event') == 'speed_wire':
                         d = event.get('data')

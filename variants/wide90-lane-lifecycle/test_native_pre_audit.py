@@ -14,10 +14,16 @@ class NativeAuditTests(unittest.TestCase):
     def test_descent(self):
         self.assertEqual(classify(sample()), 'MainlineToRamp_high_reference')
     def test_ascent(self):
-        self.assertEqual(classify(sample(transition_type='RampToMainline', raw_limit_kph=60, target_kph=85)), 'RampToMainline_high_reference')
+        self.assertEqual(classify(sample(transition_type='RampToMainline', raw_limit_kph=60, target_kph=110)), 'RampToMainline_low_reference')
     def test_exact_boundary(self):
         self.assertEqual(classify(sample(raw_limit_kph=84, corrected_limit_kph=84, previous_output_kph=84)), 'MainlineToRamp_low_reference')
-        self.assertEqual(classify(sample(raw_limit_kph=85, corrected_limit_kph=84, previous_output_kph=84)), 'MainlineToRamp_high_reference')
+        self.assertEqual(classify(sample(raw_limit_kph=85, corrected_limit_kph=84, previous_output_kph=84)), 'MainlineToRamp_low_reference')
+        self.assertEqual(classify(sample(raw_limit_kph=86)), 'MainlineToRamp_high_reference')
+        self.assertEqual(classify(sample(raw_limit_kph=90)), 'MainlineToRamp_high_reference')
+    def test_output_not_road_limit(self):
+        self.assertEqual(classify(sample(raw_limit_kph=80, corrected_limit_kph=110, previous_output_kph=110, output_kph=110, target_kph=110)), 'MainlineToRamp_low_reference')
+    def test_missing_road_limit(self):
+        self.assertEqual(classify(sample(raw_limit_kph=None, corrected_limit_kph=100)), 'MainlineToRamp_road_limit_unknown')
     def test_waiting_not_transition(self):
         self.assertEqual(classify(sample(transition_type='WaitingForConfirmation')), 'native_WaitingForConfirmation')
     def test_invalid(self):
