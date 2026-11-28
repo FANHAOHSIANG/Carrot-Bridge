@@ -12,6 +12,58 @@ public final class WideLaneLive {
     private static String selected="";
     private static long epoch, lastLink=-1, path=-1, progress=-1, receipt=-1, wall=-1;
     private static JSONObject candidate;
+    private static int[] phaseCodes, phaseSeconds;
+    private static long phaseAt=-1, phaseWall=-1;
+    private static void clearPhase(){phaseCodes=phaseSeconds=null;phaseAt=phaseWall=-1;}
+    private static int phaseInt(Object n,int max){
+        long v=id(n);return v>=0&&v<=max?(int)v:-1;
+    }
+    private static void capturePhase(JSONObject data,long at,long stamp)throws JSONException{
+        clearPhase();
+        if(data==null||phaseInt(data.opt("eventType"),100000)!=26035||path<0||!fresh(progress,at))return;
+        JSONArray infos=data.optJSONArray("commonInfos");
+        if(infos==null||infos.length()==0||infos.length()>32)return;
+        java.util.ArrayList<Integer> codes=new java.util.ArrayList<>(), secs=new java.util.ArrayList<>();
+        for(int i=0;i<infos.length();i++){
+            JSONObject info=infos.optJSONObject(i);
+            JSONArray states=info==null?null:info.optJSONArray("statusInfos");
+            if(states==null||states.length()>16)return;
+            for(int j=0;j<states.length();j++){
+                JSONObject row=states.optJSONObject(j);
+                if(row==null)return;
+                int remain=phaseInt(row.opt("remainTime"),999);
+                if(remain<1)continue;
+                if(codes.size()>=128)return;
+                // Keep all same-countdown candidates, including unsupported actions.
+                int raw=phaseInt(row.opt("status"),255);
+                codes.add(phaseInt(row.opt("mainAction"),255)==8?raw:-1);secs.add(remain);
+            }
+        }
+        phaseCodes=new int[codes.size()];phaseSeconds=new int[secs.size()];
+        for(int i=0;i<codes.size();i++){phaseCodes[i]=codes.get(i);phaseSeconds[i]=secs.get(i);}
+        phaseAt=at;phaseWall=stamp;
+    }
+    private static JSONObject decoratePhase(JSONObject value,Map stamps){
+        if(value==null)return null;
+        try{
+            JSONObject out=new JSONObject(value.toString());out.remove("experimental_link_phase");
+            long now=SystemClock.elapsedRealtime(),w=System.currentTimeMillis();
+            if(!"com.autonavi.minimap".equals(selected)||!"amap_link".equals(out.optString("source"))
+                ||!Boolean.TRUE.equals(out.opt("visible"))||!fresh(progress,now)||phaseAt<0||phaseWall<=0
+                ||w<phaseWall||w-phaseWall>=WideLinkPhasePreview.MAX_AGE_MS)return out;
+            Object ts=stamps==null?null:stamps.get("traffic_signal");
+            if(!(ts instanceof Long)||w<(Long)ts||w-(Long)ts>=WideLinkPhasePreview.MAX_AGE_MS)return out;
+            JSONObject counter=out.optJSONObject("ui_counter");
+            int remain=counter==null?-1:phaseInt(counter.opt("remain_sec"),999);
+            int raw=WideLinkPhasePreview.match(phaseCodes,phaseSeconds,remain,now-phaseAt,(Long)ts-phaseWall);
+            if(raw<0)return out;
+            out.put("experimental_link_phase",new JSONObject().put("version",1).put("scope","display_preview_only")
+                .put("status_raw",raw).put("phase_candidate",WideLinkPhasePreview.phase(raw))
+                .put("color_verified",false).put("control_input",false)
+                .put("generated_at_ms",phaseWall).put("remain_sec",remain));
+            return out;
+        }catch(Exception invalid){return value;}
+    }
     private static long lastDiagnostic=-1;
     private static String diagnosticState="";
     private static void trace(String state,long now){
@@ -26,9 +78,9 @@ public final class WideLaneLive {
     private static void clear(){candidate=null;receipt=wall=-1;}
     private static void clearAuto(){clear();autoAt=autoSeg=autoTotal=autoRemain=autoPoint=-1;}
     public static synchronized void select(String name){
-        selected=name==null?"":name;epoch=0;lastLink=path=progress=-1;clearAuto();
+        selected=name==null?"":name;epoch=0;lastLink=path=progress=-1;clearAuto();clearPhase();
     }
-    public static synchronized void reset(long next){epoch=next>0?next:0;lastLink=path=progress=-1;clear();}
+    public static synchronized void reset(long next){epoch=next>0?next:0;lastLink=path=progress=-1;clear();clearPhase();}
     public static synchronized void invalidate(){reset(0);}
     private static boolean fresh(long time,long now){return time>=0&&now>=time&&now-time<TTL;}
     private static long id(Object n){
@@ -74,12 +126,13 @@ public final class WideLaneLive {
         if(!"com.autonavi.minimap".equals(selected)||e<=0||e!=epoch||at<0||at<lastLink||!fresh(at,SystemClock.elapsedRealtime())||stamp<=0)return;
         lastLink=at;
         try{
-            if(type==1||type==2||type==3||type==19||type==20||type==100||type==200){path=progress=-1;clear();return;}
+            if(type==1||type==2||type==3||type==19||type==20||type==100||type==200){path=progress=-1;clear();clearPhase();return;}
             if(type==4){
                 long p=id(data==null?null:data.opt("pathID"));
-                if(p<0||p!=path)clear();
+                if(p<0||p!=path){clear();clearPhase();}
                 path=p;progress=p<0?-1:at;return;
             }
+            if(type==12){capturePhase(data,at,stamp);return;}
             if(type!=14)return;
             clear();
             if(path<0||!fresh(progress,at))return;
@@ -88,6 +141,7 @@ public final class WideLaneLive {
         }catch(Exception invalid){clear();}
     }
     public static synchronized JSONObject decorate(String stream,JSONObject value,Map stamps){
+        if("traffic_signal".equals(stream))return decoratePhase(value,stamps);
         if(!"guidance_current".equals(stream)||value==null)return value;
         try{
             JSONObject out=new JSONObject(value.toString());out.remove(FIELD);
