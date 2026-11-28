@@ -16,3 +16,10 @@ Auto broadcast KEY_TYPE 10001: ICON 5/NEW_ICON 5 appeared 383 times with a nonem
 The 2026-11-29 C4 archive (10 segments) SHA-256 matches its manifest: 67f8405cf8740b9ae6f897ec95dd9ea8969f34470b0bfebb3e8b17fd1d40ef41. Rlog decoding was not completed (matching schema and decoding dependencies unavailable in this runtime). There is no established matching C4 receipt or lane-change outcome for these samples. The current installed APK may differ from the main repository's documented version.
 
 Do not convert slight/keep direction into an off-ramp or lane-change request without source-specific evidence. Preserve existing validated native navigation paths; unknown events remain observations only. This branch is not an APK release or vehicle-control restoration.
+
+## Upstream source and regression-test confirmation (2026-11-29)
+Pinned Navipilot source: 91d77de4fd7650ebc76c38cf4b47ede503f6d0dc (latest-snapshot at inspection).
+- https://github.com/jixiexiaoge/navipilot/blob/91d77de4fd7650ebc76c38cf4b47ede503f6d0dc/app/src/main/java/com/jixiexiaoge/drivingassist/AmapManeuver.kt
+- https://github.com/jixiexiaoge/navipilot/blob/91d77de4fd7650ebc76c38cf4b47ede503f6d0dc/app/src/test/java/com/jixiexiaoge/drivingassist/AmapManeuverTest.kt
+
+The source explicitly distinguishes Auto broadcast and mobile SDK code domains. Its test `generic bearings are not ramp or fork instructions on the wire` confirms that ordinary bearings are withheld, while the specific elevated right-exit classification is supported by the native mapping. This confirms a plausible original CP behavior; it does not prove a particular recorded maneuver occurred. The Link protocol observed in our application is not automatically equivalent to the upstream mobile SDK or Auto broadcast. Do not reuse those tables for Link without evidence. Upstream test source was inspected, not executed here. The research branch has no live behavior change or APK build.
