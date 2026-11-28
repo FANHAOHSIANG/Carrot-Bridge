@@ -1,4 +1,4 @@
-name: wide90 AMap Auto route probe build
+name: wide91 Link phase preview build
 on:
   push:
     branches: [test/wide90-lane-lifecycle]
@@ -30,14 +30,14 @@ jobs:
           curl -fL --retry 5 --retry-delay 5 --retry-all-errors https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o /tmp/json.jar
       - name: Build and test passive observation
         run: |
-          python3 variants/wide90-lane-lifecycle/build.py /tmp/base/Carrot-Bridge-wide.88.apk "$ANDROID_HOME/build-tools/35.0.0" "$ANDROID_HOME/platforms/android-35/android.jar" /tmp/apktool.jar /tmp/json.jar /tmp/Carrot-Bridge-wide.90-unsigned.apk
-          cd /tmp && sha256sum Carrot-Bridge-wide.90-unsigned.apk > wide90-unsigned-SHA256SUMS.txt
+          python3 variants/wide90-lane-lifecycle/build.py /tmp/base/Carrot-Bridge-wide.88.apk "$ANDROID_HOME/build-tools/35.0.0" "$ANDROID_HOME/platforms/android-35/android.jar" /tmp/apktool.jar /tmp/json.jar /tmp/Carrot-Bridge-wide.91-unsigned.apk
+          cd /tmp && sha256sum Carrot-Bridge-wide.91-unsigned.apk > wide91-unsigned-SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: wide90-unsigned-NOT-installable
+          name: wide91-unsigned-NOT-installable
           path: |
-            /tmp/Carrot-Bridge-wide.90-unsigned.apk
-            /tmp/wide90-unsigned-SHA256SUMS.txt
+            /tmp/Carrot-Bridge-wide.91-unsigned.apk
+            /tmp/wide91-unsigned-SHA256SUMS.txt
           if-no-files-found: error
       - name: Preserve public Android SDK signing tool for local signing
         run: |
@@ -46,7 +46,7 @@ jobs:
           cd /tmp && sha256sum apksigner.jar > apksigner-SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: wide90-public-sdk-apksigner
+          name: wide91-public-sdk-apksigner
           path: |
             /tmp/apksigner.jar
             /tmp/apksigner-SHA256SUMS.txt

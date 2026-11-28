@@ -26,7 +26,7 @@ def build(a,w):
     for name in ('WideBridgeLog','WideBridge','WideTelemetry','WideCamera'):
         for p in pkg.glob(name+'*.smali'):
             s=p.read_text()
-            if 'wide.88' in s:p.write_text(s.replace('wide.88','wide.90'))
+            if 'wide.88' in s:p.write_text(s.replace('wide.88','wide.91'))
     run('javac','--release','8','-cp',a.json,'-d',stubs,*sorted((HERE.parent/'wide88/stubs').rglob('*.java')))
     run('javac','--release','8','-cp',str(stubs)+':'+str(a.json),'-d',classes,HERE/'WideAutoObservation.java',HERE/'WideAmapLinkTrace.java',HERE/'WideLaneCandidate.java',HERE/'WideLaneLive.java',HERE/'WideLinkPhasePreview.java')
     run('javac','--release','8','-cp',str(stubs)+':'+str(a.json)+':'+str(classes),'-d',tests,HERE/'AutoChecks.java',HERE/'ObservationChecks.java',HERE/'PhaseChecks.java')
@@ -38,7 +38,7 @@ def build(a,w):
     run(*dalvik,'assemble',primary,w/'new.dex')
     with ZipFile(a.base) as z:
         manifest=z.read('AndroidManifest.xml')
-        for old,new in [('wide.88'.encode('utf-16le'),'wide.90'.encode('utf-16le')),(struct.pack('<I',26110800),struct.pack('<I',26110802))]:
+        for old,new in [('wide.88'.encode('utf-16le'),'wide.91'.encode('utf-16le')),(struct.pack('<I',26110800),struct.pack('<I',26110803))]:
             assert manifest.count(old)==1
             manifest=manifest.replace(old,new)
         changes={'classes.dex':(w/'new.dex').read_bytes(),'AndroidManifest.xml':manifest}
@@ -58,4 +58,4 @@ if __name__=='__main__':
     a=p.parse_args()
     if hashlib.sha256(a.base.read_bytes()).hexdigest()!=BASE:p.error('Expected exact signed wide.88')
     if a.output.exists():p.error('choose unused output path')
-    with tempfile.TemporaryDirectory(prefix='wide90-') as t:build(a,Path(t))
+    with tempfile.TemporaryDirectory(prefix='wide91-') as t:build(a,Path(t))
