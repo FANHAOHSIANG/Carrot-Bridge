@@ -1,0 +1,48 @@
+name: Publish verified original-signed wide91 prerelease
+on:
+  push:
+    branches: [test/wide90-lane-lifecycle]
+    paths: ['release/wide91-same-cert/**','.github/workflows/publish-wide91-original-cert.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Reconstruct exact already-signed APK from verified unsigned build and public signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/46183061978 --jq '.conclusion + " " + .head_sha' | grep -Fx 'success 1750992afc36fd16fef70954c631601c424bd809'
+          mkdir -p /tmp/unsigned /tmp/publish
+          gh run download 46183061978 --name wide91-unsigned-NOT-installable --dir /tmp/unsigned
+          cd /tmp/unsigned
+          sha256sum -c wide91-unsigned-SHA256SUMS.txt
+          cd "$GITHUB_WORKSPACE"
+          python3 release/wide91-same-cert/reconstruct.py /tmp/unsigned/Carrot-Bridge-wide.91-unsigned.apk /tmp/publish/Carrot-Bridge-wide.91.apk
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify --min-sdk-version 31 --verbose --print-certs /tmp/publish/Carrot-Bridge-wide.91.apk > /tmp/cert.txt
+          grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' /tmp/cert.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: eb0f6a44174aecf09cedc237be2ca0305ea491d47b381407d31e903acbd34b46' /tmp/cert.txt
+          "$bt/zipalign" -P 16 -c 4 /tmp/publish/Carrot-Bridge-wide.91.apk
+          cd /tmp/publish
+          echo '4cb0facca189d26c45f9c993e96f4f4bf161640aae1e3e45c3b11cf7460d017c  Carrot-Bridge-wide.91.apk' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Publish distinct prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view wide.91 >/dev/null 2>&1; then exit 1; fi
+          gh release create wide.91 /tmp/publish/Carrot-Bridge-wide.91.apk /tmp/publish/SHA256SUMS.txt --target "$GITHUB_SHA" --title 'Carrot Bridge wide.91｜號誌候選與原生 PRE 診斷' --notes-file release/wide91-same-cert/NOTES.md --prerelease --latest=false
+          gh release view wide.91 --json isPrerelease,assets,url
