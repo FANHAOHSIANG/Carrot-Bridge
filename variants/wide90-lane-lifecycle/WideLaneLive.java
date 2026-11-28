@@ -78,7 +78,7 @@ public final class WideLaneLive {
     private static void clear(){candidate=null;receipt=wall=-1;}
     private static void clearAuto(){clear();autoAt=autoSeg=autoTotal=autoRemain=autoPoint=-1;}
     public static synchronized void select(String name){
-        selected=name==null?"":name;epoch=0;lastLink=path=progress=-1;clearAuto();clearPhase();
+        selected=name==null?"":name;epoch=0;lastLink=path=progress=-1;clearAuto();clearPhase();clearNativePre();
     }
     public static synchronized void reset(long next){epoch=next>0?next:0;lastLink=path=progress=-1;clear();clearPhase();}
     public static synchronized void invalidate(){reset(0);}
@@ -108,7 +108,7 @@ public final class WideLaneLive {
             Bundle b=i.getExtras();if(b==null)return;
             Object t=b.get("KEY_TYPE");if(!(t instanceof Number))return;
             double type=((Number)t).doubleValue();
-            if(type==10019){Object state=b.get("EXTRA_STATE");if(state instanceof Number&&(((Number)state).intValue()==9||((Number)state).intValue()==25))clearAuto();return;}
+            if(type==10019){Object state=b.get("EXTRA_STATE");if(state instanceof Number&&(((Number)state).intValue()==9||((Number)state).intValue()==25)){clearAuto();clearNativePre();}return;}
             if(type==10001){autoProgress(SystemClock.elapsedRealtime(),id(b.get("CUR_SEG_NUM")),id(b.get("ROUTE_ALL_DIS")),id(b.get("ROUTE_REMAIN_DIS")),id(b.get("CUR_POINT_NUM")));return;}
             if(type!=13012)return;
             clear();
@@ -140,7 +140,32 @@ public final class WideLaneLive {
             accept(WideLaneCandidate.link(data),at,stamp);
         }catch(Exception invalid){clear();}
     }
+    // Live observation only; independent of recording and existing PRE advisory.
+    private static JSONObject nativePreSample;
+    private static long nativePreAt=-1,nativePreWall=-1;
+    private static void clearNativePre(){nativePreSample=null;nativePreAt=nativePreWall=-1;}
+    public static synchronized void nativePre(JSONObject sample){
+        if(!"com.autonavi.amapauto".equals(selected)||sample==null){clearNativePre();return;}
+        nativePreSample=sample;nativePreAt=SystemClock.elapsedRealtime();nativePreWall=System.currentTimeMillis();
+    }
+    private static JSONObject decorateNativePre(JSONObject value,Map stamps){
+        if(value==null)return null;
+        try{
+            JSONObject out=new JSONObject(value.toString());out.remove("native_pre_observation");
+            long now=SystemClock.elapsedRealtime(),wallNow=System.currentTimeMillis();
+            Object stamp=stamps==null?null:stamps.get("speed");
+            if(!"com.autonavi.amapauto".equals(selected)||nativePreSample==null||!fresh(nativePreAt,now)
+                ||nativePreWall<=0||wallNow<nativePreWall||wallNow-nativePreWall>=TTL
+                ||!(stamp instanceof Long)||wallNow<(Long)stamp||wallNow-(Long)stamp>=TTL
+                ||Math.abs((Long)stamp-nativePreWall)>MATCH)return out;
+            JSONObject item=new JSONObject(nativePreSample.toString());
+            item.put("generated_at_ms",nativePreWall).put("scope","observation_only");
+            out.put("native_pre_observation",item);
+            return out;
+        }catch(Exception invalid){return value;}
+    }
     public static synchronized JSONObject decorate(String stream,JSONObject value,Map stamps){
+        if("speed".equals(stream))return decorateNativePre(value,stamps);
         if("traffic_signal".equals(stream))return decoratePhase(value,stamps);
         if(!"guidance_current".equals(stream)||value==null)return value;
         try{

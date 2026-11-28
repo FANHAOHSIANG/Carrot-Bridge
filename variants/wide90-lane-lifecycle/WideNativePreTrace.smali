@@ -7,9 +7,6 @@
     :try_start
     if-eqz p0, :done
     if-eqz p1, :done
-    invoke-static {}, Lcom/navipilot/obf/WideBridgeLog;->recording()Z
-    move-result v0
-    if-eqz v0, :done
     new-instance v0, Lorg/json/JSONObject;
     invoke-direct {v0}, Lorg/json/JSONObject;-><init>()V
     const-string v1, "schema"
@@ -68,6 +65,10 @@
     xor-int/lit8 v3, v3, 0x1
     :reason_done
     invoke-virtual {v0, v1, v3}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
+    invoke-static {v0}, Lcom/navipilot/obf/WideLaneLive;->nativePre(Lorg/json/JSONObject;)V
+    invoke-static {}, Lcom/navipilot/obf/WideBridgeLog;->recording()Z
+    move-result v1
+    if-eqz v1, :done
     const-string v1, "amap_native_smart_speed"
     invoke-static {v1, v0}, Lcom/navipilot/obf/WideBridgeLog;->event(Ljava/lang/String;Ljava/lang/Object;)V
     :try_end
