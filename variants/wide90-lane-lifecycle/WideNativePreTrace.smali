@@ -30,6 +30,12 @@
     const-string v1, "input_distance_m"
     iget v2, p0, Lcom/navipilot/obf/qV;->d:I
     invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;I)Lorg/json/JSONObject;
+    const-string v1, "previous_output_kph"
+    iget v2, p0, Lcom/navipilot/obf/qV;->f:I
+    invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;I)Lorg/json/JSONObject;
+    const-string v1, "current_road_mentions_ramp"
+    iget-boolean v2, p0, Lcom/navipilot/obf/qV;->i:Z
+    invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
     const-string v1, "route_generation"
     iget-wide v2, p0, Lcom/navipilot/obf/qV;->g:J
     invoke-virtual {v0, v1, v2, v3}, Lorg/json/JSONObject;->put(Ljava/lang/String;J)Lorg/json/JSONObject;
