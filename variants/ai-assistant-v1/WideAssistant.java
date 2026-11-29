@@ -27,7 +27,7 @@ public final class WideAssistant {
     static Activity visibleActivity(){Activity a=visible.get();return a!=null&&!a.isFinishing()&&!a.isDestroyed()&&a.hasWindowFocus()?a:null;}
     private static final String TAG="carrot_assistant_v1";
     private static final String GPT="com.openai.chatgpt";
-    private static final String HELP="不需 Mac 或 GPT API。停車開啟全時離線聆聽，說嘿胡蘿蔔，再說導航到某地。使用 Google 搜尋、明確座標及高德手車互聯。通知可停止聆聽。開啟 GPT 或按鍵語音會停止離線麥克風。";
+    private static final String HELP="不需 Mac 或 GPT API。停車開啟全時離線聆聽，說嘿胡蘿蔔，再說導航到某地。先查台灣離線地點，找不到再用 Google 搜尋，確認座標後由高德手車互聯發送。通知可停止聆聽。開啟 GPT 或按鍵語音會停止離線麥克風。";
     public static void install(Activity a) {
         visible=new java.lang.ref.WeakReference<>(a);
         View content=a.findViewById(android.R.id.content);
@@ -90,7 +90,7 @@ public final class WideAssistant {
             case "wake":voice(a).listen();break;
             case "navigate":DestinationShare94.search(a,AssistantCommands.destination(spoken));break;
             case "gpt":openGPT(a);break;
-            case "version":message(a,"Carrot AI Assistant wide.94 候選");break;
+            case "version":message(a,"Carrot AI Assistant wide.95 候選");break;
             case "help":message(a,HELP);break;
             default:if(!fromWake)message(a,"未辨識到支援指令。"+HELP);
         }

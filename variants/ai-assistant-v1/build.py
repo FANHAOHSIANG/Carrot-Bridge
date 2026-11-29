@@ -32,7 +32,7 @@ def build(a,w):
                     if target in native and native[target]!=val:raise ValueError('dependency library collision '+target)
                     native[target]=val
     cp=':'.join(map(str,[a.androidjar,*jars]))
-    sources=['AssistantCommands.java','WideAssistant.java','Destination94.java','DestinationShare94.java','WakeService94.java']
+    sources=['AssistantCommands.java','WideAssistant.java','Destination94.java','DestinationShare94.java','WakeService94.java','LocalPoi95.java']
     run('javac','--release','8','-cp',cp,'-d',classes,*(HERE/n for n in sources))
     run('javac','--release','8','-cp',classes,'-d',tests,HERE/'CommandChecks.java',HERE/'DestinationChecks94.java')
     for test in ('CommandChecks','DestinationChecks94'):
@@ -49,7 +49,7 @@ def build(a,w):
     run(*dalvik,'assemble',primary,w/'new.dex')
     with ZipFile(a.base) as z:
         m=z.read('AndroidManifest.xml')
-        for old,new in [('wide.92'.encode('utf-16le'),'wide.94'.encode('utf-16le')),(struct.pack('<I',26110804),struct.pack('<I',26110806))]:
+        for old,new in [('wide.92'.encode('utf-16le'),'wide.95'.encode('utf-16le')),(struct.pack('<I',26110804),struct.pack('<I',26110807))]:
             if m.count(old)!=1: raise ValueError('unexpected manifest')
             m=m.replace(old,new)
         m=add_wake94(m,attr_ids)
@@ -66,6 +66,7 @@ def build(a,w):
             else:additions[n]=val
         if not any(n.endswith('/libvosk.so') for n in native):raise ValueError('Vosk native library missing')
         additions['assets/carrot-vosk-cn94.zip']=a.model.read_bytes()
+        additions['assets/carrot-poi95.tsv']=a.poi.read_bytes()
         if existing.intersection(additions):raise ValueError('unexpected added file collision')
         with ZipFile(w/'unaligned.apk','w') as out:
             for entry in z.infolist():
@@ -81,7 +82,7 @@ def build(a,w):
         assert {n for n in names if old.read(n)!=new.read(n)}==set(changes)
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    for n in ('base','sdk','androidjar','apktool','vosk','jna','model','output'): p.add_argument(n,type=lambda x:Path(x).resolve())
+    for n in ('base','sdk','androidjar','apktool','vosk','jna','model','poi','output'): p.add_argument(n,type=lambda x:Path(x).resolve())
     a=p.parse_args()
     if hashlib.sha256(a.base.read_bytes()).hexdigest()!=BASE: p.error('Expected exact verified unsigned wide.92')
     if a.output.exists(): p.error('choose unused output path')

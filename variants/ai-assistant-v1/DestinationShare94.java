@@ -25,22 +25,33 @@ public class DestinationShare94 extends Activity {
     if(Destination94.GOOGLE.equals(mode)){
       new AlertDialog.Builder(a).setTitle("確認 Google Maps 目的地").setMessage(dest)
       .setPositiveButton("開啟導航",(d,w)->launch(a,new Intent(Intent.ACTION_VIEW,Uri.parse("google.navigation:q="+Uri.encode(dest)+"&mode=d")).setPackage(Destination94.GOOGLE))).setNegativeButton("取消",null).show();
+    }else if(Destination94.PHONE.equals(mode)||Destination94.CAR.equals(mode)){
+      LocalPoi95.search(a,dest,mode);
     }else{
-      new AlertDialog.Builder(a).setTitle("Google 搜尋優先").setMessage("先在 Google Maps 確認地點：「"+dest+"」。如要轉送高德，請複製明確的目的地經緯度，或使用分享功能；短網址無法確認座標時，請手動貼上。")
-      .setPositiveButton("Google Maps 搜尋",(d,w)->googleSearch(a,dest))
-      .setNeutralButton("已取得座標",(d,w)->edit(a,"",false)).setNegativeButton("取消",null).show();
+      new AlertDialog.Builder(a).setMessage("請先選擇支援的導航地圖").setPositiveButton("確定",null).show();
     }
   }
-  static Intent amap(Destination94 p,boolean route){
+  static Intent amap(Destination94 p,boolean route){return amap(p,route,"");}
+  static Intent amap(Destination94 p,boolean route,String name){
     Uri.Builder u=Uri.parse(route?"amapuri://route/plan/":"androidamap://navi").buildUpon()
       .appendQueryParameter("sourceApplication","Carrot Bridge").appendQueryParameter("dev","1").appendQueryParameter("style","0");
     u.appendQueryParameter(route?"dlat":"lat",Double.toString(p.lat)).appendQueryParameter(route?"dlon":"lon",Double.toString(p.lon));
+    if(route)u.appendQueryParameter("t","0").appendQueryParameter("m","0");
+    if(!name.isEmpty())u.appendQueryParameter(route?"dname":"poiname",name);
     return new Intent(Intent.ACTION_VIEW,u.build()).setPackage(Destination94.PHONE);
+  }
+  static void confirmPoi(Activity a,Destination94 p,String name,String address,String mode){
+    boolean car=Destination94.CAR.equals(mode);
+    new AlertDialog.Builder(a).setTitle("確認目的地").setMessage(name+"\n"+address+"\n"+p.coordinates()+"\n"+(car?"高德一般版規劃 → 原生自動發送（車機接收尚待確認）":"高德一般版座標導航"))
+      .setPositiveButton("導航",(d,w)->{
+        if(!mode.equals(selected())){Toast.makeText(a,"地圖已切換，請重新搜尋",Toast.LENGTH_LONG).show();return;}
+        if(launch(a,amap(p,car,name))&&car)Toast.makeText(a,"已開啟一般版路線規劃，請確認車機收到原生發送",Toast.LENGTH_LONG).show();
+      }).setNegativeButton("取消",null).show();
   }
   static void edit(Activity a,String value,boolean close){
     String mode=selected();EditText input=new EditText(a);input.setSingleLine(true);input.setHint("緯度,經度（WGS84）");input.setText(value);
     String target=Destination94.CAR.equals(mode)?"高德一般版 → 手車互聯 → 車機版":Destination94.PHONE.equals(mode)?"高德一般版":"Google Maps";
-    AlertDialog d=new AlertDialog.Builder(a).setTitle("確認座標 · "+target).setMessage("只接受明確目的地座標，不使用地圖畫面中心、短網址或猜測位置。車機版需在一般版路線頁點選手車互聯。").setView(input)
+    AlertDialog d=new AlertDialog.Builder(a).setTitle("確認座標 · "+target).setMessage("只接受明確目的地座標，不使用地圖畫面中心、短網址或猜測位置。車機版由高德原生自動發送；請確認車機收到正確目的地。").setView(input)
        .setPositiveButton("確認轉送",null).setNegativeButton("取消",null).create();
     if(close)d.setOnDismissListener(x->a.finish());
     d.setOnShowListener(x->d.getButton(-1).setOnClickListener(v->{
