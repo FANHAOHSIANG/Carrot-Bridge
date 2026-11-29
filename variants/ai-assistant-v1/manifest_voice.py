@@ -57,7 +57,7 @@ def add_voice_permissions(data):
     items=list(chunks(data))
     pi=next(i for i,(t,b) in enumerate(items) if t==1)
     ri=next(i for i,(t,b) in enumerate(items) if t==0x180)
-    pool,vals=pool_add(items[pi][1],['uses-permission','queries','intent','action',MIC,SERVICE])
+    pool,vals=pool_add(items[pi][1],['uses-permission','queries','intent','action','package',MIC,SERVICE,'com.openai.chatgpt'])
     r=items[ri][1];ids=[U32(r,p) for p in range(8,len(r),4)]
     name=next(i for i,x in enumerate(ids) if x==0x01010003 and vals[i]=='name')
     ns=vals.index(ANDROID)
@@ -73,13 +73,14 @@ def add_voice_permissions(data):
             p=16+astart+j*asz
             if U32(b,p)==ns and U32(b,p+4)==name and b[p+15]==3:out.append(vals[U32(b,p+16)])
         return out
-    stack=[];mic=False;service=False;app=None;qend=None
+    stack=[];mic=False;service=False;gpt=False;app=None;qend=None
     for i,(t,b) in enumerate(items):
         if t==0x102:
             tag=vals[U32(b,20)]
             if tag=='application' and stack==['manifest']:app=i
             if tag=='uses-permission' and stack==['manifest'] and MIC in attr_value(b):mic=True
             if tag=='action' and stack==['manifest','queries','intent'] and SERVICE in attr_value(b):service=True
+            if tag=='package' and stack==['manifest','queries'] and 'com.openai.chatgpt' in attr_value(b):gpt=True
             stack.append(tag)
         elif t==0x103:
             tag=vals[U32(b,20)]
@@ -87,11 +88,13 @@ def add_voice_permissions(data):
             if stack==['manifest','queries']:qend=i
             stack.pop()
     if app is None or stack:raise ValueError('application node not found')
-    if mic and service:return data
+    if mic and service and gpt:return data
     inserts={}
     if not mic:inserts[app]=element('uses-permission',(ns,name,vals.index(MIC)))
-    if not service:
-        query=start('intent')+element('action',(ns,name,vals.index(SERVICE)))+end('intent')
+    if not service or not gpt:
+        query=b''
+        if not service:query+=start('intent')+element('action',(ns,name,vals.index(SERVICE)))+end('intent')
+        if not gpt:query+=element('package',(ns,name,vals.index('com.openai.chatgpt')))
         if qend is None:query=start('queries')+query+end('queries')
         pos=app if qend is None else qend
         inserts[pos]=inserts.get(pos,b'')+query

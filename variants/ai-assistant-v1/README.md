@@ -5,3 +5,6 @@ CI downloads published JSON ZIP files, rejects empty datasets, packages source-a
 
 ## wide.96
 Fix Google system speech error reported on car head unit. Tap speech uses Vosk directly, no RecognizerIntent. One-shot capture starts after model loads, 15 s command window; if continuous mode was already enabled, return to standby. Foreground microphone/notification permission required. Same offline POI snapshot as successful wide95 build. Device microphone and Vosk initialization still require on-device test. No vehicle-control changes.
+
+## wide.97
+Native Android speech API is the first entry; explicit user action, microphone permission, call-mode check, 20 s timeout, visible error code. Current map native microphone remains independent. ChatGPT official launch uses PackageManager with package query and API 33 IntentSender fallback; web / Play fallback, does not embed subscription or auto-start voice. Vosk remains opt-in. No new paid API, no vehicle-control changes. Device validation pending.

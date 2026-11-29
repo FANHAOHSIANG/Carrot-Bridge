@@ -49,7 +49,7 @@ def build(a,w):
     run(*dalvik,'assemble',primary,w/'new.dex')
     with ZipFile(a.base) as z:
         m=z.read('AndroidManifest.xml')
-        for old,new in [('wide.92'.encode('utf-16le'),'wide.96'.encode('utf-16le')),(struct.pack('<I',26110804),struct.pack('<I',26110808))]:
+        for old,new in [('wide.92'.encode('utf-16le'),'wide.97'.encode('utf-16le')),(struct.pack('<I',26110804),struct.pack('<I',26110809))]:
             if m.count(old)!=1: raise ValueError('unexpected manifest')
             m=m.replace(old,new)
         m=add_wake94(m,attr_ids)
