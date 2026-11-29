@@ -1,7 +1,7 @@
 name: Publish verified original-signed wide99 prerelease
 on:
   push:
-    branches: [test/ai-assistant-wide99-20261129]
+    branches: [test/wide99-no-assistant-20261129]
     paths: ['release/wide99-same-cert/**','.github/workflows/publish-wide99-original-cert.yml']
 permissions:
   contents: write
