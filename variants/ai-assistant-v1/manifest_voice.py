@@ -97,3 +97,66 @@ def add_voice_permissions(data):
         inserts[pos]=inserts.get(pos,b'')+query
     body=b''.join(inserts.get(i,b'')+(pool if i==pi else b) for i,(t,b) in enumerate(items))
     return struct.pack('<HHI',3,8,8+len(body))+body
+
+def node_many(t,name,attrs=()):
+    payload=struct.pack('<II',NO,name)
+    if t==0x102:
+        payload+=struct.pack('<6H',20,20,len(attrs),0,0,0)
+        for ns,key,raw,typ,value in attrs:
+            payload+=struct.pack('<IIIHBBI',ns,key,raw,8,0,typ,value)
+    return struct.pack('<HHIII',t,16,16+len(payload),0,NO)+payload
+
+def add_wake94(data,attr_ids):
+    data=add_voice_permissions(data)
+    items=list(chunks(data))
+    pi=next(i for i,(t,b) in enumerate(items) if t==1)
+    ri=next(i for i,(t,b) in enumerate(items) if t==0x180)
+    r=items[ri][1];ids=[U32(r,p) for p in range(8,len(r),4)]
+    permissions=['android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MICROPHONE','android.permission.POST_NOTIFICATIONS']
+    tags=['service','activity','intent-filter','action','category','data','exported','foregroundServiceType','mimeType',
+          'com.navipilot.obf.WakeService94','com.navipilot.obf.DestinationShare94','android.intent.action.SEND','android.intent.category.DEFAULT','text/plain']
+    pool,vals=pool_add(items[pi][1],permissions+tags)
+    ns=vals.index(ANDROID)
+    keys={}
+    for k,id_ in attr_ids.items():
+        candidates=[i for i,v in enumerate(vals) if v==k]
+        idx=next((i for i in candidates if i<len(ids) and ids[i]==id_),None)
+        if idx is None:
+            idx=next((i for i in candidates if i>=len(ids) or ids[i]==0),None)
+            if idx is None:raise ValueError('conflicting Android attribute '+k)
+            if idx>=len(ids):ids.extend([0]*(idx+1-len(ids)))
+            ids[idx]=id_
+        keys[k]=idx
+    resource_map=struct.pack('<HHI',0x180,8,8+4*len(ids))+struct.pack('<%dI'%len(ids),*ids)
+    def str_attr(k,s):v=vals.index(s);return (ns,keys[k],v,3,v)
+    def typed(k,t,v):return (ns,keys[k],NO,t,v)
+    def start(tag,attrs=()):return node_many(0x102,vals.index(tag),sorted(attrs,key=lambda a:ids[a[1]]))
+    def end(tag):return node_many(0x103,vals.index(tag))
+    def element(tag,attrs=()):return start(tag,attrs)+end(tag)
+    def attr_values(b):
+        astart,asz,n=struct.unpack_from('<HHH',b,24)
+        out={}
+        for j in range(n):
+            p=16+astart+j*asz
+            if U32(b,p)==ns and b[p+15]==3:out[vals[U32(b,p+4)]]=vals[U32(b,p+16)]
+        return out
+    stack=[];app=None;app_end=None;existing=set();components=set()
+    for i,(t,b) in enumerate(items):
+        if t==0x102:
+            tag=vals[U32(b,20)]
+            if tag=='application' and stack==['manifest']:app=i
+            if tag=='uses-permission' and stack==['manifest']:existing.add(attr_values(b).get('name'))
+            if tag in ('service','activity') and stack==['manifest','application']:components.add(attr_values(b).get('name'))
+            stack.append(tag)
+        elif t==0x103:
+            tag=vals[U32(b,20)]
+            if not stack or stack[-1]!=tag:raise ValueError('invalid element nesting')
+            if stack==['manifest','application']:app_end=i
+            stack.pop()
+    if app is None or app_end is None or stack:raise ValueError('application missing')
+    if any(x in components for x in ('com.navipilot.obf.WakeService94','com.navipilot.obf.DestinationShare94')):raise ValueError('wake/share component already exists')
+    perms=b''.join(element('uses-permission',[str_attr('name',v)]) for v in permissions if v not in existing)
+    service=element('service',[str_attr('name','com.navipilot.obf.WakeService94'),typed('exported',0x12,0),typed('foregroundServiceType',0x11,128)])
+    activity=start('activity',[str_attr('name','com.navipilot.obf.DestinationShare94'),typed('exported',0x12,1)])+start('intent-filter')+element('action',[str_attr('name','android.intent.action.SEND')])+element('category',[str_attr('name','android.intent.category.DEFAULT')])+element('data',[str_attr('mimeType','text/plain')])+end('intent-filter')+end('activity')
+    body=b''.join((perms if i==app else service+activity if i==app_end else b'')+(pool if i==pi else resource_map if i==ri else b) for i,(t,b) in enumerate(items))
+    return struct.pack('<HHI',3,8,8+len(body))+body

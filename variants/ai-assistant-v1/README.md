@@ -1,7 +1,7 @@
-# wide.93 — 92 + Carrot AI Assistant
-固定 92 成功建置 46193582259 之未簽章 APK SHA256 3f8e00eb2361969a87bd8ea8e0a98d384d427d9551c1afd6144e64a5c1ce1647，保留 92 的功能，不碰車控。
-- 停車測試，右下 GPT 助理 → 語音指令 → 說「導航到新竹高鐵站」→ 確認地點 → Google Maps 或高德一般版。
-- 本機 45 秒喚醒測試需手動啟用、麥克風權限、Android 12+ 本機語音服務及中文模型。最多五次辨識窗，離開頁面停止，不是常駐熱詞服務。按鍵語音與手動文字備援。
-- Google Maps 使用官方 google.navigation URI，高德一般版使用官方 keywordNavi URI（選擇終點）。高德車機版、現有投屏視窗內路線接管及 GPT 語音對話直接調用尚未驗證。GPT 官方 App 模式需自行啟動語音與背景對話。
-- 不需 GPT API、Mac 或雲端中繼；系統按鍵辨識可能使用網路，地圖與 GPT 官方 App 可能需網路。
-- 未簽章 CI 產物不能覆蓋安裝；原憑證簽署後才可實機驗收。
+# wide.94 candidate — wide.93 assistant baseline
+Build recipe reproduces the pinned wide92 base plus wide93 assistant changes, then adds offline voice and coordinate handoff. No changes to vehicle control, existing Navi v2 or route telemetry.
+- Enable explicitly in foreground, grant microphone and notifications; foreground microphone service keeps local Vosk recognition running until stopped, process killed, audio error or user starts official GPT / system speech. No audio storage/upload. Notification stop button. All speech decoded locally; only wake-associated supported commands enter UI. No wake from boot or forced background activity launches. Foreground command opens confirmation; background command requires notification tap, expires after 30 s.
+- Model vosk-model-small-cn-0.22 (Apache 2.0), Vosk 0.3.47, JNA 5.13.0. Download official dependency artifacts during CI; verify resulting manifest, command tests and zip alignment. Actual device performance and native-library compatibility not yet verified.
+- Google Maps app search by official no-key URL. Google consumer search has no result-coordinate callback; no scraping, unofficial API or Google Places extraction. User explicitly copies / shares a precise WGS84 coordinate; reject short links, ambiguous viewport @coordinates, place ID, invalid coordinates. Google searches only Google; AMap receives user-confirmed destination coordinates. For AMap Auto selection open AMap mobile route plan, then use its own paired phone-car share (manual step). No programmatic route transfer API verified, no automatic transfer claimed.
+- Source read from existing WideVariant.packageName; no silent map switch. If app process/source not initialized, user should return to bridge and confirm source.
+- Signed release remains blocked until authorized original signing environment; not installable as produced by CI.
