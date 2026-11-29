@@ -36,17 +36,17 @@ jobs:
         run: |
           set -euo pipefail
           gh api repos/$GITHUB_REPOSITORY/actions/runs/46193582259 --jq '.conclusion + " " + .head_sha' | grep -Fx 'success 075584512fecb8e1e78daf6502e128216b4a9f01'
-          gh run download 46193582259 --name wide92-unsigned-NOT-installable --dir /tmp/base
-          cd /tmp/base && sha256sum -c wide92-unsigned-SHA256SUMS.txt
+          gh run download --repo "$GITHUB_REPOSITORY" 46193582259 --name wide92-unsigned-NOT-installable --dir /tmp/base
+          (cd /tmp/base && sha256sum -c wide92-unsigned-SHA256SUMS.txt)
           curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar -o /tmp/apktool.jar
           if [ ! -s /tmp/vosk.aar ]; then curl -fL --retry 3 --retry-delay 60 --retry-max-time 240 https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.47/vosk-android-0.3.47.aar -o /tmp/vosk.aar; fi
           if [ ! -s /tmp/jna.aar ]; then curl -fL --retry 3 --retry-delay 60 --retry-max-time 240 https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.13.0/jna-5.13.0.aar -o /tmp/jna.aar; fi
           if [ ! -s /tmp/model.zip ]; then curl -fL --retry 3 --retry-delay 30 https://alphacephei.com/vosk/models/vosk-model-small-cn-0.22.zip -o /tmp/model.zip; fi
           printf '%s\n' 'e3b82bb877753569f5e5f007807e4bc6165c34ba04e772d1df93552af0d27ffa  /tmp/vosk.aar' '3a03daf5a7212201c3a9b44f734dfc9babb3addcb5cbfa639f9f535e887925c0  /tmp/jna.aar' '3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba  /tmp/model.zip' | sha256sum -c -
           gh api repos/$GITHUB_REPOSITORY/actions/runs/46237537831 --jq '.conclusion + " " + .head_sha' | grep -Fx 'success d1c6e97ce236f74156fb9076fb883635fbbe72b7'
-          gh run download 46237537831 --name wide95-assistant-unsigned-NOT-installable --dir /tmp/previous95
-          cd /tmp/previous95 && sha256sum -c wide95-SHA256SUMS.txt
-          unzip -p Carrot-Bridge-wide.95-unsigned.apk assets/carrot-poi95.tsv > /tmp/poi.tsv
+          gh run download --repo "$GITHUB_REPOSITORY" 46237537831 --name wide95-assistant-unsigned-NOT-installable --dir /tmp/previous95
+          (cd /tmp/previous95 && sha256sum -c wide95-SHA256SUMS.txt)
+          unzip -p /tmp/previous95/Carrot-Bridge-wide.95-unsigned.apk assets/carrot-poi95.tsv > /tmp/poi.tsv
           test -s /tmp/poi.tsv
       - name: Build and check
         run: |
