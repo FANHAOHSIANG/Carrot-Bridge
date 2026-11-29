@@ -1,0 +1,68 @@
+package com.navipilot.obf;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.*;
+import android.net.Uri;
+import android.os.Bundle;
+import android.widget.EditText;
+import android.widget.Toast;
+public class DestinationShare94 extends Activity {
+  public static final String VOICE="com.navipilot.obf.VOICE94";
+  static String selected(){
+    try{return (String)Class.forName("com.navipilot.obf.WideVariant").getMethod("packageName").invoke(null);}
+    catch(Exception e){return "";}
+  }
+  static boolean launch(Activity a,Intent i){
+    try{a.startActivity(i);return true;}
+    catch(ActivityNotFoundException|SecurityException e){Toast.makeText(a,"指定地圖未安裝或不支援",Toast.LENGTH_LONG).show();return false;}
+  }
+  static void googleSearch(Activity a,String dest) {
+    Uri u=Uri.parse("https://www.google.com/maps/search/").buildUpon().appendQueryParameter("api","1").appendQueryParameter("query",dest).build();
+    launch(a,new Intent(Intent.ACTION_VIEW,u).setPackage(Destination94.GOOGLE));
+  }
+  static void search(Activity a,String dest){
+    String mode=selected();
+    if(Destination94.GOOGLE.equals(mode)){
+      new AlertDialog.Builder(a).setTitle("確認 Google Maps 目的地").setMessage(dest)
+      .setPositiveButton("開啟導航",(d,w)->launch(a,new Intent(Intent.ACTION_VIEW,Uri.parse("google.navigation:q="+Uri.encode(dest)+"&mode=d")).setPackage(Destination94.GOOGLE))).setNegativeButton("取消",null).show();
+    }else{
+      new AlertDialog.Builder(a).setTitle("Google 搜尋優先").setMessage("先在 Google Maps 確認地點：「"+dest+"」。如要轉送高德，請複製明確的目的地經緯度，或使用分享功能；短網址無法確認座標時，請手動貼上。")
+      .setPositiveButton("Google Maps 搜尋",(d,w)->googleSearch(a,dest))
+      .setNeutralButton("已取得座標",(d,w)->edit(a,"",false)).setNegativeButton("取消",null).show();
+    }
+  }
+  static Intent amap(Destination94 p,boolean route){
+    Uri.Builder u=Uri.parse(route?"amapuri://route/plan/":"androidamap://navi").buildUpon()
+      .appendQueryParameter("sourceApplication","Carrot Bridge").appendQueryParameter("dev","1").appendQueryParameter("style","0");
+    u.appendQueryParameter(route?"dlat":"lat",Double.toString(p.lat)).appendQueryParameter(route?"dlon":"lon",Double.toString(p.lon));
+    return new Intent(Intent.ACTION_VIEW,u.build()).setPackage(Destination94.PHONE);
+  }
+  static void edit(Activity a,String value,boolean close){
+    String mode=selected();EditText input=new EditText(a);input.setSingleLine(true);input.setHint("緯度,經度（WGS84）");input.setText(value);
+    String target=Destination94.CAR.equals(mode)?"高德一般版 → 手車互聯 → 車機版":Destination94.PHONE.equals(mode)?"高德一般版":"Google Maps";
+    AlertDialog d=new AlertDialog.Builder(a).setTitle("確認座標 · "+target).setMessage("只接受明確目的地座標，不使用地圖畫面中心、短網址或猜測位置。車機版需在一般版路線頁點選手車互聯。").setView(input)
+       .setPositiveButton("確認轉送",null).setNegativeButton("取消",null).create();
+    if(close)d.setOnDismissListener(x->a.finish());
+    d.setOnShowListener(x->d.getButton(-1).setOnClickListener(v->{
+      Destination94 p=Destination94.parse(input.getText().toString());
+      if(p==null){input.setError("沒有明確目的地座標，請貼上緯度,經度");return;}
+      if(!mode.equals(selected())){input.setError("地圖來源已變更，請重新開啟");return;}
+      Intent i;
+      if(Destination94.CAR.equals(mode))i=amap(p,true);
+      else if(Destination94.PHONE.equals(mode))i=amap(p,false);
+      else if(Destination94.GOOGLE.equals(mode))i=new Intent(Intent.ACTION_VIEW,Uri.parse("google.navigation:q="+Uri.encode(p.coordinates())+"&mode=d")).setPackage(Destination94.GOOGLE);
+      else{input.setError("請先在 Carrot Bridge 選擇支援的地圖");return;}
+      if(launch(a,i))d.dismiss();
+    }));d.show();
+  }
+  @Override public void onCreate(Bundle b){super.onCreate(b);
+    Intent i=getIntent();String action=i.getAction();
+    if(VOICE.equals(action)){
+      String cmd=WakeService94.consume();
+      if(cmd==null){finish();return;}
+      WideAssistant.process(this,cmd,false);return;
+    }
+    String s=Intent.ACTION_SEND.equals(action)&&"text/plain".equals(i.getType())?i.getStringExtra(Intent.EXTRA_TEXT):"";
+    Destination94 p=Destination94.parse(s);edit(this,p==null?"":p.coordinates(),true);
+  }
+}

@@ -2,7 +2,7 @@ package com.navipilot.obf;
 import java.util.Locale;
 import java.util.regex.*;
 public final class AssistantCommands {
-    private static final Pattern WAKE=Pattern.compile("^(?:嘿|嗨|hi|hey)\\s*(?:carrot(?![a-z0-9])|卡洛特|胡蘿蔔|胡萝卜)(?:[\\s，,。.!！:：]*)",Pattern.CASE_INSENSITIVE);
+    private static final Pattern WAKE=Pattern.compile("^(?:嘿|嗨|hi|hey)\\s*(?:carrot(?![a-z0-9])|卡洛特|胡蘿蔔|胡萝卜|胡萝蔔|胡萝|卡罗特|卡羅特)(?:[\\s，,。.!！:：]*)",Pattern.CASE_INSENSITIVE);
     private static final Pattern NAV=Pattern.compile("^(?:請|请)?\\s*(?:導航到|導航去|导航到|导航去|帶我去|带我去|我要去|前往)\\s*(.+)$");
     public static boolean wake(String s){return s!=null&&WAKE.matcher(s.trim()).find();}
     public static String stripWake(String s){return s==null?"":WAKE.matcher(s.trim()).replaceFirst("").trim();}
