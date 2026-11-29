@@ -8,3 +8,6 @@ Fix Google system speech error reported on car head unit. Tap speech uses Vosk d
 
 ## wide.97
 Native Android speech API is the first entry; explicit user action, microphone permission, call-mode check, 20 s timeout, visible error code. Current map native microphone remains independent. ChatGPT official launch uses PackageManager with package query and API 33 IntentSender fallback; web / Play fallback, does not embed subscription or auto-start voice. Vosk remains opt-in. No new paid API, no vehicle-control changes. Device validation pending.
+
+## wide.98
+Remove the main-screen floating GPT assistant button entirely; preserve assistant functions inside the existing Display & Layout settings dialog (語音與 GPT 助理). No main screen overlay or new touch target. Existing layout and collapse/expand controls are unchanged. Build fails if the existing settings-dialog hook is not found. Device visual verification remains pending.

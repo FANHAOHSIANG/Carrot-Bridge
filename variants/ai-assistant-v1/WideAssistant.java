@@ -33,19 +33,41 @@ public final class WideAssistant {
     private static final String HELP="停車測試。原生語音使用 Android 語音服務；地圖語音請使用目前地圖自己的麥克風。ChatGPT 使用官方 App（語音需在官方 App 啟動）。Vosk 仍可選用，不自動開啟。";
     public static void install(Activity a) {
         visible=new java.lang.ref.WeakReference<>(a);
-        View content=a.findViewById(android.R.id.content);
-        if(!(content instanceof FrameLayout))return;
-        FrameLayout root=(FrameLayout)content;
-        root.post(()->{
-            if(a.isFinishing()||a.isDestroyed()||root.findViewWithTag(TAG)!=null)return;
-            Button b=new Button(a);
-            b.setTag(TAG);b.setText("GPT 助理");b.setTextSize(13);b.setAllCaps(false);
-            b.setContentDescription("開啟 Carrot 語音助理");
-            FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
-            int margin=Math.round(16*a.getResources().getDisplayMetrics().density);
-            p.setMargins(margin,margin,margin,margin);
-            b.setOnClickListener(v->show(a));root.addView(b,p);
-        });
+        // No overlay, floating view, or home-screen touch target.
+    }
+    private static Activity findActivity(Context c) {
+        for(int i=0;i<16&&c!=null;i++){
+            if(c instanceof Activity)return (Activity)c;
+            if(!(c instanceof android.content.ContextWrapper))break;
+            Context next=((android.content.ContextWrapper)c).getBaseContext();
+            if(next==c)break;c=next;
+        }
+        return null;
+    }
+    public static void addSettingsEntry(View root) {
+        if(!(root instanceof android.widget.ScrollView))return;
+        android.widget.ScrollView scroll=(android.widget.ScrollView)root;
+        if(scroll.getChildCount()!=1||!(scroll.getChildAt(0) instanceof android.widget.LinearLayout))return;
+        android.widget.LinearLayout panel=(android.widget.LinearLayout)scroll.getChildAt(0);
+        if(panel.findViewWithTag("carrot_assistant_settings_entry")!=null)return;
+        Activity a=findActivity(panel.getContext());
+        if(a==null)a=visible.get();
+        if(a==null||a.isFinishing()||a.isDestroyed())return;
+        final Activity host=a;
+        Button button=new Button(panel.getContext());
+        button.setTag("carrot_assistant_settings_entry");
+        button.setText("語音與 GPT 助理");
+        button.setAllCaps(false);
+        button.setOnClickListener(v->show(host));
+        android.widget.LinearLayout.LayoutParams lp=new android.widget.LinearLayout.LayoutParams(-1,-2);
+        int margin=Math.round(3*panel.getResources().getDisplayMetrics().density);
+        lp.setMargins(0,margin,0,margin);
+        int position=panel.getChildCount();
+        if(position>0&&panel.getChildAt(position-1) instanceof android.widget.TextView){
+            CharSequence text=((android.widget.TextView)panel.getChildAt(position-1)).getText();
+            if("關閉".contentEquals(text))position--;
+        }
+        panel.addView(button,position,lp);
     }
     static Voice voice(Activity a){
         Fragment f=a.getFragmentManager().findFragmentByTag(TAG);
@@ -133,7 +155,7 @@ public final class WideAssistant {
             case "wake":voice(a).listen();break;
             case "navigate":DestinationShare94.search(a,AssistantCommands.destination(spoken));break;
             case "gpt":openGPT(a);break;
-            case "version":message(a,"Carrot AI Assistant wide.97 候選");break;
+            case "version":message(a,"Carrot AI Assistant wide.98 候選");break;
             case "help":message(a,HELP);break;
             default:if(!fromWake)message(a,"未辨識到支援指令。"+HELP);
         }
