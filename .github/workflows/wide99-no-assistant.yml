@@ -1,0 +1,45 @@
+name: wide99 remove experimental assistant
+on:
+  push:
+    branches: [test/wide99-no-assistant-20261129]
+    paths: ['variants/wide99-no-assistant/**','.github/workflows/wide99-no-assistant.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Recover verified wide92 base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/46193582259 --jq '.conclusion + " " + .head_sha' | grep -Fx 'success 075584512fecb8e1e78daf6502e128216b4a9f01'
+          gh run download --repo "$GITHUB_REPOSITORY" 46193582259 --name wide92-unsigned-NOT-installable --dir /tmp/base
+          (cd /tmp/base && sha256sum -c wide92-unsigned-SHA256SUMS.txt)
+      - name: Build and verify assistant-free APK
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          python3 variants/wide99-no-assistant/build.py /tmp/base/Carrot-Bridge-wide.92-unsigned.apk /tmp/Carrot-Bridge-wide.99-unsigned.apk "$bt"
+          "$bt/aapt" dump badging /tmp/Carrot-Bridge-wide.99-unsigned.apk | grep -F "versionCode='26110811' versionName='wide.99'"
+          "$bt/aapt" dump xmltree /tmp/Carrot-Bridge-wide.99-unsigned.apk AndroidManifest.xml > /tmp/manifest99.txt
+          if grep -E 'com.navipilot.obf.(WakeService94|DestinationShare94)|com.openai.chatgpt' /tmp/manifest99.txt; then exit 1; fi
+          (cd /tmp && sha256sum Carrot-Bridge-wide.99-unsigned.apk > wide99-SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wide99-unsigned-NOT-installable
+          path: |
+            /tmp/Carrot-Bridge-wide.99-unsigned.apk
+            /tmp/wide99-SHA256SUMS.txt
+          if-no-files-found: error
