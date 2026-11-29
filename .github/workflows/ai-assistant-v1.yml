@@ -1,4 +1,4 @@
-name: AI assistant v1 unsigned build
+name: AI assistant v1 wide93 unsigned build
 on:
   push:
     branches: [test/ai-assistant-v1-20261129]
@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -22,15 +23,20 @@ jobs:
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: 'false'
-      - name: Download pinned base and tools
+      - name: Download exact verified wide92 base and tools
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download wide.91 --pattern Carrot-Bridge-wide.91.apk --dir /tmp/base
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/46193582259 --jq '.conclusion + " " + .head_sha' | grep -Fx 'success 075584512fecb8e1e78daf6502e128216b4a9f01'
+          gh run download 46193582259 --name wide92-unsigned-NOT-installable --dir /tmp/base
+          cd /tmp/base && sha256sum -c wide92-unsigned-SHA256SUMS.txt
           curl -fL --retry 5 https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar -o /tmp/apktool.jar
       - name: Build and check
         run: |
-          python3 variants/ai-assistant-v1/build.py /tmp/base/Carrot-Bridge-wide.91.apk "$ANDROID_HOME/build-tools/35.0.0" "$ANDROID_HOME/platforms/android-35/android.jar" /tmp/apktool.jar /tmp/Carrot-Bridge-wide.93-unsigned.apk
+          python3 variants/ai-assistant-v1/build.py /tmp/base/Carrot-Bridge-wide.92-unsigned.apk "$ANDROID_HOME/build-tools/35.0.0" "$ANDROID_HOME/platforms/android-35/android.jar" /tmp/apktool.jar /tmp/Carrot-Bridge-wide.93-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions /tmp/Carrot-Bridge-wide.93-unsigned.apk | grep -F android.permission.RECORD_AUDIO
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree /tmp/Carrot-Bridge-wide.93-unsigned.apk AndroidManifest.xml | grep -F android.speech.RecognitionService
       - uses: actions/upload-artifact@v4
         with:
           name: wide93-assistant-unsigned-NOT-installable

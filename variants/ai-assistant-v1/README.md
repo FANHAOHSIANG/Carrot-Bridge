@@ -1,5 +1,7 @@
-# Carrot AI Assistant v1 — wide.93 candidate
-基底：已發布 wide.91（固定 SHA256）；不含尚未發行的 wide.92。只新增 App 內 GPT 助理入口與系統語音指令。不改車控、導航資料、C4 連線或投屏邏輯。
-停車測試：右下角 GPT 助理 → 開啟 ChatGPT 官方 App → 登入原帳號 → 手動開啟語音、設定背景對話 → 返回 Carrot Bridge。或選系統語音辨識後說「嘿 Carrot」「開啟 GPT」「助理版本」「使用說明」。
-不需 Mac 或 OpenAI API 金鑰。ChatGPT 需網路、官方 App 及帳號語音額度。系統辨識要求 zh-TW、偏好離線，但辨識服務可使用網路。沒有常駐麥克風、真正免按喚醒詞、直接語音 deep link、CarrotAssist 自動選取或即時 C4 查詢；不會擷取 ChatGPT 登入或對話資料。不能控制車輛。
-CI 只產出未簽章 APK；原簽章需授權環境簽署後才能覆蓋安裝。實機仍待驗證：按鈕位置、App 啟動、語音服務、背景對話與投屏恢復。內部其他 wide.91 診斷標籤刻意不變，避免混淆基底。
+# wide.93 — 92 + Carrot AI Assistant
+固定 92 成功建置 46193582259 之未簽章 APK SHA256 3f8e00eb2361969a87bd8ea8e0a98d384d427d9551c1afd6144e64a5c1ce1647，保留 92 的功能，不碰車控。
+- 停車測試，右下 GPT 助理 → 語音指令 → 說「導航到新竹高鐵站」→ 確認地點 → Google Maps 或高德一般版。
+- 本機 45 秒喚醒測試需手動啟用、麥克風權限、Android 12+ 本機語音服務及中文模型。最多五次辨識窗，離開頁面停止，不是常駐熱詞服務。按鍵語音與手動文字備援。
+- Google Maps 使用官方 google.navigation URI，高德一般版使用官方 keywordNavi URI（選擇終點）。高德車機版、現有投屏視窗內路線接管及 GPT 語音對話直接調用尚未驗證。GPT 官方 App 模式需自行啟動語音與背景對話。
+- 不需 GPT API、Mac 或雲端中繼；系統按鍵辨識可能使用網路，地圖與 GPT 官方 App 可能需網路。
+- 未簽章 CI 產物不能覆蓋安裝；原憑證簽署後才可實機驗收。
