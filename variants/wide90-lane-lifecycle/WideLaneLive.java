@@ -164,7 +164,43 @@ public final class WideLaneLive {
             return out;
         }catch(Exception invalid){return value;}
     }
+    // Observe the independent input stamps before decorating any output.
+    // A missing or withdrawn native advisory must not be resurrected.
+    private static long preSyncTraceAt=-1;
+    private static String preSyncTraceKey="";
+    private static long stampOf(Map stamps,String key){
+        Object v=stamps==null?null:stamps.get(key);
+        return v instanceof Long?(Long)v:-1;
+    }
+    private static long ageOf(long stamp,long now){
+        return stamp>0&&now>=stamp?now-stamp:-1;
+    }
+    private static void tracePreSync(String stream,JSONObject value,Map stamps){
+        try{
+            if(!WideBridgeLog.recording()||!"com.autonavi.amapauto".equals(selected)
+                ||!("speed".equals(stream)||"guidance_current".equals(stream)||"guidance_next".equals(stream)))return;
+            long now=SystemClock.elapsedRealtime(), w=System.currentTimeMillis();
+            long speed=stampOf(stamps,"speed"), current=stampOf(stamps,"guidance_current"), next=stampOf(stamps,"guidance_next");
+            long nativeAge=ageOf(nativePreWall,w);
+            boolean nativeFresh=nativePreSample!=null&&fresh(nativePreAt,now)&&nativeAge>=0&&nativeAge<TTL;
+            String key=stream+":"+(value!=null)+":"+nativeFresh+":"+((current>0))+":"+((next>0));
+            if(key.equals(preSyncTraceKey)&&preSyncTraceAt>=0&&now>=preSyncTraceAt&&now-preSyncTraceAt<1000)return;
+            preSyncTraceKey=key;preSyncTraceAt=now;
+            JSONObject d=new JSONObject().put("schema",1).put("control_input",false)
+                .put("stream",stream).put("receipt_mono_ms",now).put("wall_ms",w)
+                .put("value_present",value!=null).put("native_fresh",nativeFresh)
+                .put("native_age_ms",nativeAge).put("speed_age_ms",ageOf(speed,w))
+                .put("current_age_ms",ageOf(current,w)).put("next_age_ms",ageOf(next,w))
+                .put("native_speed_skew_ms",nativePreWall>0&&speed>0?speed-nativePreWall:JSONObject.NULL)
+                .put("wire_pre_present",value!=null&&value.optJSONObject("pre_adjust")!=null);
+            if(nativePreSample!=null)d.put("route_generation",nativePreSample.optLong("route_generation",-1))
+                .put("native_state",nativePreSample.optString("transition_type","unknown"))
+                .put("native_target_kph",nativePreSample.opt("target_kph")==null?JSONObject.NULL:nativePreSample.opt("target_kph"));
+            WideBridgeLog.event("amap_pre_sync_observation",d);
+        }catch(Exception | LinkageError ignored){}
+    }
     public static synchronized JSONObject decorate(String stream,JSONObject value,Map stamps){
+        tracePreSync(stream,value,stamps);
         if("speed".equals(stream))return decorateNativePre(value,stamps);
         if("traffic_signal".equals(stream))return decoratePhase(value,stamps);
         if(!"guidance_current".equals(stream)||value==null)return value;
