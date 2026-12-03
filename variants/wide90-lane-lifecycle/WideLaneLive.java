@@ -183,7 +183,14 @@ public final class WideLaneLive {
             long speed=stampOf(stamps,"speed"), current=stampOf(stamps,"guidance_current"), next=stampOf(stamps,"guidance_next");
             long nativeAge=ageOf(nativePreWall,w);
             boolean nativeFresh=nativePreSample!=null&&fresh(nativePreAt,now)&&nativeAge>=0&&nativeAge<TTL;
-            String key=stream+":"+(value!=null)+":"+nativeFresh+":"+((current>0))+":"+((next>0));
+            // Do not suppress a PRE withdrawal or a native transition under the
+            // unchanged-stream throttle. This is a local serialization observation,
+            // not proof of delivery or permission to control.
+            boolean prePresent=value!=null&&value.optJSONObject("pre_adjust")!=null;
+            String state=nativePreSample==null?"unknown":nativePreSample.optString("transition_type","unknown");
+            long generation=nativePreSample==null?-1:nativePreSample.optLong("route_generation",-1);
+            String key=stream+":"+(value!=null)+":"+nativeFresh+":"+prePresent+":"+state+":"+generation
+                +":"+(ageOf(current,w)>=0&&ageOf(current,w)<TTL)+":"+(ageOf(next,w)>=0&&ageOf(next,w)<TTL);
             int bucket="speed".equals(stream)?0:("guidance_current".equals(stream)?1:2);
             if(key.equals(preSyncTraceKey[bucket])&&preSyncTraceAt[bucket]>=0&&now>=preSyncTraceAt[bucket]&&now-preSyncTraceAt[bucket]<1000)return;
             preSyncTraceKey[bucket]=key;preSyncTraceAt[bucket]=now;
