@@ -166,8 +166,8 @@ public final class WideLaneLive {
     }
     // Observe the independent input stamps before decorating any output.
     // A missing or withdrawn native advisory must not be resurrected.
-    private static long preSyncTraceAt=-1;
-    private static String preSyncTraceKey="";
+    private static final long[] preSyncTraceAt={-1,-1,-1};
+    private static final String[] preSyncTraceKey={"","",""};
     private static long stampOf(Map stamps,String key){
         Object v=stamps==null?null:stamps.get(key);
         return v instanceof Long?(Long)v:-1;
@@ -184,8 +184,9 @@ public final class WideLaneLive {
             long nativeAge=ageOf(nativePreWall,w);
             boolean nativeFresh=nativePreSample!=null&&fresh(nativePreAt,now)&&nativeAge>=0&&nativeAge<TTL;
             String key=stream+":"+(value!=null)+":"+nativeFresh+":"+((current>0))+":"+((next>0));
-            if(key.equals(preSyncTraceKey)&&preSyncTraceAt>=0&&now>=preSyncTraceAt&&now-preSyncTraceAt<1000)return;
-            preSyncTraceKey=key;preSyncTraceAt=now;
+            int bucket="speed".equals(stream)?0:("guidance_current".equals(stream)?1:2);
+            if(key.equals(preSyncTraceKey[bucket])&&preSyncTraceAt[bucket]>=0&&now>=preSyncTraceAt[bucket]&&now-preSyncTraceAt[bucket]<1000)return;
+            preSyncTraceKey[bucket]=key;preSyncTraceAt[bucket]=now;
             JSONObject d=new JSONObject().put("schema",1).put("control_input",false)
                 .put("stream",stream).put("receipt_mono_ms",now).put("wall_ms",w)
                 .put("value_present",value!=null).put("native_fresh",nativeFresh)
