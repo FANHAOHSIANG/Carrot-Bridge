@@ -31,7 +31,12 @@ jobs:
           set -euo pipefail
           gh release download wide.88 --pattern Carrot-Bridge-wide.88.apk --dir /tmp/base
           curl -fL --retry 5 https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar -o /tmp/apktool.jar
-          curl -fL --retry 5 https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o /tmp/json.jar
+          artifact=org/json/json/20240303/json-20240303.jar
+          for mirror in https://repo.maven.apache.org/maven2 https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+            if curl -fL --retry 2 --retry-delay 2 "$mirror/$artifact" -o /tmp/json.jar; then break; fi
+          done
+          test -s /tmp/json.jar
+          jar tf /tmp/json.jar | grep -Fx 'org/json/JSONObject.class'
       - name: Rebuild assistant-free APK with auto logging and run existing checks
         run: |
           set -euo pipefail
