@@ -1,0 +1,51 @@
+name: Replace wide100 prerelease with verified maintenance APK
+on:
+  push:
+    branches: [test/wide100-1-pre-event-20261205]
+    paths: ['release/wide100-1-same-cert/**','.github/workflows/replace-wide100-maintenance.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Reconstruct exact already-signed APK from verified unsigned build and public signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/47397783433 --jq '.conclusion + " " + .head_sha' | grep -Fx 'success e79d1796c2a07b727ac29707918b50d2cfaf726d'
+          mkdir -p /tmp/unsigned /tmp/publish
+          gh run download 47397783433 --name wide100-1-unsigned-NOT-installable --dir /tmp/unsigned
+          cd /tmp/unsigned
+          sha256sum -c wide100-1-SHA256SUMS.txt
+          cd "$GITHUB_WORKSPACE"
+          python3 release/wide100-1-same-cert/reconstruct.py /tmp/unsigned/Carrot-Bridge-wide100-1-unsigned.apk /tmp/publish/Carrot-Bridge-wide100.apk
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify --min-sdk-version 31 --verbose --print-certs /tmp/publish/Carrot-Bridge-wide100.apk > /tmp/cert.txt
+          grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' /tmp/cert.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: eb0f6a44174aecf09cedc237be2ca0305ea491d47b381407d31e903acbd34b46' /tmp/cert.txt
+          "$bt/zipalign" -P 16 -c 4 /tmp/publish/Carrot-Bridge-wide100.apk
+          cd /tmp/publish
+          echo '1412111f90a91c0cc0133754e81485d8058c066c768432deeb530d532a1c26b9  Carrot-Bridge-wide100.apk' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Replace existing wide.100 prerelease assets only after verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/releases/tags/wide.100 --jq '.prerelease' | grep -Fx true
+          gh api repos/$GITHUB_REPOSITORY/releases/tags/wide.100 --jq '.assets[] | select(.name=="Carrot-Bridge-wide100.apk") | .digest' | grep -Fx 'sha256:b2a23c840a3fcf9aa20969d9ae1fe85f64fb79e928208f2c23551a9cbfc89c32'
+          gh release upload wide.100 /tmp/publish/Carrot-Bridge-wide100.apk /tmp/publish/SHA256SUMS.txt --clobber
+          gh release edit wide.100 --prerelease --latest=false --title 'Carrot Bridge wide.100｜自動紀錄與 PRE 診斷（12/05 修訂）' --notes-file release/wide100-1-same-cert/NOTES.md
+          gh api repos/$GITHUB_REPOSITORY/releases/tags/wide.100 --jq '.assets[] | select(.name=="Carrot-Bridge-wide100.apk") | .digest' | grep -Fx 'sha256:1412111f90a91c0cc0133754e81485d8058c066c768432deeb530d532a1c26b9'
+          gh release view wide.100 --json isPrerelease,assets,url
