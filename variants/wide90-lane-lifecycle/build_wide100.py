@@ -62,7 +62,7 @@ def build(a,w):
     run(*dalvik,'assemble',primary,w/'new.dex')
     with ZipFile(a.base) as z:
         manifest=z.read('AndroidManifest.xml')
-        for old,new in [('wide.88'.encode('utf-16le'),'wide100'.encode('utf-16le')),(struct.pack('<I',26110800),struct.pack('<I',26110812))]:
+        for old,new in [('wide.88'.encode('utf-16le'),'wide100'.encode('utf-16le')),(struct.pack('<I',26110800),struct.pack('<I',26110813))]:
             assert manifest.count(old)==1
             manifest=manifest.replace(old,new)
         changes={'classes.dex':(w/'new.dex').read_bytes(),'AndroidManifest.xml':manifest}
