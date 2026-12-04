@@ -189,7 +189,10 @@ public final class WideLaneLive {
             boolean prePresent=value!=null&&value.optJSONObject("pre_adjust")!=null;
             String state=nativePreSample==null?"unknown":nativePreSample.optString("transition_type","unknown");
             long generation=nativePreSample==null?-1:nativePreSample.optLong("route_generation",-1);
-            String key=stream+":"+(value!=null)+":"+nativeFresh+":"+prePresent+":"+state+":"+generation
+            JSONObject wirePre=value==null?null:value.optJSONObject("pre_adjust");
+            int wireTarget=wirePre==null?-1:wirePre.optInt("target_kph",-1);
+            int nativeTarget=nativePreSample==null?-1:nativePreSample.optInt("target_kph",-1);
+            String key=stream+":"+(value!=null)+":"+nativeFresh+":"+prePresent+":"+state+":"+generation+":"+wireTarget+":"+nativeTarget
                 +":"+(ageOf(current,w)>=0&&ageOf(current,w)<TTL)+":"+(ageOf(next,w)>=0&&ageOf(next,w)<TTL);
             int bucket="speed".equals(stream)?0:("guidance_current".equals(stream)?1:2);
             if(key.equals(preSyncTraceKey[bucket])&&preSyncTraceAt[bucket]>=0&&now>=preSyncTraceAt[bucket]&&now-preSyncTraceAt[bucket]<1000)return;
@@ -200,10 +203,17 @@ public final class WideLaneLive {
                 .put("native_age_ms",nativeAge).put("speed_age_ms",ageOf(speed,w))
                 .put("current_age_ms",ageOf(current,w)).put("next_age_ms",ageOf(next,w))
                 .put("native_speed_skew_ms",nativePreWall>0&&speed>0?speed-nativePreWall:JSONObject.NULL)
-                .put("wire_pre_present",value!=null&&value.optJSONObject("pre_adjust")!=null);
+                .put("wire_pre_present",prePresent).put("wire_target_kph",wireTarget)
+                .put("wire_pre_generated_at_ms",wirePre==null?-1:wirePre.optLong("generated_at_ms",-1))
+                .put("capture_stage","before_decoration");
             if(nativePreSample!=null)d.put("route_generation",nativePreSample.optLong("route_generation",-1))
                 .put("native_state",nativePreSample.optString("transition_type","unknown"))
-                .put("native_target_kph",nativePreSample.opt("target_kph")==null?JSONObject.NULL:nativePreSample.opt("target_kph"));
+                .put("native_target_kph",nativePreSample.opt("target_kph")==null?JSONObject.NULL:nativePreSample.opt("target_kph"))
+                .put("native_remaining_distance_m",nativePreSample.optInt("remaining_distance_m",-1))
+                .put("native_input_distance_m",nativePreSample.optInt("input_distance_m",-1))
+                .put("native_output_kph",nativePreSample.optInt("output_kph",-1))
+                .put("native_raw_limit_kph",nativePreSample.optInt("raw_limit_kph",-1))
+                .put("native_received_at_ms",nativePreSample.optLong("received_at_ms",-1));
             WideBridgeLog.event("amap_pre_sync_observation",d);
         }catch(Exception | LinkageError ignored){}
     }
