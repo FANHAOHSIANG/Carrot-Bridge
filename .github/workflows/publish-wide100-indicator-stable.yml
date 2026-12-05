@@ -1,0 +1,61 @@
+name: Publish wide100 diagnostic indicator stable
+on:
+  push:
+    branches: [test/wide100-1-pre-event-20261205]
+    paths: ['.github/workflows/publish-wide100-indicator-stable.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Reconstruct and verify exact original-certificate APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/47501426750 --jq '.conclusion + " " + .head_sha' | grep -Fx 'success 9058a2ec0aa5cacfe8261ac968c695acb44a29cb'
+          mkdir -p /tmp/unsigned /tmp/publish
+          gh run download 47501426750 --name wide100-1-unsigned-NOT-installable --dir /tmp/unsigned
+          (cd /tmp/unsigned && sha256sum -c wide100-1-SHA256SUMS.txt)
+          python3 release/wide100-indicator-same-cert/reconstruct.py /tmp/unsigned/Carrot-Bridge-wide100-1-unsigned.apk /tmp/publish/Carrot-Bridge-wide100.apk
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify --min-sdk-version 31 --verbose --print-certs /tmp/publish/Carrot-Bridge-wide100.apk > /tmp/cert.txt
+          grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' /tmp/cert.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: eb0f6a44174aecf09cedc237be2ca0305ea491d47b381407d31e903acbd34b46' /tmp/cert.txt
+          "$bt/zipalign" -P 16 -c 4 /tmp/publish/Carrot-Bridge-wide100.apk
+          "$bt/aapt" dump badging /tmp/publish/Carrot-Bridge-wide100.apk | grep -F "versionCode='26110813' versionName='wide100'"
+          cd /tmp/publish
+          echo '71a2eb9dc2098294ec751542c8d37a0475bc9510806527ae522102662a44653e  Carrot-Bridge-wide100.apk' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Replace verified APK and promote wide100 to stable Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/releases/tags/wide.100 --jq '.prerelease' | grep -Fx true
+          gh api repos/$GITHUB_REPOSITORY/releases/tags/wide.100 --jq '.assets[] | select(.name=="Carrot-Bridge-wide100.apk") | .digest' | grep -Fx 'sha256:1412111f90a91c0cc0133754e81485d8058c066c768432deeb530d532a1c26b9'
+          cat > /tmp/publish/NOTES.md <<'EOF'
+          # wide.100 正式版（2026-12-05）
+          - 即時診斷上方新增自動紀錄狀態燈：綠燈「自動紀錄中（已寫入）」、橙燈「自動紀錄啟動中／紀錄寫入異常」、灰燈「紀錄已停止」。
+          - 綠燈需事件實際成功寫入後才顯示；保留自動循環紀錄（約 48 MB）與手動 ZIP 匯出，不必手動開始。
+          - 保留 12/5 PRE 速度、距離、時間戳診斷。此次僅變更診斷顯示，不改動車輛控制。
+          - Android versionCode 26110813、versionName wide100；原憑證 APK v3 簽署及對齊、CI 驗證通過，可覆蓋原簽章版本。尚未實機確認，請停車後驗證。
+          - 原始碼：9058a2ec0aa5cacfe8261ac968c695acb44a29cb；CI：47501426750。
+          - APK SHA-256: 71a2eb9dc2098294ec751542c8d37a0475bc9510806527ae522102662a44653e
+          EOF
+          gh release upload wide.100 /tmp/publish/Carrot-Bridge-wide100.apk /tmp/publish/SHA256SUMS.txt --clobber
+          gh api repos/$GITHUB_REPOSITORY/releases/tags/wide.100 --jq '.assets[] | select(.name=="Carrot-Bridge-wide100.apk") | .digest' | grep -Fx 'sha256:71a2eb9dc2098294ec751542c8d37a0475bc9510806527ae522102662a44653e'
+          gh release edit wide.100 --prerelease=false --latest --title 'Carrot Bridge wide.100 正式版｜自動紀錄狀態燈' --notes-file /tmp/publish/NOTES.md
+          gh api repos/$GITHUB_REPOSITORY/releases/latest --jq '.tag_name + " " + (.prerelease|tostring)' | grep -Fx 'wide.100 false'
+          gh release view wide.100 --json isPrerelease,assets,url
