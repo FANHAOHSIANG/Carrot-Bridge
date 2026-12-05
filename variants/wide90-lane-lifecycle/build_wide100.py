@@ -26,6 +26,127 @@ def auto_recording(pkg):
     s=s[:pos]+'\n'+hook+'\n'+s[pos:]
     s+='\n.method private static wide100AutoStart()V\n    .locals 2\n    const/4 v0, 0x1\n    sput-boolean v0, Lcom/navipilot/obf/WideBridgeLog;->recording:Z\n    const-string v0, "auto_start"\n    const-string v1, "wide100"\n    invoke-static {v0, v1}, Lcom/navipilot/obf/WideBridgeLog;->event(Ljava/lang/String;Ljava/lang/Object;)V\n    return-void\n.end method\n'
     p.write_text(s)
+
+def recording_indicator(pkg):
+    """Diagnostics only: show green only after a successful event write."""
+    log=pkg/'WideBridgeLog.smali'
+    text=log.read_text()
+    assert 'wide100Written:Z' not in text
+    field=re.search(r'(?m)^\.field [^\n]*\brecording:Z$',text)
+    assert field and re.search(r'(?m)^\.field [^\n]*\berror:Ljava/lang/String;',text)
+    text=text[:field.end()]+'\n.field private static volatile wide100Written:Z\n'+text[field.end():]
+    write=re.search(r'(?ms)^\.method [^\n]*\bwrite\(Ljava/lang/String;\)V\n.*?^\.end method',text)
+    assert write
+    calls=list(re.finditer(r'(?m)^\s*invoke-virtual(?:/range)? \{[^}]+\}, Ljava/io/FileOutputStream;->write\(\[B\)V[ \t]*$',write.group()))
+    assert len(calls)==1, 'unexpected event writer'
+    pos=write.start()+calls[0].end()
+    text=text[:pos]+'\n    invoke-static {}, Lcom/navipilot/obf/WideBridgeLog;->wide100MarkWritten()V\n'+text[pos:]
+    text+="""
+.method private static wide100MarkWritten()V
+    .locals 1
+    const/4 v0, 0x1
+    sput-boolean v0, Lcom/navipilot/obf/WideBridgeLog;->wide100Written:Z
+    return-void
+.end method
+
+.method public static wide100IndicatorState()I
+    .locals 1
+    sget-boolean v0, Lcom/navipilot/obf/WideBridgeLog;->recording:Z
+    if-eqz v0, :stopped
+    sget-object v0, Lcom/navipilot/obf/WideBridgeLog;->error:Ljava/lang/String;
+    invoke-static {v0}, Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
+    move-result v0
+    if-eqz v0, :failed
+    sget-boolean v0, Lcom/navipilot/obf/WideBridgeLog;->wide100Written:Z
+    if-eqz v0, :pending
+    const/4 v0, 0x2
+    return v0
+    :stopped
+    const/4 v0, 0x0
+    return v0
+    :pending
+    const/4 v0, 0x1
+    return v0
+    :failed
+    const/4 v0, 0x3
+    return v0
+.end method
+"""
+    log.write_text(text)
+    panel=pkg/'WideDiagnostics.smali'
+    text=panel.read_text()
+    assert 'wide100LogLight' not in text
+    first=re.search(r'(?m)^\.field ',text)
+    assert first
+    text=text[:first.start()]+'.field private wide100LogLight:Landroid/widget/TextView;\n\n'+text[first.start():]
+    ctor=re.search(r'(?ms)^\.method [^\n]*[ ]<init>\(Landroid/content/Context;\)V\n.*?^\.end method',text)
+    assert ctor
+    scroll=list(re.finditer(r'(?m)^    new-instance [vp]\d+, Landroid/widget/ScrollView;[ \t]*$',ctor.group()))
+    assert len(scroll)==1
+    pos=ctor.start()+scroll[0].start()
+    text=text[:pos]+'    invoke-direct {p0}, Lcom/navipilot/obf/WideDiagnostics;->wide100CreateLogLight()V\n\n'+text[pos:]
+    refresh=re.search(r'(?ms)^\.method [^\n]*\brefresh\(\)V\n.*?^\.end method',text)
+    assert refresh
+    ends=list(re.finditer(r'(?m)^    return-void[ \t]*$',refresh.group()))
+    assert len(ends)==1
+    pos=refresh.start()+ends[0].start()
+    text=text[:pos]+'    invoke-direct {p0}, Lcom/navipilot/obf/WideDiagnostics;->wide100RefreshLogLight()V\n\n'+text[pos:]
+    text+="""
+.method private wide100CreateLogLight()V
+    .locals 4
+    invoke-virtual {p0}, Landroid/view/View;->getContext()Landroid/content/Context;
+    move-result-object v0
+    new-instance v1, Landroid/widget/TextView;
+    invoke-direct {v1, v0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+    const/high16 v2, 0x41400000
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextSize(F)V
+    const/high16 v2, 0x41200000
+    invoke-static {v0, v2}, Lcom/navipilot/obf/WideUi;->dp(Landroid/content/Context;F)I
+    move-result v2
+    const/4 v3, 0x0
+    invoke-virtual {v1, v2, v3, v2, v3}, Landroid/widget/TextView;->setPadding(IIII)V
+    iput-object v1, p0, Lcom/navipilot/obf/WideDiagnostics;->wide100LogLight:Landroid/widget/TextView;
+    const/4 v2, -0x1
+    const/4 v3, -0x2
+    invoke-virtual {p0, v1, v2, v3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;II)V
+    invoke-direct {p0}, Lcom/navipilot/obf/WideDiagnostics;->wide100RefreshLogLight()V
+    return-void
+.end method
+
+.method private wide100RefreshLogLight()V
+    .locals 3
+    iget-object v0, p0, Lcom/navipilot/obf/WideDiagnostics;->wide100LogLight:Landroid/widget/TextView;
+    if-eqz v0, :done
+    invoke-static {}, Lcom/navipilot/obf/WideBridgeLog;->wide100IndicatorState()I
+    move-result v1
+    if-eqz v1, :stopped
+    const/4 v2, 0x2
+    if-eq v1, v2, :active
+    const/4 v2, 0x3
+    if-eq v1, v2, :failed
+    const-string v1, "● 自動紀錄啟動中"
+    const v2, -0x3400
+    goto :show
+    :active
+    const-string v1, "● 自動紀錄中（已寫入）"
+    const v2, -0xb02470
+    goto :show
+    :failed
+    const-string v1, "● 紀錄寫入異常"
+    const v2, -0x3400
+    goto :show
+    :stopped
+    const-string v1, "● 紀錄已停止"
+    const v2, -0x444445
+    :show
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    invoke-virtual {v0, v2}, Landroid/widget/TextView;->setTextColor(I)V
+    :done
+    return-void
+.end method
+"""
+    panel.write_text(text)
+
 def build(a,w):
     dalvik=('java','-cp',a.apktool,HERE.parent/'wide69/Dalvik.java')
     primary=w/'primary';classes=w/'classes';stubs=w/'stubs';tests=w/'tests';dex=w/'dex';dex.mkdir()
@@ -44,6 +165,7 @@ def build(a,w):
     apply(pkg)
     apply_native_pre(pkg)
     auto_recording(pkg)
+    recording_indicator(pkg)
     run('python3',HERE/'native_pre_sync_review.py','--self-test')
     run('python3','-m','unittest','discover','-s',HERE,'-p','test_native_pre*.py')
     run('python3','-m','unittest','discover','-s',HERE,'-p','test_pre_deadline_curve.py')
