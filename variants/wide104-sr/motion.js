@@ -66,3 +66,52 @@ function srVisible(m){
  m.edges=Array.from(keep);
  if(m.labels)m.labels=m.labels.filter(row=>keep.has(row[1]))
 }
+
+// Topology and building conversion only when the road tile, fix, layer or guidance changes.
+let srCache=null,srMapFrames=0,srMapStart=0,srFps='—';
+function srCount(now){
+ if(!srMapStart||now-srMapStart>4000){srMapStart=now;srMapFrames=0}
+ else if(now-srMapStart>=1000){
+   srFps=Math.round((srMapFrames+1)*1000/(now-srMapStart));
+   srMapFrames=0;srMapStart=now
+ }else srMapFrames++
+}
+function srMatch(fix,nav){
+ const key=[fix.lat,fix.lon,fix.heading,fix.accuracy,nav&&nav.road,nav&&nav.next,nav&&nav.distance,srLight(),show3d].join('|');
+ if(srCache&&srCache.key===key&&srCache.rows===rows&&srCache.data===nearby3d)return {...srCache.m};
+ let m=match(rows,fix,nav);srVisible(m);
+ if(!srLight()&&show3d)m.atlas=sceneData(fix,nearby3d);
+ srCache={key,rows,data:nearby3d,m};return {...m}
+}
+// Project short road segments using the local perspective width. Keep full
+// polygon rendering available in the building view. Group similar widths.
+function srInk(m){
+ const paths=new Map();
+ for(const line of m.edges)for(let i=1;i<line.length;i++){
+   let [x,z]=line[i-1],[u,v]=line[i];
+   const cam=srCamera;
+   let a=(x-cam.x)*cam.s+(z-cam.z)*cam.c,b=(u-cam.x)*cam.s+(v-cam.z)*cam.c;
+   if(Math.max(a,b)<-16||Math.min(a,b)>310)continue;
+   let low=0,high=1;
+   if(a!==b){
+     let t=(-16-a)/(b-a),s=(310-a)/(b-a);
+     low=Math.max(0,Math.min(t,s));high=Math.min(1,Math.max(t,s))
+   }
+   const dx=u-x,dz=v-z;
+   let first=project(x+dx*low,z+dz*low);
+   const last=project(x+dx*high,z+dz*high);
+   if(first[0]<-110&&last[0]<-110||first[0]>W+110&&last[0]>W+110)continue;
+   const n=Math.min(16,1+Math.floor(Math.abs(first[2]-last[2])*.7));
+   for(let j=1;j<=n;j++){
+     const t=low+(high-low)*j/n;
+     const second=j===n?last:project(x+dx*t,z+dz*t);
+     const width=Math.max(2,Math.round((first[2]+second[2])*(overhead?1.8:2.8)/2)*2);
+     let path=paths.get(width);
+     if(!path){path=new Path2D();paths.set(width,path)}
+     path.moveTo(first[0],first[1]);path.lineTo(second[0],second[1]);first=second
+   }
+ }
+ ctx.save();ctx.lineCap='round';ctx.strokeStyle=light?'#afbfce':'#273c52';
+ for(const [width,path] of paths){ctx.lineWidth=width;ctx.stroke(path)}
+ ctx.restore()
+}

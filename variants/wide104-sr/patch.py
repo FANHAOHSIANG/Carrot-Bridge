@@ -6,18 +6,20 @@ def patch():
         nonlocal s
         assert s.count(old)==1,(old,s.count(old))
         s=s.replace(old,new)
-    print(s[s.index('function paintMap'):s.index('function roads(')][:3200])
+    sub('const roadInk=new Path2D();','if(srLight()&&srCamera){srInk(m)}else{const roadInk=new Path2D();')
+    sub('ctx.fill(roadInk);','ctx.fill(roadInk);}')
+    sub('return;frameAt=now;', 'return;frameAt=now;srCount(now);')
     sub('return {edges,labels,path,distance:hit.distance','return {edges,labels,path,align:srMotion.alignment(hit,candidates,nav,fix),distance:hit.distance')
     sub('const fromC4=c4fix(g,Date.now());',"""const fromC4=c4fix(g,Date.now());
   if(fromC4)fromC4.ts=frames.gpsLocationExternal.ts;
   """)
     sub('if(!goodFix(f)&&goodFix(fromC4))','if(goodFix(fromC4)&&(!goodFix(f)||now-f.ts>1500||fromC4.accuracy+6<f.accuracy))')
-    sub('m.atlas=sceneData(fix,nearby3d)','srVisible(m);if(!srLight()&&show3d)m.atlas=sceneData(fix,nearby3d)')
+    sub('m=match(rows,fix,nav);m.atlas=sceneData(fix,nearby3d)','m=srMatch(fix,nav)')
     sub('if(!nav)m.path=[];',"""srMotion.bind(fix,source,m,r,now);
   if(!nav)m.path=[];""")
     sub('function suspendSR(){','function suspendSR(){srMotion.reset();')
     sub('function setDemo(on){','function setDemo(on){srMotion.reset();')
-    sub("'附近建物 '+","srMotion.status(), '附近建物 '+")
+    sub("'附近建物 '+","srMotion.status()+' · '+srFps+' FPS', '附近建物 '+")
     sub('function project(x,z){',"""function project(x,z){
   if(srCamera){
     let {x:u,z:v,c,s}=srCamera,a=x-u,b=z-v;
