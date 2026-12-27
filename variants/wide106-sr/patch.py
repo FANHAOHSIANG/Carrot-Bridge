@@ -8,7 +8,7 @@ def patch():
         s=s.replace(old,new)
     sub('function autoLanes(flags){','function autoLanes(flags){received105=clock();')
     sub('function disconnect(){','function disconnect(){lane105.clear();received105=-Infinity;')
-    sub('const roadInk=new Path2D();','if(srLight()&&srCamera){srInk(m)}else{const roadInk=new Path2D();')
+    sub('const roadInk=new Path2D();','if((srLight()||unified106()&&demo)&&srCamera){srInk(m)}else{const roadInk=new Path2D();')
     sub('ctx.fill(roadInk);','ctx.fill(roadInk);}')
     sub('return;frameAt=now;', 'return;frameAt=now;srCount(now);')
     sub('return {edges,labels,path,distance:hit.distance','return {edges,labels,path,align:srMotion.alignment(hit,candidates,nav,fix),distance:hit.distance')
@@ -62,6 +62,7 @@ def patch():
     sub("live:'C4 預測'", "lane:'車道示意',live:'C4 預測'")
     sub('function suspendSR(){srMotion.reset();','function suspendSR(){stop106();srMotion.reset();')
     sub('function disconnect(){lane105.clear();','function disconnect(){reset106();lane105.clear();')
+    s=s.replace('SR 103','SR 106').replace('SR103.0','SR106.0')
     sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+'<script>'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['evidence','corridor','display'])+'</script></html>')
     Path('/tmp/new.html').write_text(s)
     return s

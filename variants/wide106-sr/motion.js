@@ -105,7 +105,10 @@ function srInk(m){
    for(let j=1;j<=n;j++){
      const t=low+(high-low)*j/n;
      const second=j===n?last:project(x+dx*t,z+dz*t);
-     const width=Math.max(2,Math.round((first[2]+second[2])*(overhead?1.8:2.8)/2)*2);
+     // At the horizon a transverse road projects to a much thinner strip.
+     const run=Math.abs(second[0]-first[0]),rise=Math.abs(second[1]-first[1]);
+     const perspective=overhead?1:Math.max(.13,Math.min(1,rise/Math.max(.1,Math.hypot(run,rise))+.32/(1+Math.max(a,b,0)*.02)));
+     const width=Math.max(2,Math.round((first[2]+second[2])*(overhead?1.8:2.8)*perspective/2)*2);
      let path=paths.get(width);
      if(!path){path=new Path2D();paths.set(width,path)}
      path.moveTo(first[0],first[1]);path.lineTo(second[0],second[1]);first=second

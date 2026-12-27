@@ -57,7 +57,6 @@ jobs:
           java -cp /tmp/tests:/tmp/ort.jar:/tmp/json.jar com.navipilot.obf.NetTest
       - name: Check offline search and SR display
         run: |
-          sed -n '/^function simulation(/,/^}/p; /^function setDemo(/,/^}/p' /tmp/ui.html
           python3 patch.py
           node test_motion.js
           node test_lanes.js
@@ -66,4 +65,17 @@ jobs:
           python3 smoke.py
       - name: Build, sign and verify test APK
         run: python3 build.py
+      - name: Publish the test APK to Carrot-Bridge Releases
+        if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide106-sr-vision-20261227'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: FANHAOHSIANG/Carrot-Bridge
+        run: |
+          set -euo pipefail
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          tag=carrot-bridge-sr-tw-v106
+          gh release create "$tag" out/Carrot-Bridge-wide106-SR-TW.apk out/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Carrot Bridge SR 106 · 台灣 OSM 路面與 C4 影像辨識" --notes-file notes106.md
+          gh release view "$tag" --json url,assets --jq '.url, (.assets[]|[.name,.size,.digest])'
 

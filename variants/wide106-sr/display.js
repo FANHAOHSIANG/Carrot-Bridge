@@ -52,7 +52,8 @@ setInterval(poll106,200);
 document.addEventListener('visibilitychange',poll106);
 function scene106(m,r,camera,filtered,pred,now){
  const seen=!demo&&now-lastSeen106<1200?seen106:null;
- const map=r&&r.distance<10?r.path:m.align?m.corridor||m.path:[];
+ if(demo)camera={x:0,z:0,c:1,s:0};
+ const map=r&&(demo||r.distance<10)?r.path:m.align?m.corridor||m.path:[];
  const road=road106=corridor106(filtered,lane105.info(now),map,camera,pred,seen);
  const car=fresh('carState',650);
  const speed=demo?12:(car?.vEgo??view.fix?.speed??0);
@@ -74,6 +75,7 @@ function scene106(m,r,camera,filtered,pred,now){
    return
  }
  const {nodes,width,bounds,painted,end,near,types}=road;
+ const unresolved=painted&&!demo&&lane105.info(now).total>bounds[0]+bounds[1]+1;
  const left=-(bounds[0]+.5)*width,right=(bounds[1]+.5)*width;
  function point(p,t){return project(p.x+t*p.nx,p.z+t*p.nz)}
  function band(a,b,fill,pts=nodes){
@@ -94,8 +96,9 @@ function scene106(m,r,camera,filtered,pred,now){
  asphalt.addColorStop(.5,light?'#81909e':'#2d3c52');
  asphalt.addColorStop(1,light?'#718290':'#202d40');
  ctx.save();
- band(left-1.15,right+1.15,light?'#718677':'#193d3e');
- band(left-.72,right+.72,light?'#596974':'#142234');
+ if(unresolved)band(left-2.3,right+2.3,light?'#7a8995':'#28394d');
+ else band(left-1.15,right+1.15,light?'#718677':'#193d3e');
+ if(!unresolved)band(left-.72,right+.72,light?'#596974':'#142234');
  band(left-.47,right+.47,asphalt);
  const color=light?'#ffffffef':'#e6f3fff0';
  if(painted){
@@ -103,7 +106,7 @@ function scene106(m,r,camera,filtered,pred,now){
    for(let j=-bounds[0];j<=bounds[1]+1;j++){
      const pos=(j-.5)*width;
      const outer=j===-bounds[0]||j===bounds[1]+1;
-     const dash=types[j]?types[j]==='dash':!outer;
+     const dash=types[j]?types[j]==='dash':!outer||unresolved;
      if(!dash)band(pos-.075,pos+.075,color);
      else {
        for(let d=-9-phase106;d<far;d+=9){
