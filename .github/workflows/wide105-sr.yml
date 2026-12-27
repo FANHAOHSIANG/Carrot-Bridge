@@ -40,7 +40,7 @@ jobs:
         if: steps.tw.outputs.cache-hit != 'true'
         run: |
           python3 -m pip install osmium
-          curl -fsSL --retry 4 https://download.geofabrik.de/asia/taiwan/taiwan-261226.osm.pbf -o /tmp/tw.osm.pbf
+          curl -4 -fsSL --retry-all-errors --retry 7 --connect-timeout 20 https://download.geofabrik.de/asia/taiwan/taiwan-261226.osm.pbf -o /tmp/tw.osm.pbf
           sha256sum /tmp/tw.osm.pbf
           python3 index.py /tmp/tw.osm.pbf
           python3 tile_counts.py /tmp/tw.osm.pbf
