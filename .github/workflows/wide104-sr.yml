@@ -28,6 +28,10 @@ jobs:
           "$(dirname "$bt")/aapt" dump badging Carrot-Bridge-wide103-SR-TW.apk > /tmp/badge
           head -1 /tmp/badge | grep -F "name='com.jixiexiaoge.drivingassist.sr30' versionCode='26122705'"
           unzip -l Carrot-Bridge-wide103-SR-TW.apk | grep -E 'assets/sr|classes[0-9]*.dex' | head -40 || true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - name: Prepare the SR navigation integration
         run: |
           set -euo pipefail
@@ -36,9 +40,11 @@ jobs:
           echo '66cf4524a4a45a7f56567d08b2c9b6ec237bcdd78cee69fd4a59c8a0243aeafa  /tmp/apktool.jar' | sha256sum -c -
           unzip -p /tmp/base.apk classes9.dex > /tmp/old.dex
           java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/old.dex /tmp/dex
-          grep -E '^\.field|^\.method|sr103|CarrotSR|addJavascriptInterface' /tmp/dex/com/navipilot/obf/SrTw.smali | head -95
+          grep -E '^\.field|^\.method|sr103|CarrotSR|addJavascriptInterface' /tmp/dex/com/navipilot/obf/SrTw.smali | head -95 || true
           unzip -p /tmp/base.apk assets/sr103.html > /tmp/ui.html
-          grep -E 'demo=|function (boot|autoNav|setDemo|suspendSR|update)|<script|</script|#actions|#settings|<header|#status|^let view|^let .*auto|theme|Local\.' /tmp/ui.html | cut -c1-240 | head -85
+          grep -E 'demo=|function (boot|autoNav|setDemo|suspendSR|update)|<script|</script|#actions|#settings|<header|#status|^let view|^let .*auto|theme|Local\.' /tmp/ui.html | cut -c1-240 | head -85 || true
           curl -fsSLI --retry 2 https://download.geofabrik.de/asia/taiwan-latest.osm.pbf | grep -Ei 'content-length|HTTP' || true
-          grep -E 'name=|application-label' /tmp/badge | grep -Ei 'CarrotSR|package: name=' | head -8
+          grep -E 'name=|application-label' /tmp/badge | grep -Ei 'CarrotSR|package: name=' | head -8 || true
 
+          grep -hE '(<init>|\.field .*this\$|\.method public )' '/tmp/dex/com/navipilot/obf/SrTw$Local.smali' | head -24
+          grep -E 'style|name=|version' /tmp/badge | head -2 || true
