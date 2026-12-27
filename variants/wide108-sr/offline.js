@@ -12,13 +12,13 @@ const sr108=(()=>{
  const reasons={busy:'C4 忙碌或下載中，請稍後再試',missing:'請先下載台灣離線圖資',no_route:'找不到通行路線，請確認出入口',failed:'無法計算，請核對圖資與道路位置',timeout:'C4 暫時沒有回應，請重試'};
  function rpc(op,args={},limit=16000){
   return new Promise((ok,fail)=>{
-   const host=ip,id=++seq;
+   const host=ip,id=++seq;journal111(op);
    if(!validIP(host)||demo)return fail(Error('請先退出模擬並在連線診斷設定 C4'));
-   if(!window.Places?.paired110?.())return fail(Error('請先點「配對 C4」，輸入 C4 裝置畫面上的新碼'));
+   if(!window.Places?.paired110?.())return fail(Error('請先點「尋找 C4」，在 C4 核對數字後按 Allow'));
    const ws=pairedSocket110(host);
    let done=false;
    const finish=(data,error)=>{
-    if(done)return;done=true;clearTimeout(timeout);
+    if(done)return;done=true;if(error)journal111('rpc_error');clearTimeout(timeout);
     if(!error&&ip===host&&!demo&&op==='route'&&data?.sync===1&&Number.isSafeInteger(data.generation)&&data.generation>0)
      data.session=srSession109(ws,data.generation);
     else ws.close();
@@ -36,12 +36,12 @@ const sr108=(()=>{
    ws.onclose=ws.onerror=()=>finish(null,'連線或驗證失敗，請檢查 C4 位址、版本與配對碼')
   })
  }
- window.refreshPair110=()=>{end();refresh()};
  ui('pair').onclick=()=>{
   if(active){note('請先結束離線導航');return}
-  if(!validIP(ip)||demo){note('請先連線 C4 並退出模擬');return}
-  if(window.Places?.pair110)Places.pair110();else note('需要 SR110 App')
+  if(demo){note('請先退出模擬');return}
+  if(window.Bridge111){note('正在搜尋 C4…');Bridge111.retry('')}else note('需要 SR111 App')
  };
+ el('export111').onclick=()=>window.Bridge111?.export();
  async function refresh(){
   clearTimeout(poll);
   ui('install').hidden=true;
@@ -155,7 +155,7 @@ const sr108=(()=>{
   if(a.recalculating||now-a.lastTry<14000||!validIP(ip))return;
   a.lastTry=now;a.recalculating=true;
   try{
-   const data=await rpc('route',{...params(f,a.dest),style:a.style,sync:1});
+   journal111('replan');const data=await rpc('route',{...params(f,a.dest),style:a.style,sync:1});
    try{
     if(active===a&&a.bad&&currentPoint()&&lengths(xy(currentPoint()),xy(f))<120){
      const next=compile(data,a.dest);a.session?.close('end');active=next;active.lastTry=clock()
@@ -226,3 +226,33 @@ const sr108=(()=>{
  window.addEventListener('pagehide',()=>end('closed'));
  return {refresh,search,select,end,tick,caption,parked,get active(){return active},get key(){return current?.nav?active?.key:0}}
 })();
+
+let watching111=false;
+function watch111(){
+ if(watching111||!window.Bridge111)return;
+ watching111=true;
+ journal111('sr_open');
+ window.addEventListener('error',()=>journal111('js_error'));
+ window.addEventListener('unhandledrejection',()=>journal111('js_error'));
+ let last='',status='';
+ const check=()=>{
+  if(demo||paused)return;
+  const addr=Bridge111.address(),state=Bridge111.status();
+  if(validIP(addr)&&(addr!==ip||last!==addr)){
+   if(ip!==addr){
+    if(ip){sr108.end();disconnect()}
+    ip=addr;el('ip').value=addr;Local.save(ip);connect()
+   }
+   journal111('connect');last=addr;
+   if(!el('panel104').hidden)sr108.refresh()
+  }
+  if(!addr)last='';
+  if(state!==status){
+   status=state;
+   const msg={offline:'找不到 C4，請確認 Wi-Fi，或在連線診斷輸入位址',pairing:'請核對數字，在 C4 按 Allow',bad_key:'未通過認證，可按「尋找 C4」重新配對',
+    discover:'正在搜尋 C4…',busy:'C4 忙碌，請稍後重試',denied:'配對已拒絕',failed:'連線失敗，請重新搜尋',expired:'配對逾時，請重新搜尋'};
+   if(msg[state])el('osm108').textContent=msg[state]
+  }
+ };
+ check();setInterval(check,1000)
+}

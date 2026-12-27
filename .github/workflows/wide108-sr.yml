@@ -1,7 +1,7 @@
-name: Carrot Bridge SR 110 Taiwan guidance sync
+name: Carrot Bridge SR 111 Taiwan guidance sync
 on:
   push:
-    branches: [test/wide110-sr-paired-20261228]
+    branches: [test/wide111-sr-nearby-20261228]
     paths: ['variants/wide108-sr/**','.github/workflows/wide108-sr.yml']
 permissions:
   contents: read
@@ -75,10 +75,12 @@ jobs:
           python -m pip install -q pycryptodome playwright aiohttp zstandard pyvalhalla==3.9.3
           feature=openpilot/selfdrive/carrot/server/features/sr108
           mkdir -p "$feature" navdata
-          curl --retry 3 -fsSL "https://raw.githubusercontent.com/FANHAOHSIANG/openpilot-carrot/3c1c6944a5d9855bf142a9edc50c36e030d14351/openpilot/selfdrive/carrot/sr_pair.py" -o openpilot/selfdrive/carrot/sr_pair.py
-          for f in __init__.py data.py offline_route.py places.py guidance.py secure.py automatic.py test_service.py; do
-            curl --retry 3 -fsSL "https://raw.githubusercontent.com/FANHAOHSIANG/openpilot-carrot/3c1c6944a5d9855bf142a9edc50c36e030d14351/$feature/$f" -o "$feature/$f"
+          curl --retry 3 -fsSL "https://raw.githubusercontent.com/FANHAOHSIANG/openpilot-carrot/e6a7d8ea2dc2593b54e5d71cd5d5bb824c1dc5a5/openpilot/selfdrive/carrot/sr_pair.py" -o openpilot/selfdrive/carrot/sr_pair.py
+          for f in __init__.py data.py offline_route.py places.py guidance.py secure.py automatic.py discover.py test_service.py; do
+            curl --retry 3 -fsSL "https://raw.githubusercontent.com/FANHAOHSIANG/openpilot-carrot/e6a7d8ea2dc2593b54e5d71cd5d5bb824c1dc5a5/$feature/$f" -o "$feature/$f"
           done
+          javac --release 8 -d /tmp/tests Pair111.java PairTest111.java
+          python test_pair111.py
           python prepare_test.py
           export SR108_TEST_DATA="$PWD/navdata"
           python -m unittest openpilot.selfdrive.carrot.server.features.sr108.test_service
@@ -87,33 +89,33 @@ jobs:
         run: |
           python3 build.py
           (cd out && sha256sum -c SHA256SUMS.txt)
-          cp notes110.md out/
-      - name: Upload SR110 test package
+          cp notes111.md out/
+      - name: Upload SR111 test package
         uses: actions/upload-artifact@v4
         with:
-          name: Carrot-Bridge-SR110-TW
+          name: Carrot-Bridge-SR111-TW
           path: variants/wide108-sr/out/
           if-no-files-found: error
           compression-level: 0
   publish:
     needs: android
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide110-sr-paired-20261228'
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide111-sr-nearby-20261228'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Carrot-Bridge-SR110-TW
-      - name: Publish verified Carrot Bridge SR110 prerelease
+          name: Carrot-Bridge-SR111-TW
+      - name: Publish verified Carrot Bridge SR111 prerelease
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: FANHAOHSIANG/Carrot-Bridge
         run: |
           set -euo pipefail
-          apk=Carrot-Bridge-wide110-SR-TW.apk
-          tag=carrot-bridge-sr-tw-v110
+          apk=Carrot-Bridge-wide111-SR-TW.apk
+          tag=carrot-bridge-sr-tw-v111
           sha256sum -c SHA256SUMS.txt
           test "$(gh api repos/$GH_REPO/commits/$GITHUB_REF_NAME --jq .sha)" = "$GITHUB_SHA"
-          gh release create "$tag" "$apk" SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Carrot Bridge SR 110 · 台灣離線導航配對與自動定位核對" --notes-file notes110.md
+          gh release create "$tag" "$apk" SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Carrot Bridge SR 111 · Wi-Fi 自動配對與日誌下載" --notes-file notes111.md
           test "$(gh release view "$tag" --json assets --jq '.assets[]|select(.name|endswith(".apk"))|.digest')" = "sha256:$(sha256sum "$apk" | cut -d' ' -f1)"

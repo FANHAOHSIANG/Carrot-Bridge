@@ -63,13 +63,13 @@ def patch():
     sub('function suspendSR(){srMotion.reset();','function suspendSR(){stop106();srMotion.reset();')
     sub('function disconnect(){lane105.clear();','function disconnect(){locations107.removeC4();reset106();lane105.clear();')
     sub('if(socket===ws){\n    socket=null;frames={};','if(socket===ws){\n    locations107.removeC4();socket=null;frames={};')
-    s=s.replace('SR 103','SR 110').replace('SR103.0','SR110.0')
+    s=s.replace('SR 103','SR 111').replace('SR103.0','SR111.0')
     sub("function boot(saved){if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}else el('settings').hidden=false}", """function boot(saved){
-      if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}
+      if(window.Bridge111){watch111()}else if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}
       heartbeat107()
     }""")
-    sub('function suspendSR(){stop106();','function suspendSR(){sr108.end();if(window.Position107)Position107.pause();stop106();')
-    sub('function resumeSR(){paused=false;', 'function resumeSR(){paused=false;heartbeat107();')
+    sub('function suspendSR(){stop106();','function suspendSR(){journal111("sr_close");sr108.end();if(window.Position107)Position107.pause();stop106();')
+    sub('function resumeSR(){paused=false;', 'function resumeSR(){paused=false;journal111("sr_open");heartbeat107();')
     sub('const fix=goodFix(f)?f:null;',"""locate107(now,g,fromC4);
   const live107=goodFix(f)&&f.speed>=1.3;
   position107=locations107.mode(now,fresh('carState',800),currentModel(),live107);
@@ -100,8 +100,8 @@ def patch():
     sub("const action=nav?direction(nav.icon):'',after=", "const action=nav?.action||(nav?direction(nav.icon):''),after=")
     sub("if(!demo)updatePark107(now);", "if(!demo){updatePark107(now);sr108.caption()}")
     sub("function setDemo(on){srMotion", "function setDemo(on){if(on)sr108.end();srMotion")
-    sub("el('disconnect').onclick=()=>{ip=", "el('disconnect').onclick=()=>{sr108.end();ip=")
-    sub("ip=a;Local.save(ip);", "if(ip!==a)sr108.end();ip=a;Local.save(ip);")
+    sub("el('disconnect').onclick=()=>{ip=", "el('disconnect').onclick=()=>{window.Bridge111?.stop();sr108.end();ip=")
+    sub("ip=a;Local.save(ip);", "if(ip!==a)sr108.end();ip=a;Local.save(ip);window.Bridge111?.retry(a);")
     sub("srCamera=null;} const predicted=p106;", "srCamera=null;} const predicted=p106;")
     Path('/tmp/new.html').write_text(s)
     return s

@@ -15,6 +15,13 @@ public final class Edge107 implements View.OnTouchListener {
   private float fromX,fromY,dragX,dragY,level;
   private boolean left,drag;
   public static void bind(TextView tab){
+    android.content.Context ctx=tab.getContext();
+    while(ctx instanceof android.content.ContextWrapper){
+      if(ctx instanceof android.app.Activity){Nearby111.attach((android.app.Activity)ctx);break;}
+      android.content.Context base=((android.content.ContextWrapper)ctx).getBaseContext();
+      if(base==ctx)break;
+      ctx=base;
+    }
     if(tab.getParent() instanceof FrameLayout)new Edge107(tab,(FrameLayout)tab.getParent());
   }
   private Edge107(TextView t,FrameLayout parent){

@@ -1,4 +1,9 @@
 // Per-connection challenges and direction-bound counters. Never retry in plaintext.
+function journal111(event,c={}){
+ if(typeof window==='undefined'||!window.Bridge111)return;
+ const m=x=>Number.isFinite(x)?Math.round(x):-1;
+ Bridge111.log(event,m(c.gap_m),m(c.lateral_m),m(c.accuracy_m))
+}
 function pairedSocket110(host){
  const socket=new WebSocket('ws://'+host+':7000/ws/sr110','carrot-sr110');
  const client=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -50,20 +55,20 @@ function checkLabel110(check){
 
 // A plan and its progress share one private WebSocket. Never publish vehicle control messages.
 function srSession109(ws,generation){
- let detail='';
+ let detail='',lastEvent='',lastLog=-Infinity;
  let boundary=0,expires=-Infinity;
  const leases=new Map();
  let seq=0,acked=0,seen=-Infinity,sent=-Infinity,state='',reply='',closed=false;
  function close(reason){
   if(closed)return;
-  closed=true;
+  closed=true;journal111(reason||'link_lost');
   if(ws.readyState===1&&reason){
    try{ws.send(JSON.stringify({op:'progress',id:++seq,sequence:seq,generation,state:reason}))}catch(_){}
   }
   ws.close()
  }
  ws.onerror=()=>close();
- ws.onclose=()=>{closed=true};
+ ws.onclose=()=>{if(!closed)journal111('link_lost');closed=true};
  ws.onmessage=e=>{
   if(closed)return;
   try{
@@ -76,7 +81,9 @@ function srSession109(ws,generation){
    if(r.sequence<=acked)return;
    acked=r.sequence;
    if(acked<boundary)return;
-   seen=clock();expires=until??-Infinity;reply=r.state;detail=checkLabel110(r.check)
+   seen=clock();expires=until??-Infinity;reply=r.state;detail=checkLabel110(r.check);
+   const event=r.check?.status||r.state;
+   if(event!==lastEvent||seen-lastLog>=5000){journal111(event,r.check);lastEvent=event;lastLog=seen}
   }catch(_){close()}
  };
  function update(mode,fix,match){

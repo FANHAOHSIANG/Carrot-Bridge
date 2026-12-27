@@ -20,49 +20,19 @@ public final class SrNav {
   private SrNav(Activity a,WebView w){
     host=a;web=w;prefs=a.getSharedPreferences("nav104",0);
   }
-  public static void bind(Activity a,WebView w){w.addJavascriptInterface(new SrNav(a,w),"Places");w.addJavascriptInterface(new SrVision(w),"Vision");w.addJavascriptInterface(new Position107(a,w),"Position107");}
+  public static void bind(Activity a,WebView w){w.addJavascriptInterface(new Nearby111(a),"Bridge111");w.addJavascriptInterface(new SrNav(a,w),"Places");w.addJavascriptInterface(new SrVision(w),"Vision");w.addJavascriptInterface(new Position107(a,w),"Position107");}
   @JavascriptInterface public String load(){return prefs.getString("prefs","{}");}
   @JavascriptInterface public void save(String json){
     if(json!=null&&json.length()<32768)prefs.edit().putString("prefs",json).apply();
   }
-  private static final String KEY="bridge.sr110";
-  private static java.security.KeyStore store() throws Exception {
+  static final String KEY="bridge.sr110";
+  static java.security.KeyStore store() throws Exception {
     java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");
     ks.load(null);
     return ks;
   }
   @JavascriptInterface public boolean paired110(){
     try{return store().containsAlias(KEY);}catch(Exception ex){return false;}
-  }
-  @JavascriptInterface public void pair110(){
-    host.runOnUiThread(()->{
-      if(host.isFinishing()||host.isDestroyed())return;
-      android.widget.EditText input=new android.widget.EditText(host);
-      input.setHint("32 位英數碼（0–9、A–F）");
-      input.setSingleLine(true);
-      input.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
-      input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-      android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(host)
-        .setTitle("配對 C4 · Bridge SR").setMessage("請停車並關閉點火，在 C4 的 Device → Bridge SR new key 產生新碼。請勿分享此碼。")
-        .setView(input).setPositiveButton("配對",null).setNegativeButton("取消",null).create();
-      dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-      dialog.show();
-      dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-        String value=input.getText().toString().replaceAll("[\\s-]","");
-        if(!value.matches("[0-9a-fA-F]{32}")){input.setError("請輸入 32 位配對碼");return;}
-        byte[] key=new byte[16];
-        try{
-          for(int i=0;i<16;i++)key[i]=(byte)Integer.parseInt(value.substring(2*i,2*i+2),16);
-          android.security.keystore.KeyProtection protection=new android.security.keystore.KeyProtection.Builder(
-            android.security.keystore.KeyProperties.PURPOSE_ENCRYPT|android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes("GCM").setEncryptionPaddings("NoPadding").build();
-          store().setEntry(KEY,new java.security.KeyStore.SecretKeyEntry(new javax.crypto.spec.SecretKeySpec(key,"AES")),protection);
-          input.setText("");dialog.dismiss();
-          web.evaluateJavascript("window.refreshPair110 && window.refreshPair110()",null);
-        }catch(Exception ex){input.setError("無法儲存至 Android Keystore");}
-        finally{java.util.Arrays.fill(key,(byte)0);}
-      });
-    });
   }
   @JavascriptInterface public String frame110(String aad,String data){
     if(aad==null||data==null||!aad.matches("sr110/[a-f0-9]{32}/[a-f0-9]{32}/[cs]/[0-9]{1,12}"))return "";
