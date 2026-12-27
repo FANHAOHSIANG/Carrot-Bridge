@@ -1,0 +1,81 @@
+let srPrefs={recent:[],lite:true};
+try{Object.assign(srPrefs,JSON.parse(Places.load()))}catch(_){}
+const srLight=()=>!demo&&srPrefs.lite;
+(()=>{
+const node=k=>document.getElementById(k+'104'),show=msg=>node('msg').textContent=msg;
+window.srNotice=show;
+let token=0,picked=null;
+function commit(){if(window.Places)Places.save(JSON.stringify(srPrefs))}
+function describe(p){
+ let f=!demo&&view.fix;
+ const distance=f?Math.hypot((f.lat-p.lat)*110.9,(f.lon-p.lon)*101):null;
+ return [p.kind,p.addr,distance==null?'':distance.toFixed(1)+' km',p.lat.toFixed(5)+', '+p.lon.toFixed(5)].filter(Boolean).join(' · ')
+}
+function choose(p){
+ sr108.select(p);picked=p;node('picked').hidden=false;node('name').textContent=p.name;
+ node('addr').textContent=describe(p);node('panel').scrollTop=0;show('');
+}
+function item(p,prefix=''){
+ let b=document.createElement('button'),s=document.createElement('small');
+ b.className='item';b.textContent=prefix+p.name;s.textContent=describe(p);b.appendChild(s);
+ b.onclick=()=>choose(p);node('list').appendChild(b)
+}
+function saved(){
+ sr108.select(null);token++;node('list').textContent='';node('picked').hidden=true;show('');
+ for(let [k,n] of [['home','住家'],['work','公司']])if(srPrefs[k])item(srPrefs[k],n+' · ');
+ if(!node('list').children.length)show('搜尋後可將地點設為住家或公司');
+ for(let p of srPrefs.recent)item(p,'最近 · ');
+ if(node('list').children.length){
+   let b=document.createElement('button');b.textContent='清除收藏和紀錄';
+   b.onclick=()=>{if(b.dataset.ok){srPrefs.recent=[];delete srPrefs.home;delete srPrefs.work;commit();saved()}else{b.dataset.ok='1';b.textContent='再次點選確認清除'}};
+   node('list').appendChild(b)
+ }
+}
+node('saved').onclick=saved;
+node('dest').onclick=()=>{
+  node('panel').hidden=false;node('panel').scrollTop=0;saved();sr108.refresh();
+  node('fix').textContent=demo?'模擬預覽中，請退出模擬再導航':srMotion.status();
+};
+node('close').onclick=()=>{sr108.select(null);node('panel').hidden=true;node('query').blur();token++};
+function label(){node('lite').textContent=srPrefs.lite?'輕量 ✓':'建物 3D'}
+label();
+node('lite').onclick=()=>{srPrefs.lite=!srPrefs.lite;label();commit();atMap=0;W=0;
+ show(demo?'設定將套用於實際行駛':srPrefs.lite?'已關閉建物圖層':'已開啟建物圖層')};
+window.srFound=(id,list)=>{
+ if(token!==id)return;
+ show(!list?'無法開啟離線索引，請檢查可用空間':list.length?'找到 '+list.length+' 筆候選地點':'找不到地點，請縮短關鍵字或輸入座標');
+ if(list)for(let p of list)item(p)
+};
+async function search(){
+ sr108.select(null);
+ let q=node('query').value.trim(),f=!demo&&view.fix;token++;
+ node('query').blur();node('picked').hidden=true;node('list').textContent='';
+ if(!q)return saved();
+ let m=q.match(/^(\d+\.?\d*)[\s,，]+(\d+\.?\d*)$/);
+ if(m){
+   let lat=+m[1],lon=+m[2];
+   if(lat<21||lat>27||lon<118||lon>123)return show('請輸入台灣範圍的緯度、經度');
+   return choose({lat,lon,name:q,kind:'WGS84'})
+ }
+ const id=token;
+ if(!demo&&validIP(ip)&&q.length>=2){
+   show('搜尋 C4 台灣地址與地點…');
+   const list=await sr108.search(q);
+   if(token!==id)return;
+   if(list?.length){window.srFound(id,list);return}
+ }
+ if(!window.Places)return show('搜尋服務未啟動');
+ show('搜尋台灣離線圖資中…');Places.find(token,q,f?f.lat:23.7,f?f.lon:120.9)
+}
+node('go').onclick=search;node('query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)search()};
+for(let k of ['home','work'])node(k).onclick=()=>{if(picked){srPrefs[k]=picked;commit();show(k==='home'?'已儲存住家':'已儲存公司')}};
+window.remember108=p=>{srPrefs.recent=[p,...srPrefs.recent.filter(t=>p.lat!==t.lat||p.lon!==t.lon)].slice(0,10);commit()};
+for(let action of ['start','route','stop'])node(action).onclick=()=>{
+ if(demo)return show('請先退出模擬');
+ if(!window.Places)return show('導航服務未啟動');
+ if(action==='stop'){Places.send(action,'',23,121,0);return}
+ if(!picked)return;
+ srPrefs.recent=[picked,...srPrefs.recent.filter(p=>p.lat!==picked.lat||p.lon!==picked.lon)].slice(0,10);commit();
+ if(sr108.active)sr108.end();Places.send(action,picked.name,picked.lat,picked.lon,0)
+};
+})();

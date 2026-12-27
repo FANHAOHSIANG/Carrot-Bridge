@@ -1,0 +1,98 @@
+name: Carrot Bridge SR 108 Taiwan offline routing
+on:
+  push:
+    branches: [test/wide108-sr-valhalla-20261227]
+    paths: ['variants/wide108-sr/**','.github/workflows/wide108-sr.yml']
+permissions:
+  contents: write
+jobs:
+  android:
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: variants/wide108-sr
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            variants/wide108-sr
+            variants/wide106-sr
+            variants/wide101-sr
+            variants/wide69
+      - name: Check the original signed SR 103 release
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 4 'https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v103/Carrot-Bridge-wide103-SR-TW.apk' -o Carrot-Bridge-wide103-SR-TW.apk
+          echo '075e2b9794664711403fc2efc0e76e33bc0b5fb62d6f2843c5a5bfa37381bff1  Carrot-Bridge-wide103-SR-TW.apk' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          bt=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$bt" verify --min-sdk-version 31 --verbose Carrot-Bridge-wide103-SR-TW.apk
+          "$(dirname "$bt")/aapt" dump badging Carrot-Bridge-wide103-SR-TW.apk > /tmp/badge
+          head -1 /tmp/badge | grep -F "name='com.jixiexiaoge.drivingassist.sr30' versionCode='26122705'"
+          unzip -l Carrot-Bridge-wide103-SR-TW.apk | grep -E 'assets/sr|classes[0-9]*.dex' | head -40 || true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Prepare the SR navigation integration
+        run: |
+          set -euo pipefail
+          cp Carrot-Bridge-wide103-SR-TW.apk /tmp/base.apk
+          curl -fsSL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar -o /tmp/apktool.jar
+          echo '66cf4524a4a45a7f56567d08b2c9b6ec237bcdd78cee69fd4a59c8a0243aeafa  /tmp/apktool.jar' | sha256sum -c -
+          unzip -p /tmp/base.apk classes9.dex > /tmp/old.dex
+          java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/old.dex /tmp/dex
+          unzip -p /tmp/base.apk assets/sr103.html > /tmp/ui.html
+          unzip -p /tmp/base.apk classes.dex > /tmp/orig.dex
+          java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/orig.dex /tmp/primary
+      - name: Load pinned Taiwan tiles and verify original ONNX models
+        run: |
+          set -eu
+          cp ../wide106-sr/{SrNet.java,SrVision.java,NetTest.java,inputs.py,lanes.js,motion.js,integration.js,display.js,corridor.js,evidence.js,test_motion.js,test_lanes.js,test_display.js} .
+          python3 inputs.py
+          curl -fsSL --retry 4 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.22.0/onnxruntime-1.22.0.jar -o /tmp/ort.jar
+          curl -fsSL --retry 4 https://repo.maven.apache.org/maven2/org/json/json/20250107/json-20250107.jar -o /tmp/json.jar
+          javac --release 8 -d /tmp/tests -cp /tmp/ort.jar:/tmp/json.jar SrNet.java NetTest.java
+          java -cp /tmp/tests:/tmp/ort.jar:/tmp/json.jar com.navipilot.obf.NetTest
+      - name: Check offline search and SR display
+        run: |
+          python3 patch.py
+          node test_motion.js
+          node test_lanes.js
+          node test_display.js
+          python3 -m pip install -q playwright
+          python3 smoke.py
+          python3 test_park.py
+      - name: Exercise HUD 1221 service and App together with Taiwan routes
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/sr108-venv
+          source /tmp/sr108-venv/bin/activate
+          python -m pip install -q playwright aiohttp zstandard pyvalhalla==3.9.3
+          feature=openpilot/selfdrive/carrot/server/features/sr108
+          mkdir -p "$feature" navdata
+          for f in __init__.py data.py offline_route.py places.py test_service.py; do
+            curl --retry 3 -fsSL "https://raw.githubusercontent.com/FANHAOHSIANG/openpilot-carrot/2dc2eabf8ec90f5dccdf18af82de85a30b5d52cd/$feature/$f" -o "$feature/$f"
+          done
+          python prepare_test.py
+          export SR108_TEST_DATA="$PWD/navdata"
+          python -m unittest openpilot.selfdrive.carrot.server.features.sr108.test_service
+          python test_offline.py
+      - name: Build, sign and verify test APK
+        run: python3 build.py
+      - name: Publish the test APK to Carrot-Bridge Releases
+        if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide108-sr-valhalla-20261227'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: FANHAOHSIANG/Carrot-Bridge
+        run: |
+          set -euo pipefail
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          tag=carrot-bridge-sr-tw-v108
+          gh release create "$tag" out/Carrot-Bridge-wide108-SR-TW.apk out/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Carrot Bridge SR 108 · HUD 1221 離線導航與地圖手勢" --notes-file notes108.md
+          gh release view "$tag" --json url,assets --jq '.url, (.assets[]|[.name,.size,.digest])'

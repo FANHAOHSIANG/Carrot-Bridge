@@ -1,0 +1,80 @@
+"""Desktop acceptance with the actual SR WS handler and Taiwan tar/places."""
+import asyncio, shutil, json, gzip, zipfile
+from pathlib import Path
+from aiohttp import web
+from playwright.async_api import async_playwright
+from openpilot.selfdrive.carrot.server.features.sr108 import register
+async def test():
+ app=web.Application()
+ register(app,Path('navdata').resolve())
+ runner=web.AppRunner(app);await runner.setup()
+ site=web.TCPSite(runner,'127.0.0.1',0);await site.start()
+ try:
+  async with async_playwright() as p:
+   b=await p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),args=['--no-sandbox'])
+   page=await b.new_page(viewport={'width':1200,'height':520},has_touch=True)
+   page.set_default_timeout(6000)
+   await page.context.grant_permissions(["local-network-access"],origin="http://localhost")
+   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+   page.on('console',lambda e: print(e.text[:160]) if e.type=='error' else None)
+   await page.route('http://localhost/',lambda r:r.fulfill(content_type='text/html',body=Path('/tmp/new.html').read_text()))
+   await page.goto('http://localhost/')
+   with zipfile.ZipFile('/tmp/counts.zip') as z:
+    roads=[t for y in (1239,1240) for t in json.loads(gzip.decompress(z.read(f'assets/tw_hcop/6048_{y}.json.gz')))['r']]
+   await page.evaluate("""([port,roads])=>{
+    const Native=window.WebSocket;
+    window.WebSocket=class extends Native{constructor(addr,proto){super(addr.replace('192.168.1.128:7000','127.0.0.1:'+port),proto)}};
+    window.Local={roads(x,y){mapRows(x,y,roads,"")},save(){}};window.Places={save(){},find(id){srFound(id,[])}};
+    boot('');ip='192.168.1.128';permit107(true,true,true);
+    window.loc={lat:24.804,lon:120.968,speed:0,age:0,accuracy:6};
+    window.gpsTimer=setInterval(()=>phoneFix(loc),300)
+   }""",[runner.addresses[0][1],roads])
+   await page.wait_for_timeout(650)
+   c=await page.context.new_cdp_session(page)
+   for t,pts in [('touchStart',[(420,230),(620,230)]),('touchMove',[(360,205),(680,265)]),('touchEnd',[])]:
+    await c.send('Input.dispatchTouchEvent',dict(type=t,touchPoints=[dict(x=x,y=y,id=i) for i,(x,y) in enumerate(pts)]))
+   await page.wait_for_timeout(220)
+   print('touch',await page.evaluate('[rotation108,zoom]'))
+   assert await page.evaluate('zoom>1.35 && rotation108>.09')
+   await page.tap('#home107')
+   await page.click('#dest104');await page.fill('#query104','高鐵新竹站');await page.click('#go104')
+   await page.wait_for_selector('.item',timeout=5500)
+   print('search',await page.inner_text('#osm108'),await page.inner_text('#msg104'),errors)
+   await page.locator('.item').first.click()
+   await page.click('#plan108');await page.wait_for_selector('#choices108 button',timeout=20000)
+   print('choices',await page.inner_text('#choices108'),await page.inner_text('#msg104'),errors)
+   await page.screenshot(path='/tmp/choices.png')
+   assert await page.evaluate("el('overview108').getBoundingClientRect().right<=el('panel104').getBoundingClientRect().right")
+   assert await page.locator('#choices108 button').count()>0
+   await page.click('#begin108');await page.wait_for_function('()=>!!view.nav&&!!sr108.active',timeout=18000)
+   print('guidance',await page.evaluate('[sr108.active?.path.length,view.nav,el("source").textContent]'),errors)
+   assert await page.evaluate('!!sr108.active&&!!view.nav')
+   await page.screenshot(path='/tmp/guidance.png')
+   key=await page.evaluate('sr108.key')
+   await page.evaluate("""()=>{let p=sr108.active.path;let first=p[0],next=p[1];Object.assign(loc,{speed:9,heading:(360+Math.atan2(.91*(next[0]-first[0]),next[1]-first[1])*180/Math.PI)%360,lat:first[1],lon:first[0]})}""")
+   await page.wait_for_timeout(700)
+   print('moving',await page.evaluate('[!!view.r,view.nav?.distance,el("source").textContent]'),errors)
+   assert await page.evaluate('!!view.r')
+   await page.evaluate('Object.assign(loc,{lon:120.983,lat:24.817,speed:8,heading:90})')
+   await page.wait_for_function('k=>sr108.active && sr108.active.key>k',arg=key,timeout=22000)
+   print('reroute',await page.evaluate('[sr108.active?.key,el("source").textContent]'),errors)
+   assert await page.evaluate('sr108.active.key')>key
+   await page.evaluate('''()=>{const [a,b]=sr108.active.path;Object.assign(loc,{lon:a[0],lat:a[1],heading:(360+Math.atan2(.91*(b[0]-a[0]),b[1]-a[1])*180/Math.PI)%360})}''')
+   await page.wait_for_timeout(850)
+   assert await page.evaluate('!!view.r&&!!view.nav')
+   await page.evaluate("autoNav(JSON.stringify({road:'光復路',gen:2,distance:250,remaining:1200}),0)")
+   await page.wait_for_timeout(400)
+   assert await page.evaluate("!sr108.active&&view.nav.road==='光復路'")
+   await page.evaluate("autoNav('',0);Object.assign(loc,{speed:0})")
+   await page.wait_for_timeout(700)
+   await page.set_viewport_size({'width':560,'height':330})
+   assert await page.locator('#plus').is_visible()
+   await page.tap('#plus');await page.wait_for_timeout(250)
+   assert await page.evaluate('zoom>1')
+   await page.tap('#home107');await page.wait_for_timeout(250)
+   assert await page.evaluate('zoom===1 && rotation108===0')
+   print('PASS Amap takeover and compact zoom',errors)
+   assert not errors,errors
+   await b.close()
+ finally:await runner.cleanup()
+asyncio.run(test())
