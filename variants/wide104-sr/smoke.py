@@ -1,0 +1,50 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import sqlite3
+db=sqlite3.connect('file:/tmp/tw.db?mode=ro',uri=True)
+assert db.execute('pragma quick_check').fetchone()[0]=='ok'
+for key in ['台北車站','新竹','高雄']:
+    assert db.execute('select name from poi where instr(q,?)>0 limit 1',(key,)).fetchone()
+print('Verified',db.execute('select count(*) from poi').fetchone()[0],'offline entries')
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+ page=b.new_page(viewport={'width':912,'height':500})
+ errors=[]
+ page.on('pageerror',lambda e:errors.append(str(e)))
+ page.on('console',lambda m:print(m.text[:160]) if m.type=='error' else None)
+ page.set_content(Path('/tmp/new.html').read_text())
+ page.evaluate("""window.Local={roads(){},save(){}};
+ window.calls=[];
+ window.Places={save(){},find(id,q){srFound(id,[{name:q,lat:25,lon:121,kind:'地點'}])},send(...args){calls.push(args)}};boot('')""")
+ page.wait_for_timeout(250)
+ assert not errors,errors
+ page.click('#close',timeout=3000)
+ page.evaluate("""()=>{
+ const xy=(x,y)=>[121+x/101000,25+y/110900];
+ phoneFix({lat:25,lon:121,speed:10,heading:0,accuracy:6,age:0});
+ mapRows(121,25,[[1,['中山路'],1,'0',0,0,[xy(-5,-12),xy(-5,40),xy(5,70),xy(38,130)],1,2],[2,['和平路'],0,'0',0,0,[xy(-66,40),xy(0,40),xy(55,40)],2,3]],'');
+ autoNav(JSON.stringify({road:'中山路',next:'和平路',distance:40,remaining:800}),0);
+ }""")
+ page.wait_for_timeout(300)
+ print(page.evaluate('srMotion.status()'),page.inner_text('#source'),errors)
+ assert page.evaluate('!!view.m.align&&Math.abs(view.m.align.x+5)<.1&&srLight()&&!srCamera')
+ assert 'OSM' in page.inner_text('#source')
+ page.set_default_timeout(4000)
+ page.click('#dest104')
+ page.fill('#query104','台北車站')
+ page.click('#go104');page.click('.item');page.click('#home104')
+ page.click('#route104');page.click('#start104');page.click('#stop104')
+ assert page.evaluate('calls.map(c=>c[0])')==['route','start','stop']
+ page.click('#saved104')
+ assert '住家' in page.inner_text('#list104') and '最近' in page.inner_text('#list104')
+ page.click('#lite104');page.click('#close104');page.wait_for_timeout(290)
+ assert page.evaluate('!srLight()')
+ page.set_viewport_size({'width':360,'height':720})
+ page.click('#dest104');page.fill('#query104','25.01,121.57');page.click('#go104')
+ assert 'WGS84' in page.inner_text('#addr104')
+ page.click('#close104')
+ page.wait_for_timeout(3600)
+ assert page.evaluate('!view.fix&&!view.nav')
+ assert not errors,errors
+ print('SR104 smoke OK: road lock, expiry, two viewports, search, intent dispatch mocks, favorites & layers')
+ b.close()

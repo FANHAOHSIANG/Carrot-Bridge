@@ -41,15 +41,8 @@ jobs:
           unzip -p /tmp/base.apk classes9.dex > /tmp/old.dex
           java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/old.dex /tmp/dex
           unzip -p /tmp/base.apk assets/sr103.html > /tmp/ui.html
-          grep -E 'id="(setup|actions|settings|mode)|^function |^let |^const |^#actions|^#settings|^<meta ' /tmp/ui.html | cut -c1-260
-          sed -n '/^function roads(/,/^function surface/p; /^function sceneData/,/^}/p; /^function match(/,/^}/p; /^function project(/,/^}/p' /tmp/ui.html | head -155 || true
-          grep -E 'addJavascriptInterface|host:|web:|sr103|\.field ' /tmp/dex/com/navipilot/obf/SrTw.smali | head -40
-          grep -aol 'drivingassist.sr30' /tmp/old.dex || true
           unzip -p /tmp/base.apk classes.dex > /tmp/orig.dex
           java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/orig.dex /tmp/primary
-          grep -rl 'drivingassist.sr30' /tmp/primary/com | head || true
-          grep -E 'application-label' /tmp/badge | head || true
-          javac --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d /tmp/classes SrNav.java
       - name: Cache the offline Taiwan search database
         uses: actions/cache@v4
         id: tw
@@ -65,3 +58,11 @@ jobs:
           python3 index.py /tmp/tw.osm.pbf
           du -h /tmp/tw.db
 
+
+      - name: Check offline search and SR display
+        run: |
+          python3 patch.py
+          python3 -m pip install -q playwright
+          python3 smoke.py
+      - name: Build, sign and verify test APK
+        run: python3 build.py
