@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src ws:; base-uri 'none'">
+<title>Carrot Bridge · SR TW</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#0a131e;color:#f4f8ff;font:15px system-ui,sans-serif}
+canvas{width:100vw;height:100vh;position:fixed;inset:0}header,footer{position:fixed;left:0;width:100%;display:flex;align-items:center;gap:9px;padding:10px 15px}
+header{top:0;background:linear-gradient(#071320fa,#071320c0,transparent);padding-bottom:28px}
+footer{bottom:0;justify-content:space-between;align-items:flex-end;font-size:12px;color:#acc0cc;background:linear-gradient(transparent,#071320ed);padding-top:28px}
+#title{flex:1;min-width:0}#road,#next{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#road{font-weight:700;font-size:clamp(17px,2.5vw,26px)}#next{color:#85e9d9;font-size:14px}
+button,input{background:#182d40;color:#fff;border:1px solid #426277;font:inherit;padding:10px 14px;border-radius:13px}
+button{cursor:pointer;min-height:43px}button:active{background:#21687b}#source{color:#73ebd4;font-weight:650;font-size:15px}
+#settings{position:fixed;inset:5% auto auto 50%;transform:translateX(-50%);width:min(92%,510px);max-height:90%;overflow:auto;background:#101f30fb;border:1px solid #36546a;border-radius:20px;padding:18px;box-shadow:0 20px 80px #0009}
+#settings h2{font-size:21px;margin:0 0 14px}#settings p{color:#b9cfde;line-height:1.5;margin:12px 0;font-size:14px}
+#diag{white-space:pre-line;line-height:1.65;padding:12px;border-radius:12px;background:#08131f;color:#bee3ec;font-size:14px;margin:14px 0}
+#ip{width:65%;font-size:16px}#apply{background:#71edd6;color:#092536;font-weight:700}
+#status{position:fixed;top:23%;width:100%;text-align:center;color:#ccdfe9;pointer-events:none;text-shadow:0 2px 3px #000;white-space:pre-line;line-height:1.7}
+@media(max-width:560px){header,footer{padding-left:10px;padding-right:10px}header button{font-size:13px;padding:7px}footer{font-size:10px}#source{font-size:13px}}
+</style>
+<canvas id="screen"></canvas>
+<header><div id="title"><div id="road">Carrot Bridge · SR</div><div id="next">等待高德車機版</div></div><button id="top">俯視</button><button id="setup">連線診斷</button><button id="leave">返回</button></header>
+<div id="status"></div>
+<footer><div><div id="source"></div><div id="sync"></div></div><div style="text-align:right">SR 101 · 僅供停車測試<br>© OpenStreetMap contributors</div></footer>
+<section id="settings" hidden><h2>SR 台灣版　<span style="color:#6edbce">連線診斷</span></h2>
+<label for="ip">C4 區域網路 IP</label><p>連到同一個可信任的區域網路，填入 C4 的 IPv4 位址。無需高德開發者密鑰。</p>
+<input id="ip" type="text" inputmode="decimal" placeholder="192.168.1.100" maxlength="15"> <button id="apply">連線</button>
+<div id="diag"></div>
+<button id="gps">定位授權</button> <button id="disconnect">斷開 C4</button> <button id="close">完成</button>
+<p>高德車機版須在同機開始導航，Bridge 選擇高德車機版。藍色為已核對路名與距離的 C4 導航線，琥珀虛線為 OSM 推估，白色為 C4 車道。青色車模代表雷達目標，並未辨識車種。無法確定方向或分岔時會縮短或隱藏引導。</p>
+<p>WGS-84 · 台灣離線道路 2026-11-08<br>© OpenStreetMap contributors · ODbL<br>openstreetmap.org/copyright</p></section>
+<script>/*SR_CODE*/</script></html>
