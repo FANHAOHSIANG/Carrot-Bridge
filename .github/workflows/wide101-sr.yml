@@ -62,6 +62,12 @@ jobs:
           cd variants/wide101-sr
           node test.js
           python3 build.py
+      - name: Verify SR UI with a synthetic C4 batch
+        if: hashFiles('variants/wide101-sr/smoke.py') != ''
+        run: |
+          cd variants/wide101-sr
+          python3 -m pip install playwright==1.55.0
+          python3 smoke.py
       - uses: actions/upload-artifact@v4
         if: hashFiles('variants/wide101-sr/build.py') != ''
         with:

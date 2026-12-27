@@ -30,11 +30,13 @@ def hook(file,signature,body):
     p.write_text(s[:m.start()]+h+s[m.end():])
 hook('com/jixiexiaoge/drivingassist/MainActivity','onCreate(Landroid/os/Bundle;)V',
      '    invoke-static/range {p0 .. p0}, Lcom/navipilot/obf/SrTw;->attach(Landroid/app/Activity;)V')
-# capture can exit early when recording disabled. Use the existing, untouched accepted-source call.
-p=primary/'com/navipilot/obf/WideAmapSource.smali'
+# Capture is called only by the existing accepted-source hook.
+source=(primary/'com/navipilot/obf/WideAmapSource.smali').read_text()
+assert source.count('WideAutoObservation;->capture(Landroid/content/Intent;)V')==1
+p=primary/'com/navipilot/obf/WideAutoObservation.smali'
 s=p.read_text()
-s,hits=re.subn(r'(?m)^    invoke-static \{([vp]\d+)\}, Lcom/navipilot/obf/WideAutoObservation;->capture\(Landroid/content/Intent;\)V$',
-                r'    invoke-static {\1}, Lcom/navipilot/obf/SrTw;->accepted(Landroid/content/Intent;)V\n\g<0>',s)
+s,hits=re.subn(r'(?m)^\.method public static declared-synchronized capture\(Landroid/content/Intent;\)V\n    \.locals [0-9]+$',
+                r'\g<0>\n    invoke-static/range {p0 .. p0}, Lcom/navipilot/obf/SrTw;->accepted(Landroid/content/Intent;)V',s)
 assert hits==1
 p.write_text(s)
 html=Path('view.html').read_text().replace('/*SR_CODE*/','\n'.join(Path(n+'.js').read_text() for n in ('schema','engine','view')))
