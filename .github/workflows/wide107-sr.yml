@@ -48,10 +48,9 @@ jobs:
           unzip -p /tmp/base.apk assets/sr103.html > /tmp/ui.html
           unzip -p /tmp/base.apk classes.dex > /tmp/orig.dex
           java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/orig.dex /tmp/primary
-      - name: Check stationary location and overlay behaviour
+      - name: Inspect entry button layout and toolbar
         run: |
-          sed -n '/^function update(/,/^}/p; /^function disconnect(/,/^}/p; /^function boot(/p; /^function mapRows(/,/^}/p; /^function gauges(/,/^}/p; /^function currentModel(/,/^}/p; /^function c4fix(/,/^}/p; /^function unpackCity(/,/^}/p' /tmp/ui.html
-          grep -E '停車|未啟動|status|css|^<[^!]|#settings|\.free|zoom=' /tmp/ui.html |cut -c1-550 | head -98
-          sed -n '/method .* onLocationChanged(/,/end method/p; /method .* locate(/,/end method/p' /tmp/dex/com/navipilot/obf/SrTw.smali
-          grep -RilE '停車狀態|未啟動' /tmp/primary/com | head || true
-          grep -i 'location' /tmp/badge || true
+          sed -n '/^\.method .*attach/,/^\.end method/p; /^\.method .*Attach/,/^\.end method/p' /tmp/dex/com/navipilot/obf/SrTw.smali
+          grep -nE 'addView|LongClick|OnClick|sr10|LayoutParams|TextView' /tmp/dex/com/navipilot/obf/SrTw.smali
+          grep -E '#actions|^header|^#title|^#zoom|^#road|^#trip|^#setup|^#connection|^#theme|^#top|^#leave|\.night |^button|^#next|^@media|^#screen|touch|pointer|onclick|^function sceneData' /tmp/ui.html |cut -c1-1300|head -90
+          sed -n '/^function sceneData(/,/^}/p' /tmp/ui.html
