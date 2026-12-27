@@ -30,3 +30,5 @@ with ZipFile('/tmp/ort.aar') as z:
     print([n for n in z.namelist() if n.endswith('.so')])
     z.extract('classes.jar','/tmp')
 
+assert sha256(b).hexdigest()=='04a4617a9c797cf49225595e45b5546081cb34c86ac817581141577d3b7dbfe2'
+fetch('https://raw.githubusercontent.com/microsoft/onnxruntime/v1.22.0/LICENSE','/tmp/ORT-LICENSE.txt')
