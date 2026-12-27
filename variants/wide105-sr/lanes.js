@@ -71,15 +71,24 @@ function makeLaneDisplay(){
    const shift=usable&&Math.abs(drift)>.61*width&&Math.abs(drift)<1.33*width&&
       Math.abs(mem.center)>.24*width&&Math.abs(center)>.18*width&&center*mem.center<0?Math.sign(drift):0;
    if(usable){
-     if(shift&&t-mem.lastCross>950&&ctx.speed>1.5&&!ctx.junction){
-       if(mem.slot!=null){
-         const next=mem.slot+shift;
-         mem.slot=next>=0&&next<mem.total?next:null
+     if(shift&&!mem.pending&&t-mem.lastCross>950&&ctx.speed>1.5&&!ctx.junction){
+       mem.pending={dir:shift,at:t}
+     }
+     const crossing=mem.pending;
+     if(crossing){
+       if(ctx.junction||!(ctx.speed>1.5)||t-crossing.at>290||center*crossing.dir<-.1)mem.pending=null;
+       else if(t-crossing.at>=80){
+         if(mem.slot!=null){
+           const next=mem.slot+crossing.dir;
+           mem.slot=next>=0&&next<mem.total?next:null;
+           mem.slotAt=t
+         }
+         event(crossing.dir>0?'向右跨線':'向左跨線',t);mem.lastCross=t;mem.locks.slot=null;
+         mem.pending=null
        }
-       event(shift>0?'向右跨線':'向左跨線',t);mem.lastCross=t;mem.locks.slot=null
      }
      mem.center=center;mem.centerAt=t
-   }else if(t-mem.centerAt>180)mem.center=NaN;
+   }else if(t-mem.centerAt>180){mem.center=NaN;mem.pending=null}
    const slots=Array.from({length:4},(_,i)=>band(lane[i],prob[i],i+shift>=0&&i+shift<4?mem.bands[i+shift]:null,dt,t,false));
    for(let i=0;i<2;i++){
      const q=ok(std,i)&&std[i]>=0?1-std[i]:0;

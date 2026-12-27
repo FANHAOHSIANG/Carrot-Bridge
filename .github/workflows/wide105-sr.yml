@@ -4,7 +4,7 @@ on:
     branches: [test/wide105-sr-lanes-20261227]
     paths: ['variants/wide105-sr/**','.github/workflows/wide105-sr.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   android:
     if: github.repository == 'FANHAOHSIANG/Carrot-Bridge'
@@ -28,6 +28,21 @@ jobs:
           "$(dirname "$bt")/aapt" dump badging Carrot-Bridge-wide103-SR-TW.apk > /tmp/badge
           head -1 /tmp/badge | grep -F "name='com.jixiexiaoge.drivingassist.sr30' versionCode='26122705'"
           unzip -l Carrot-Bridge-wide103-SR-TW.apk | grep -E 'assets/sr|classes[0-9]*.dex' | head -40 || true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Prepare the SR navigation integration
+        run: |
+          set -euo pipefail
+          cp Carrot-Bridge-wide103-SR-TW.apk /tmp/base.apk
+          curl -fsSL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar -o /tmp/apktool.jar
+          echo '66cf4524a4a45a7f56567d08b2c9b6ec237bcdd78cee69fd4a59c8a0243aeafa  /tmp/apktool.jar' | sha256sum -c -
+          unzip -p /tmp/base.apk classes9.dex > /tmp/old.dex
+          java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/old.dex /tmp/dex
+          unzip -p /tmp/base.apk assets/sr103.html > /tmp/ui.html
+          unzip -p /tmp/base.apk classes.dex > /tmp/orig.dex
+          java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/orig.dex /tmp/primary
       - name: Cache the offline Taiwan search database
         uses: actions/cache@v4
         id: tw
@@ -41,9 +56,31 @@ jobs:
         run: |
           python3 -m pip install osmium
           curl -4 -fsSL --retry-all-errors --retry 7 --connect-timeout 20 https://download.geofabrik.de/asia/taiwan/taiwan-261226.osm.pbf -o /tmp/tw.osm.pbf
-          sha256sum /tmp/tw.osm.pbf
+          echo "068a5486f92d8ddd89cbd2ccfcaa9825451f0170bd0b893fd06d38c5197e1e45  /tmp/tw.osm.pbf" | sha256sum -c -
           python3 index.py /tmp/tw.osm.pbf
           python3 tile_counts.py /tmp/tw.osm.pbf
           du -h /tmp/tw.db /tmp/counts.zip
 
 
+      - name: Check offline search and SR display
+        run: |
+          python3 patch.py
+          node test_motion.js
+          node test_lanes.js
+          python3 -m pip install -q playwright
+          python3 smoke.py
+      - name: Build, sign and verify test APK
+        run: python3 build.py
+      - name: Publish the test APK to Carrot-Bridge Releases
+        if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide105-sr-lanes-20261227'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: FANHAOHSIANG/Carrot-Bridge
+        run: |
+          set -euo pipefail
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          tag=carrot-bridge-sr-tw-v105
+          gh release create "$tag" out/Carrot-Bridge-wide105-SR-TW.apk out/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Carrot Bridge SR 105 · 台灣車道穩定測試" --notes-file notes105.md
+          gh release view "$tag" --json url,assets --jq '.url, (.assets[]|[.name,.size,.digest])'
