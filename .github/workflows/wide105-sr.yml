@@ -33,19 +33,13 @@ jobs:
           unzip -p Carrot-Bridge-wide103-SR-TW.apk assets/sr103.html >/tmp/ui.html
           sed -n '/^function surface(/,/^function rainbow(/p; /^function currentModel(/,/^}/p; /^function connect(/,/^}/p; /^function autoLanes(/,/^}/p; /^function autoNav(/,/^}/p; /^function prediction(/,/^}/p' /tmp/ui.html
           grep -E 'laneChange|carState|laneLine|vEgo|laneLines|roadEdge|leadLeft' /tmp/ui.html | cut -c1-3500 | head -20
-      - name: Cache the offline Taiwan search database
-        uses: actions/cache@v4
-        id: tw
-        with:
-          path: /tmp/tw.db
-          key: tw-poi-261226-${{ hashFiles('variants/wide105-sr/index.py') }}
-      - name: Build the on-device OSM search database
-        if: steps.tw.outputs.cache-hit != 'true'
-        run: |
-          python3 -m pip install osmium
-          curl -fsSL --retry 4 https://download.geofabrik.de/asia/taiwan/taiwan-261226.osm.pbf -o /tmp/tw.osm.pbf
-          sha256sum /tmp/tw.osm.pbf
-          python3 index.py /tmp/tw.osm.pbf
-          du -h /tmp/tw.db
 
-
+          python3 - <<'PYTHON'
+          import gzip,zipfile,json
+          z=zipfile.ZipFile('Carrot-Bridge-wide103-SR-TW.apk')
+          tiles=[p for p in z.namelist() if p.startswith('assets/tw_hcop/') and p.endswith('.gz')]
+          print(len(tiles))
+          for p in sorted(tiles)[::700]:
+              t=json.loads(gzip.decompress(z.read(p)))
+              print(p,list(t)[:10],str(t.get('r',[])[:1])[:240])
+          PYTHON
