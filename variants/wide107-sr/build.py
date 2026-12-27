@@ -21,6 +21,9 @@ for p in (primary/'com').rglob('*.smali'):
     if pkg in s:p.write_text(s.replace(pkg,alt))
 p=Path('/tmp/dex/com/navipilot/obf/SrTw.smali')
 s=p.read_text()
+edge='invoke-virtual {v2, p0}, Landroid/widget/TextView;->setOnLongClickListener(Landroid/view/View$OnLongClickListener;)V'
+assert s.count(edge)==1
+s=s.replace(edge,edge+'\n    invoke-static {v2}, Lcom/navipilot/obf/Edge107;->bind(Landroid/widget/TextView;)V')
 call='Landroid/webkit/WebView;->addJavascriptInterface(Ljava/lang/Object;Ljava/lang/String;)V'
 assert s.count(call)==1
 s=s.replace(call,call+'\n    invoke-direct/range {p0 .. p0}, Lcom/navipilot/obf/SrTw;->addNav()V')
@@ -37,7 +40,7 @@ html=Path('/tmp/new.html').read_text()
 assert 'srMotion' in html and len(html)<260000
 with TemporaryDirectory() as tmp:
     w=Path(tmp);classes=w/'classes';dex=w/'dex';dex.mkdir()
-    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','SrVision.java','SrNet.java')
+    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','SrVision.java','SrNet.java','Position107.java','Edge107.java')
     run(bt/'d8','--min-api','31','--lib',lib,'--output',dex,'/tmp/classes.jar',*classes.rglob('*.class'))
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble',primary,w/'bridge.dex')
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble','/tmp/dex',w/'sr.dex')
@@ -91,6 +94,8 @@ with TemporaryDirectory() as tmp:
     assert pkg not in manifest and alt+'.fileprovider' in manifest
     with ZipFile(apk) as z,ZipFile(base) as original:
         assert z.testzip() is None
+        assert b'Edge107;' in z.read('classes9.dex') and b'Edge107;' in z.read(add) and b'Position107;' in z.read(add)
+        assert b'drawPark107' in z.read('assets/sr103.html')
         assert b'Lcom/navipilot/obf/SrVision;' in z.read(add) and b'Lai/onnxruntime/OrtEnvironment;' in z.read(add)
         for abi in ('arm64-v8a','armeabi-v7a','x86','x86_64'):
             for so in ('libonnxruntime.so','libonnxruntime4j_jni.so'):

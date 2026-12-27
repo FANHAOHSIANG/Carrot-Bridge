@@ -48,9 +48,24 @@ jobs:
           unzip -p /tmp/base.apk assets/sr103.html > /tmp/ui.html
           unzip -p /tmp/base.apk classes.dex > /tmp/orig.dex
           java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/orig.dex /tmp/primary
-      - name: Inspect entry button layout and toolbar
+      - name: Load pinned Taiwan tiles and verify original ONNX models
         run: |
-          sed -n '/^\.method .*attach/,/^\.end method/p; /^\.method .*Attach/,/^\.end method/p' /tmp/dex/com/navipilot/obf/SrTw.smali
-          grep -nE 'addView|LongClick|OnClick|sr10|LayoutParams|TextView' /tmp/dex/com/navipilot/obf/SrTw.smali
-          grep -E '#actions|^header|^#title|^#zoom|^#road|^#trip|^#setup|^#connection|^#theme|^#top|^#leave|\.night |^button|^#next|^@media|^#screen|touch|pointer|onclick|^function sceneData' /tmp/ui.html |cut -c1-1300|head -90
-          sed -n '/^function sceneData(/,/^}/p' /tmp/ui.html
+          set -eu
+          cp ../wide106-sr/{SrNet.java,SrVision.java,NetTest.java,inputs.py,nav.js,lanes.js,motion.js,integration.js,display.js,corridor.js,evidence.js,test_motion.js,test_lanes.js,test_display.js} .
+          python3 inputs.py
+          curl -fsSL --retry 4 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.22.0/onnxruntime-1.22.0.jar -o /tmp/ort.jar
+          curl -fsSL --retry 4 https://repo.maven.apache.org/maven2/org/json/json/20250107/json-20250107.jar -o /tmp/json.jar
+          javac --release 8 -d /tmp/tests -cp /tmp/ort.jar:/tmp/json.jar SrNet.java NetTest.java
+          java -cp /tmp/tests:/tmp/ort.jar:/tmp/json.jar com.navipilot.obf.NetTest
+      - name: Check offline search and SR display
+        run: |
+          python3 patch.py
+          node test_motion.js
+          node test_lanes.js
+          node test_display.js
+          python3 -m pip install -q playwright
+          python3 smoke.py
+          python3 test_park.py
+      - name: Build, sign and verify test APK
+        run: python3 build.py
+
