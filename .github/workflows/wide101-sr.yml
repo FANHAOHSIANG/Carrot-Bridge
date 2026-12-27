@@ -43,6 +43,18 @@ jobs:
                   print(n,str(r[0])[:500])
                   break
           PY
+      - name: Prepare Android tools and inspect integration points
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar -o /tmp/apktool.jar
+          echo '66cf4524a4a45a7f56567d08b2c9b6ec237bcdd78cee69fd4a59c8a0243aeafa  /tmp/apktool.jar' | sha256sum -c -
+          unzip -p /tmp/base.apk classes.dex >/tmp/old.dex
+          java -cp /tmp/apktool.jar variants/wide69/Dalvik.java decode /tmp/old.dex /tmp/orig
+          grep -E 'drivingassist.wide|permission \(' /tmp/tree | head -60 || true
+          cd /tmp/orig
+          grep -hE '^.method .*onCreate|^.super' com/jixiexiaoge/drivingassist/MainActivity.smali || true
+          grep -E '^.method .*capture|^\.class' com/navipilot/obf/WideAutoObservation.smali
+          grep -rFl 'com.jixiexiaoge.drivingassist.wide' com | head -30 || true
       - name: Build and test if sources are present
         if: hashFiles('variants/wide101-sr/build.py') != ''
         run: |
@@ -57,3 +69,4 @@ jobs:
           path: variants/wide101-sr/out/*
           if-no-files-found: error
           retention-days: 14
+
