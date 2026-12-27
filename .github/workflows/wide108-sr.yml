@@ -94,3 +94,25 @@ jobs:
           path: variants/wide108-sr/out/
           if-no-files-found: error
           compression-level: 0
+  publish:
+    needs: android
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide109-sr-guidance-20261228'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Carrot-Bridge-SR109-TW
+      - name: Publish verified Carrot Bridge SR109 prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: FANHAOHSIANG/Carrot-Bridge
+        run: |
+          set -euo pipefail
+          apk=Carrot-Bridge-wide109-SR-TW.apk
+          tag=carrot-bridge-sr-tw-v109
+          sha256sum -c SHA256SUMS.txt
+          test "$(gh api repos/$GH_REPO/commits/$GITHUB_REF_NAME --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$tag" "$apk" SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Carrot Bridge SR 109 · 台灣離線導航與 HUD 1221 資料同步" --notes-file notes109.md
+          test "$(gh release view "$tag" --json assets --jq '.assets[]|select(.name|endswith(".apk"))|.digest')" = "sha256:$(sha256sum "$apk" | cut -d' ' -f1)"

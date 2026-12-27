@@ -65,6 +65,24 @@ async def test():
    await page.wait_for_function("()=>sr108.active.session?.label()==='C4 已同步'")
    assert abs(live['navInstructionCarrot']['maneuverDistance']-await page.evaluate('view.nav.distance'))<3
    await page.screenshot(path='/tmp/guidance.png')
+   # Withdraw both display fields during a GPS outage, even if the App stays connected.
+   await page.evaluate("clearInterval(gpsTimer)")
+   waiting=await state('waiting')
+   assert 'naviV2' not in waiting and 'navInstructionCarrot' not in waiting
+   await page.evaluate("phoneFix(loc);window.gpsTimer=setInterval(()=>phoneFix(loc),300)")
+   recovered=await state('active')
+   assert recovered['generation']==live['generation']
+   # Explicit stop should remove the old plan immediately and permit a new session.
+   await page.click('#dest104');await page.click('#end108')
+   assert await state('end')=={'state':'end'}
+   await page.fill('#query104','高鐵新竹站');await page.click('#go104')
+   await page.wait_for_selector('.item',timeout=5500)
+   await page.locator('.item').first.click()
+   await page.click('#plan108');await page.wait_for_selector('#choices108 button',timeout=20000)
+   await page.click('#begin108');await page.wait_for_function('()=>!!view.nav&&!!sr108.active',timeout=18000)
+   restarted=await state('active')
+   assert restarted['generation']>live['generation']
+   print('PASS GPS expiry, recovery, explicit stop and new route generation')
    key=await page.evaluate('sr108.key')
    await page.evaluate("""()=>{let p=sr108.active.path;let first=p[0],next=p[1];Object.assign(loc,{speed:9,heading:(360+Math.atan2(.91*(next[0]-first[0]),next[1]-first[1])*180/Math.PI)%360,lat:first[1],lon:first[0]})}""")
    await page.wait_for_timeout(700)
