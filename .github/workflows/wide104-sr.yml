@@ -40,11 +40,21 @@ jobs:
           echo '66cf4524a4a45a7f56567d08b2c9b6ec237bcdd78cee69fd4a59c8a0243aeafa  /tmp/apktool.jar' | sha256sum -c -
           unzip -p /tmp/base.apk classes9.dex > /tmp/old.dex
           java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/old.dex /tmp/dex
-          grep -E '^\.field|^\.method|sr103|CarrotSR|addJavascriptInterface' /tmp/dex/com/navipilot/obf/SrTw.smali | head -95 || true
           unzip -p /tmp/base.apk assets/sr103.html > /tmp/ui.html
-          grep -E 'demo=|function (boot|autoNav|setDemo|suspendSR|update)|<script|</script|#actions|#settings|<header|#status|^let view|^let .*auto|theme|Local\.' /tmp/ui.html | cut -c1-240 | head -85 || true
-          curl -fsSLI --retry 2 https://download.geofabrik.de/asia/taiwan-latest.osm.pbf | grep -Ei 'content-length|HTTP' || true
-          grep -E 'name=|application-label' /tmp/badge | grep -Ei 'CarrotSR|package: name=' | head -8 || true
+          sed -n '/^function update(now)/,/^function project/p; /^function render(now)/,$p; /^function phoneFix/,/^function autoLanes/p; /^function mapRows/,/^function mapError/p' /tmp/ui.html | head -200 || true
+          grep -E 'requestLocationUpdates|onLocationChanged|GPS' /tmp/dex/com/navipilot/obf/SrTw.smali
+      - name: Cache the offline Taiwan search database
+        uses: actions/cache@v4
+        id: tw
+        with:
+          path: /tmp/tw.db
+          key: tw-poi-261226-${{ hashFiles('variants/wide104-sr/index.py') }}
+      - name: Build the on-device OSM search database
+        if: steps.tw.outputs.cache-hit != 'true'
+        run: |
+          python3 -m pip install osmium
+          curl -fsSL --retry 4 https://download.geofabrik.de/asia/taiwan/taiwan-261226.osm.pbf -o /tmp/tw.osm.pbf
+          sha256sum /tmp/tw.osm.pbf
+          python3 index.py /tmp/tw.osm.pbf
+          du -h /tmp/tw.db
 
-          grep -hE '(<init>|\.field .*this\$|\.method public )' '/tmp/dex/com/navipilot/obf/SrTw$Local.smali' | head -24
-          grep -E 'style|name=|version' /tmp/badge | head -2 || true
