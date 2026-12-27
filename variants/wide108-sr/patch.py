@@ -63,7 +63,7 @@ def patch():
     sub('function suspendSR(){srMotion.reset();','function suspendSR(){stop106();srMotion.reset();')
     sub('function disconnect(){lane105.clear();','function disconnect(){locations107.removeC4();reset106();lane105.clear();')
     sub('if(socket===ws){\n    socket=null;frames={};','if(socket===ws){\n    locations107.removeC4();socket=null;frames={};')
-    s=s.replace('SR 103','SR 109').replace('SR103.0','SR109.0')
+    s=s.replace('SR 103','SR 110').replace('SR103.0','SR110.0')
     sub("function boot(saved){if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}else el('settings').hidden=false}", """function boot(saved){
       if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}
       heartbeat107()

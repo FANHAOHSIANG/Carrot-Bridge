@@ -14,7 +14,8 @@ const sr108=(()=>{
   return new Promise((ok,fail)=>{
    const host=ip,id=++seq;
    if(!validIP(host)||demo)return fail(Error('請先退出模擬並在連線診斷設定 C4'));
-   const ws=new WebSocket('ws://'+host+':7000/ws/sr108','carrot-sr108');
+   if(!window.Places?.paired110?.())return fail(Error('請先點「配對 C4」，輸入 C4 裝置畫面上的新碼'));
+   const ws=pairedSocket110(host);
    let done=false;
    const finish=(data,error)=>{
     if(done)return;done=true;clearTimeout(timeout);
@@ -32,9 +33,15 @@ const sr108=(()=>{
      if(r.id===id)finish(r,r.error?(reasons[r.error]||'請確認圖資及定位'):null)
     }catch(_){finish(null,'C4 資料異常')}
    };
-   ws.onclose=ws.onerror=()=>finish(null,'未連到離線服務，請確認 C4 已更新 HUD 1221')
+   ws.onclose=ws.onerror=()=>finish(null,'連線或驗證失敗，請檢查 C4 位址、版本與配對碼')
   })
  }
+ window.refreshPair110=()=>{end();refresh()};
+ ui('pair').onclick=()=>{
+  if(active){note('請先結束離線導航');return}
+  if(!validIP(ip)||demo){note('請先連線 C4 並退出模擬');return}
+  if(window.Places?.pair110)Places.pair110();else note('需要 SR110 App')
+ };
  async function refresh(){
   clearTimeout(poll);
   ui('install').hidden=true;
@@ -46,7 +53,7 @@ const sr108=(()=>{
    if(['downloading','verifying'].includes(s.stage)){
     note(s.stage==='verifying'?'C4 正在驗證圖資':'C4 下載中 · '+Math.floor(s.received/1e6)+' / '+(Math.ceil(s.total/1e6)||'…')+' MB');
     if(!el('panel104').hidden)poll=setTimeout(refresh,2000);
-   }else if(s.ready)note('離線導航已就緒 · 台灣 '+(s.built||'')+' · Valhalla');
+   }else if(s.ready)note('已配對 · 離線導航已就緒 · 台灣 '+(s.built||'')+' · Valhalla');
    else{
     ui('install').hidden=false;ui('install').textContent='下載到 C4 · 約 202 MB';
     note(({space:'C4 空間不足，請保留至少 1.6 GB',failed:'下載或驗證失敗，請重試',unavailable:'請確認 C4 網路後重試'})[s.stage]||'本機可搜尋 · 首次離線算路請先在停車時下載')

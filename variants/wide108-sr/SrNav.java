@@ -25,6 +25,68 @@ public final class SrNav {
   @JavascriptInterface public void save(String json){
     if(json!=null&&json.length()<32768)prefs.edit().putString("prefs",json).apply();
   }
+  private static final String KEY="bridge.sr110";
+  private static java.security.KeyStore store() throws Exception {
+    java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");
+    ks.load(null);
+    return ks;
+  }
+  @JavascriptInterface public boolean paired110(){
+    try{return store().containsAlias(KEY);}catch(Exception ex){return false;}
+  }
+  @JavascriptInterface public void pair110(){
+    host.runOnUiThread(()->{
+      if(host.isFinishing()||host.isDestroyed())return;
+      android.widget.EditText input=new android.widget.EditText(host);
+      input.setHint("32 位英數碼（0–9、A–F）");
+      input.setSingleLine(true);
+      input.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+      input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+      android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(host)
+        .setTitle("配對 C4 · Bridge SR").setMessage("請停車並關閉點火，在 C4 的 Device → Bridge SR new key 產生新碼。請勿分享此碼。")
+        .setView(input).setPositiveButton("配對",null).setNegativeButton("取消",null).create();
+      dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+      dialog.show();
+      dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+        String value=input.getText().toString().replaceAll("[\\s-]","");
+        if(!value.matches("[0-9a-fA-F]{32}")){input.setError("請輸入 32 位配對碼");return;}
+        byte[] key=new byte[16];
+        try{
+          for(int i=0;i<16;i++)key[i]=(byte)Integer.parseInt(value.substring(2*i,2*i+2),16);
+          android.security.keystore.KeyProtection protection=new android.security.keystore.KeyProtection.Builder(
+            android.security.keystore.KeyProperties.PURPOSE_ENCRYPT|android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes("GCM").setEncryptionPaddings("NoPadding").build();
+          store().setEntry(KEY,new java.security.KeyStore.SecretKeyEntry(new javax.crypto.spec.SecretKeySpec(key,"AES")),protection);
+          input.setText("");dialog.dismiss();
+          web.evaluateJavascript("window.refreshPair110 && window.refreshPair110()",null);
+        }catch(Exception ex){input.setError("無法儲存至 Android Keystore");}
+        finally{java.util.Arrays.fill(key,(byte)0);}
+      });
+    });
+  }
+  @JavascriptInterface public String frame110(String aad,String data){
+    if(aad==null||data==null||!aad.matches("sr110/[a-f0-9]{32}/[a-f0-9]{32}/[cs]/[0-9]{1,12}"))return "";
+    boolean send=aad.contains("/c/");
+    if(data.length()>(send?4096:9500000))return "";
+    try{
+      java.security.Key key=store().getKey(KEY,null);
+      javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+      if(send)cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,key);
+      byte[] raw=send?data.getBytes("UTF-8"):android.util.Base64.decode(data,android.util.Base64.NO_WRAP);
+      if(!send){
+        if(raw.length<28)return "";
+        cipher.init(javax.crypto.Cipher.DECRYPT_MODE,key,new javax.crypto.spec.GCMParameterSpec(128,raw,0,12));
+      }
+      cipher.updateAAD(aad.getBytes("US-ASCII"));
+      if(!send)return new String(cipher.doFinal(raw,12,raw.length-12),"UTF-8");
+      byte[] iv=cipher.getIV(),out=cipher.doFinal(raw);
+      if(iv.length!=12)return "";
+      byte[] frame=new byte[12+out.length];
+      System.arraycopy(iv,0,frame,0,12);
+      System.arraycopy(out,0,frame,12,out.length);
+      return android.util.Base64.encodeToString(frame,android.util.Base64.NO_WRAP);
+    }catch(Exception ex){return "";}
+  }
   private File database() throws IOException {
     File f=new File(host.getNoBackupFilesDir(),"tw104.db");
     if(!f.exists()){

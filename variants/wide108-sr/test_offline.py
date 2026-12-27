@@ -3,10 +3,20 @@ import asyncio, shutil, json, gzip, zipfile
 from pathlib import Path
 from aiohttp import web, ClientSession
 from playwright.async_api import async_playwright
-from openpilot.selfdrive.carrot.server.features.sr108 import register
+from openpilot.selfdrive.carrot.server.features.sr108 import register, secure
+from openpilot.selfdrive.carrot.sr_pair import rotate
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
 async def test():
  app=web.Application()
- register(app,Path('navdata').resolve())
+ with TemporaryDirectory() as temp:
+  path=Path(temp)/'key'
+  key=rotate(path)
+  with patch.object(secure,'KEY_FILE',path):
+   register(app,Path('navdata').resolve())
+  await exercise(app,key)
+
+async def exercise(app,key):
  runner=web.AppRunner(app);await runner.setup()
  site=web.TCPSite(runner,'127.0.0.1',0);await site.start()
  async def state(expected):
@@ -32,14 +42,24 @@ async def test():
    await page.goto('http://localhost/')
    with zipfile.ZipFile('/tmp/counts.zip') as z:
     roads=[t for y in (1239,1240) for t in json.loads(gzip.decompress(z.read(f'assets/tw_hcop/6048_{y}.json.gz')))['r']]
-   await page.evaluate("""([port,roads])=>{
+   await page.evaluate("""async ([port,roads,hex])=>{
     const Native=window.WebSocket;
     window.WebSocket=class extends Native{constructor(addr,proto){super(addr.replace('192.168.1.128:7000','127.0.0.1:'+port),proto)}};
     window.Local={roads(x,y){mapRows(x,y,roads,"")},save(){}};window.Places={save(){},find(id){srFound(id,[])}};
+    const key=await crypto.subtle.importKey('raw',new Uint8Array(hex.match(/../g).map(h=>parseInt(h,16))),'AES-GCM',false,['encrypt','decrypt']);
+    Places.paired110=()=>true;
+    Places.frame110=async(aad,value)=>{
+      const enc=new TextEncoder(),send=aad.includes('/c/');
+      const buf=send?enc.encode(value):Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+      const iv=send?crypto.getRandomValues(new Uint8Array(12)):buf.slice(0,12);
+      const opts={name:'AES-GCM',iv,additionalData:enc.encode(aad)};
+      if(send)return btoa(String.fromCharCode(...iv,...new Uint8Array(await crypto.subtle.encrypt(opts,key,buf))));
+      return new TextDecoder().decode(await crypto.subtle.decrypt(opts,key,buf.slice(12)))
+    };
     boot('');ip='192.168.1.128';permit107(true,true,true);
     window.loc={lat:24.804,lon:120.968,speed:0,age:0,accuracy:6};
     window.gpsTimer=setInterval(()=>phoneFix(loc),300)
-   }""",[runner.addresses[0][1],roads])
+   }""",[runner.addresses[0][1],roads,key])
    await page.wait_for_timeout(650)
    c=await page.context.new_cdp_session(page)
    for t,pts in [('touchStart',[(420,230),(620,230)]),('touchMove',[(360,205),(680,265)]),('touchEnd',[])]:
@@ -61,8 +81,9 @@ async def test():
    print('guidance',await page.evaluate('[sr108.active?.path.length,view.nav,el("source").textContent]'),errors)
    assert await page.evaluate('!!sr108.active&&!!view.nav')
    live=await state('active')
+   assert live.get('paired') is True
    assert 1<len(live['naviV2']['route']['polyline'])<=4096
-   await page.wait_for_function("()=>sr108.active.session?.label()==='C4 已同步'")
+   await page.wait_for_function("()=>sr108.active.session?.label().startsWith('C4 僅核對')")
    assert abs(live['navInstructionCarrot']['maneuverDistance']-await page.evaluate('view.nav.distance'))<3
    await page.screenshot(path='/tmp/guidance.png')
    # Withdraw both display fields during a GPS outage, even if the App stays connected.
