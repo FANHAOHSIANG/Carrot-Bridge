@@ -57,7 +57,9 @@ def patch():
     sub('const drawn=[];for(const a of leads){',"""const labels106=classify106(leads,folded&&now-lastSeen106<1200?seen106:null);
     const drawn=[];for(const a of leads){""")
     sub('drawn.push(a);car(-a.yRel,a.dRel,false,a===radar.leadOne)','drawn.push(a);car(-a.yRel,a.dRel,false,a===radar.leadOne);label106(a,labels106.get(a))')
-    sub("live:'C4 預測'", "live:folded?'行駛走廊':'C4 預測'")
+    sub('k*(ego?2.58:2.18)','k*(unified106()?(ego?1.97:1.84):(ego?2.58:2.18))')
+    sub("const state=!showPrediction?'off':!predicted.length?'none':demo?'demo':'live';","const state=!showPrediction?'off':folded&&road106?.painted?(demo?'demo':'lane'):!predicted.length?'none':demo?'demo':'live';")
+    sub("live:'C4 預測'", "lane:'車道示意',live:'C4 預測'")
     sub('function suspendSR(){srMotion.reset();','function suspendSR(){stop106();srMotion.reset();')
     sub('function disconnect(){lane105.clear();','function disconnect(){reset106();lane105.clear();')
     sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+'<script>'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['evidence','corridor','display'])+'</script></html>')

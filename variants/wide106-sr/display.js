@@ -1,6 +1,6 @@
 let seen106=null,previous106=null,seq106=-1,lastSeen106=0,using106=false,live106=false;
 let phase106=0,last106=0,road106=null;
-const unified106=()=>srPrefs.road106!==false&&!demo;
+const unified106=()=>srPrefs.road106!==false&&(!demo||previewCity<0);
 function controls106(){
  el('road106').textContent=srPrefs.road106===false?'路面 · 經典':'路面 · SR';
  el('start106').textContent=using106?'關閉影像辨識':'載入並開啟影像辨識'
@@ -51,11 +51,11 @@ controls106();
 setInterval(poll106,200);
 document.addEventListener('visibilitychange',poll106);
 function scene106(m,r,camera,filtered,pred,now){
- const seen=now-lastSeen106<1200?seen106:null;
+ const seen=!demo&&now-lastSeen106<1200?seen106:null;
  const map=r&&r.distance<10?r.path:m.align?m.corridor||m.path:[];
  const road=road106=corridor106(filtered,lane105.info(now),map,camera,pred,seen);
  const car=fresh('carState',650);
- const speed=car?.vEgo??view.fix?.speed??0;
+ const speed=demo?12:(car?.vEgo??view.fix?.speed??0);
  if(last106&&speed>0&&speed<70)phase106=(phase106+Math.min(.15,Math.max(0,(now-last106)*.001))*speed)%9;
  last106=now;
  srCamera=camera;
@@ -118,8 +118,8 @@ function scene106(m,r,camera,filtered,pred,now){
    let tail=nodes.filter(p=>p.d>=end);
    band(-.69,.69,'#229efaab',tail)
  }
- if(showPrediction&&near&&pred.length>1){
-   const limit=Math.min(end,Math.max(0,pred[pred.length-1][1]),62);
+ if(showPrediction&&near&&(painted||pred.length>1)){
+   const limit=Math.min(end,painted?end:Math.max(0,pred[pred.length-1][1]),62);
    const pts=nodes.filter(p=>p.d>=0&&p.d<=limit);
    if(pts.length>=3){
      const grad=ctx.createLinearGradient(0,point(pts[0],0)[1],0,point(pts[pts.length-1],0)[1]);

@@ -82,6 +82,15 @@ final class SrVision implements View.OnAttachStateChangeListener {
     for(byte b:md.digest())s.append(String.format(Locale.ROOT,"%02x",b&255));
     return s.toString();
   }
+  private void fetchModels(int id) throws Exception {
+    for(int attempt=0;attempt<3&&alive(id);attempt++){
+      try{models(id);return;}
+      catch(IOException e){
+        if(attempt==2)throw e;
+        report(id,"連線不穩 · 重新驗證已下載模型");Thread.sleep(1200L*(attempt+1));
+      }
+    }
+  }
   private void models(int id) throws Exception {
     synchronized(downloads){
       dir.mkdirs();
@@ -137,7 +146,7 @@ final class SrVision implements View.OnAttachStateChangeListener {
     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
     boolean ready=false;
     try{
-      models(id);
+      fetchModels(id);
       if(!alive(id))return;
       ready=true;report(id,"載入三個模型");
       try(SrNet net=new SrNet(dir)){

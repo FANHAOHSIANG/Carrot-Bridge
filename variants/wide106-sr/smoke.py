@@ -56,6 +56,10 @@ with sync_playwright() as p:
  page.wait_for_timeout(1050)
  print('corridor',page.evaluate('({near:road106?.near,painted:road106?.painted,length:road106?.end,types:road106?.bounds, model:!!currentModel()})'),errors)
  assert page.evaluate('road106?.painted&&road106.near&&road106.end>6')
+ assert page.evaluate("el('forecast').dataset.state==='lane'")
+ import base64
+ data=base64.b64encode(page.screenshot(type="jpeg",quality=60)).decode()
+ for i in range(0,len(data),5000):print("SR_CAPTURE "+data[i:i+5000])
  print('SR 106 compact replay:',page.evaluate('laneStatus105()'),errors)
  assert page.evaluate('lane105.info(clock()).total===3&&lane105.info(clock()).quality===2')
  assert page.locator('#badge105').is_visible()
@@ -79,5 +83,17 @@ with sync_playwright() as p:
  page.wait_for_timeout(3600)
  assert page.evaluate('!view.fix&&!view.nav')
  assert not errors,errors
- print('SR105 smoke OK: road lock, expiry, two viewports, search, intent dispatch mocks, favorites & layers')
+ page.evaluate('''()=>{
+  let seq=0;
+  window.Vision={start(){},poll(s){return JSON.stringify({age:16,status:"TEST",data:{rgb:true,lines:[],curves:[],boxes:[[120,100,156,210,.8,0]],src:0,seq:++seq}})},stop(){}};
+  ip='192.168.1.12';socket={readyState:1,close(){}};lease=clock();el('start106').click();poll106()
+ }''')
+ assert page.evaluate("seen106?.boxes[0].label==='行人'")
+ page.evaluate("Vision.poll=()=>JSON.stringify({age:1300,status:'expired'});poll106()")
+ assert page.evaluate("!seen106&&el('watch106').hidden")
+ page.evaluate("el('start106').click();socket=null;ip='';setDemo(true)")
+ page.wait_for_timeout(380)
+ print("demo",page.evaluate("({active:unified106(),road:!!road106})"),errors)
+ assert not errors,errors
+ print('SR106 smoke OK: road lock, expiry, two viewports, search, intent dispatch mocks, favorites & layers')
  b.close()

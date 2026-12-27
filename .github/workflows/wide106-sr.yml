@@ -57,10 +57,11 @@ jobs:
           java -cp /tmp/tests:/tmp/ort.jar:/tmp/json.jar com.navipilot.obf.NetTest
       - name: Check offline search and SR display
         run: |
-          sed -n '/^function match(/,/^}/p; /^function prediction(/,/^}/p; /^function update(/,/^}/p; /^function polygon(/,/^}/p' /tmp/ui.html
+          sed -n '/^function simulation(/,/^}/p; /^function setDemo(/,/^}/p' /tmp/ui.html
           python3 patch.py
           node test_motion.js
           node test_lanes.js
+          node test_display.js
           python3 -m pip install -q playwright
           python3 smoke.py
       - name: Build, sign and verify test APK
