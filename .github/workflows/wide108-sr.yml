@@ -1,10 +1,10 @@
-name: Carrot Bridge SR 108 Taiwan offline routing
+name: Carrot Bridge SR 109 Taiwan guidance sync
 on:
   push:
-    branches: [test/wide108-sr-valhalla-20261227]
+    branches: [test/wide109-sr-guidance-20261228]
     paths: ['variants/wide108-sr/**','.github/workflows/wide108-sr.yml']
 permissions:
-  contents: write
+  contents: read
 jobs:
   android:
     if: github.repository == 'FANHAOHSIANG/Carrot-Bridge'
@@ -60,6 +60,7 @@ jobs:
       - name: Check offline search and SR display
         run: |
           python3 patch.py
+          node test_sync.js
           node test_motion.js
           node test_lanes.js
           node test_display.js
@@ -74,25 +75,22 @@ jobs:
           python -m pip install -q playwright aiohttp zstandard pyvalhalla==3.9.3
           feature=openpilot/selfdrive/carrot/server/features/sr108
           mkdir -p "$feature" navdata
-          for f in __init__.py data.py offline_route.py places.py test_service.py; do
-            curl --retry 3 -fsSL "https://raw.githubusercontent.com/FANHAOHSIANG/openpilot-carrot/2dc2eabf8ec90f5dccdf18af82de85a30b5d52cd/$feature/$f" -o "$feature/$f"
+          for f in __init__.py data.py offline_route.py places.py guidance.py test_service.py; do
+            curl --retry 3 -fsSL "https://raw.githubusercontent.com/FANHAOHSIANG/openpilot-carrot/6643274121075376bfe3f04881bc64fd7f2c0bca/$feature/$f" -o "$feature/$f"
           done
           python prepare_test.py
           export SR108_TEST_DATA="$PWD/navdata"
           python -m unittest openpilot.selfdrive.carrot.server.features.sr108.test_service
           python test_offline.py
       - name: Build, sign and verify test APK
-        run: python3 build.py
-      - name: Publish the test APK to Carrot-Bridge Releases
-        if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide108-sr-valhalla-20261227'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: FANHAOHSIANG/Carrot-Bridge
         run: |
-          set -euo pipefail
+          python3 build.py
           (cd out && sha256sum -c SHA256SUMS.txt)
-          tag=carrot-bridge-sr-tw-v108
-          gh release create "$tag" out/Carrot-Bridge-wide108-SR-TW.apk out/SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "Carrot Bridge SR 108 · HUD 1221 離線導航與地圖手勢" --notes-file notes108.md
-          gh release view "$tag" --json url,assets --jq '.url, (.assets[]|[.name,.size,.digest])'
+          cp notes109.md out/
+      - name: Upload SR109 test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Carrot-Bridge-SR109-TW
+          path: variants/wide108-sr/out/
+          if-no-files-found: error
+          compression-level: 0

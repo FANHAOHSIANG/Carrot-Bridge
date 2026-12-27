@@ -9,13 +9,13 @@ lib=sdk/'platforms/android-35/android.jar'
 base=Path('/tmp/base.apk')
 out=Path('out')
 out.mkdir(exist_ok=True)
-apk=out/'Carrot-Bridge-wide108-SR-TW.apk'
+apk=out/'Carrot-Bridge-wide109-SR-TW.apk'
 assert hashlib.sha256(base.read_bytes()).hexdigest()=='075e2b9794664711403fc2efc0e76e33bc0b5fb62d6f2843c5a5bfa37381bff1'
 def run(*cmd):subprocess.run(cmd,check=True)
 def output(*cmd):return subprocess.check_output(cmd,text=True)
 primary=Path('/tmp/primary')
 pkg='com.jixiexiaoge.drivingassist.sr30'
-alt=pkg[:-4]+'sr80'
+alt=pkg[:-4]+'sr90'
 for p in (primary/'com').rglob('*.smali'):
     s=p.read_text()
     if pkg in s:p.write_text(s.replace(pkg,alt))
@@ -53,12 +53,12 @@ with TemporaryDirectory() as tmp:
         replace(pkg.encode('utf-16le'),alt.encode('utf-16le'))
         # Avoid a signature permission collision with earlier SR test packages.
         perm='com.copilottw.srtw103x0.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
-        replace(perm.encode('utf-16le'),perm.replace('srtw103x0','srtw108x0').encode('utf-16le'))
-        replace('sr103.0'.encode('utf-16le'),'sr108.0'.encode('utf-16le'))
-        replace(struct.pack('<I',26122705),struct.pack('<I',26122710))
+        replace(perm.encode('utf-16le'),perm.replace('srtw103x0','srtw109x0').encode('utf-16le'))
+        replace('sr103.0'.encode('utf-16le'),'sr109.0'.encode('utf-16le'))
+        replace(struct.pack('<I',26122705),struct.pack('<I',26122809))
         def rename(data):
             for enc in ['utf-16le','utf-8']:
-                data=data.replace('CarrotSR103.0'.encode(enc),'CarrotSR108.0'.encode(enc)).replace(pkg.encode(enc),alt.encode(enc))
+                data=data.replace('CarrotSR103.0'.encode(enc),'CarrotSR109.0'.encode(enc)).replace(pkg.encode(enc),alt.encode(enc))
             return data
         changes={'AndroidManifest.xml':rename(m),'resources.arsc':rename(z.read('resources.arsc')),'assets/sr103.html':html.encode(),'classes9.dex':(w/'sr.dex').read_bytes(),'classes.dex':(w/'bridge.dex').read_bytes()}
         with ZipFile('/tmp/counts.zip') as extra:
@@ -91,13 +91,14 @@ with TemporaryDirectory() as tmp:
     run(bt/'apksigner','verify','--min-sdk-version','31','--verbose','--print-certs',apk)
     run(bt/'zipalign','-P','16','-c','4',apk)
     info=output(bt/'aapt','dump','badging',apk)
-    print(info.splitlines()[0]); assert "name='"+alt+"'" in info and "versionName='sr108.0'" in info
-    assert "application-label:'CarrotSR108.0'" in info
+    print(info.splitlines()[0]); assert "name='"+alt+"'" in info and "versionName='sr109.0'" in info
+    assert "application-label:'CarrotSR109.0'" in info
     manifest=output(bt/'aapt','dump','xmltree',apk,'AndroidManifest.xml')
-    assert perm not in manifest and 'srtw108x0' in manifest and pkg not in manifest and alt+'.fileprovider' in manifest
+    assert perm not in manifest and 'srtw109x0' in manifest and pkg not in manifest and alt+'.fileprovider' in manifest
     with ZipFile(apk) as z,ZipFile(base) as original:
         assert z.testzip() is None
         assert b'Edge107;' in z.read('classes9.dex') and b'Edge107;' in z.read(add) and b'Position107;' in z.read(add)
+        assert b'srSession109' in z.read('assets/sr103.html') and b'ageMs' in z.read('assets/sr103.html')
         assert b'/ws/sr108' in z.read('assets/sr103.html') and b'drawPark107' in z.read('assets/sr103.html')
         assert b'Lcom/navipilot/obf/SrVision;' in z.read(add) and b'Lai/onnxruntime/OrtEnvironment;' in z.read(add)
         for abi in ('arm64-v8a','armeabi-v7a','x86','x86_64'):

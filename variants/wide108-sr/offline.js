@@ -1,4 +1,4 @@
-// Display-only navigation. Ask the paired local C4 for geometry; progress stays on this screen.
+// Display-only navigation. Ask the paired local C4 for geometry; optionally mirror progress for C4 read-only diagnostics.
 const sr108=(()=>{
  const ui=k=>el(k+'108'), note=s=>ui('osm').textContent=s;
  let seq=0, poll=0, confirmed=0, serial=0, selected=null, active=null, option=null, routeKey=0, current=null, finish='';
@@ -17,7 +17,10 @@ const sr108=(()=>{
    const ws=new WebSocket('ws://'+host+':7000/ws/sr108','carrot-sr108');
    let done=false;
    const finish=(data,error)=>{
-    if(done)return;done=true;clearTimeout(timeout);ws.close();
+    if(done)return;done=true;clearTimeout(timeout);
+    if(!error&&ip===host&&!demo&&op==='route'&&data?.sync===1&&Number.isSafeInteger(data.generation)&&data.generation>0)
+     data.session=srSession109(ws,data.generation);
+    else ws.close();
     if(error||host!==ip||demo)fail(Error(error||'連線已變更'));else ok(data)
    };
    const timeout=setTimeout(()=>finish(null,reasons.timeout),limit);
@@ -123,15 +126,20 @@ const sr108=(()=>{
   const token=++serial,dest=selected,style=option.style;
   ui('begin').disabled=true;srNotice('正在取得完整引導…');
   try{
-   const start=validate(),r=await rpc('route',{...params(start,dest),style});
-   if(token!==serial)return;
-   if(lengths(xy(start),xy(validate()))>80)throw Error('位置已改變，請重新選路');
-   active=compile(r,dest);finish='';ui('end').hidden=false;
+   const start=validate(),r=await rpc('route',{...params(start,dest),style,sync:1});
+   try{
+    if(token!==serial)return;
+    if(lengths(xy(start),xy(validate()))>80)throw Error('位置已改變，請重新選路');
+    const next=compile(r,dest);
+    active?.session?.close('end');active=next;
+   }finally{if(active?.session!==r.session)r.session?.close('closed')}
+   finish='';ui('end').hidden=false;
    window.remember108(dest);el('close104').click();parkCache107=null;atMap=0
   }catch(e){if(token===serial)srNotice(e.message)}
   finally{ui('begin').disabled=false}
  };
- function end(){
+ function end(reason='end'){
+  active?.session?.close(reason);
   active=null;current=null;finish='';ui('end').hidden=true;parkCache107=null;atMap=0;select(null);
   el('picked104').hidden=true
  }
@@ -140,8 +148,12 @@ const sr108=(()=>{
   if(a.recalculating||now-a.lastTry<14000||!validIP(ip))return;
   a.lastTry=now;a.recalculating=true;
   try{
-   const data=await rpc('route',{...params(f,a.dest),style:a.style});
-   if(active===a&&currentPoint()&&lengths(xy(currentPoint()),xy(f))<120){active=compile(data,a.dest);active.lastTry=clock()}
+   const data=await rpc('route',{...params(f,a.dest),style:a.style,sync:1});
+   try{
+    if(active===a&&a.bad&&currentPoint()&&lengths(xy(currentPoint()),xy(f))<120){
+     const next=compile(data,a.dest);a.session?.close('end');active=next;active.lastTry=clock()
+    }
+   }finally{if(active?.session!==data.session)data.session?.close('closed')}
   }catch(_){/* Keep the destination but withdraw stale instructions. */}
   finally{a.recalculating=false;atMap=0;parkCache107=null}
  }
@@ -156,26 +168,30 @@ const sr108=(()=>{
    const t=Math.max(0,Math.min(1,-(x*dx+y*dy)/(l*l))),d=Math.hypot(x+t*dx,y+t*dy);
    const h=heading(f),dot=h==null?1:(dx*Math.sin(h*rad)+dy*Math.cos(h*rad))/l;
    const at=a.m[i]+t*l,score=d+Math.min(26,Math.abs(at-a.progress)*.025)+10*(1-dot);
-   if(!best||score<best.score)best={i,at,d,score,dot,point:[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]}
+   if(!best||score<best.score)best={i,t,at,d,score,dot,point:[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]}
   }
   return best
  }
  function tick(f,q,now,external){
   current=null;
   if(!active)return null;
-  if(external){end();return null}
+  if(external){end('amap');return null}
   const a=active,p=f||q;
-  const wait=status=>current={status,line:null,nav:null};
+  const wait=(status,mode='waiting')=>{
+   a.session?.update(mode);
+   return current={status,line:null,nav:null}
+  };
   if(!freshPoint(p))return wait('離線導航 · 等待精確定位');
   const h=projectOn(a,p);
   if(!h||h.d>Math.max(27,Math.min(50,p.accuracy*1.5))||h.dot<-.55&&p.speed>4){
    if(!a.bad)a.bad=now;
    if(now-a.bad>=2500&&f)reroute(a,f,now);
-   return wait(a.recalculating?'偏航 · 重新算路中':'離線導航 · 正在確認位置')
+   return wait(a.recalculating?'偏航 · 重新算路中':'離線導航 · 正在確認位置',a.recalculating?'replanning':'off_route')
   }
   a.bad=0;a.progress=h.at;a.index=h.i;a.lastAt=now;
   const remaining=Math.max(0,a.m.at(-1)-h.at);
-  if(remaining<18&&(p.speed||0)<1.3&&lengths(xy(p),a.path.at(-1))<25){end();finish=clock()+8000;return null}
+  if(remaining<18&&(p.speed||0)<1.3&&lengths(xy(p),a.path.at(-1))<25){end('arrived');finish=clock()+8000;return null}
+  a.session?.update('active',p,h);
   let j=1;while(j<a.steps.length-1&&a.m[a.steps[j].at]<h.at+1)j++;
   const s=a.steps[j]||a.steps.at(-1),prev=a.steps[j-1]||s,d=Math.max(0,a.m[s.at]-h.at);
   const icon=({'左轉':2,'右轉':3,'左後轉':6,'右後轉':7,'迴轉':8,'直行':9})[s.action]||0;
@@ -190,7 +206,7 @@ const sr108=(()=>{
  }
  function caption(){
   if(current){
-   el('source').textContent=current.status;
+   el('source').textContent=current.status+' · '+(active?.session?.label()||'僅本機');
    if(!current.nav){el('next').textContent=current.status;el('maneuver').textContent='離線導航'}
   }else if(finish>clock()){el('source').textContent='已抵達目的地'}
  }
@@ -200,5 +216,6 @@ const sr108=(()=>{
   for(let i=active.index;i<Math.min(active.path.length,active.index+650);i++)c.lineTo(...coords(active.path[i]));
   c.stroke();c.restore()
  }
+ window.addEventListener('pagehide',()=>end('closed'));
  return {refresh,search,select,end,tick,caption,parked,get active(){return active},get key(){return current?.nav?active?.key:0}}
 })();

@@ -76,6 +76,6 @@ for(let action of ['start','route','stop'])node(action).onclick=()=>{
  if(action==='stop'){Places.send(action,'',23,121,0);return}
  if(!picked)return;
  srPrefs.recent=[picked,...srPrefs.recent.filter(p=>p.lat!==picked.lat||p.lon!==picked.lon)].slice(0,10);commit();
- if(sr108.active)sr108.end();Places.send(action,picked.name,picked.lat,picked.lon,0)
+ if(sr108.active)sr108.end('amap');Places.send(action,picked.name,picked.lat,picked.lon,0)
 };
 })();

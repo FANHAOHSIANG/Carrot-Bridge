@@ -1,7 +1,7 @@
 """Desktop acceptance with the actual SR WS handler and Taiwan tar/places."""
 import asyncio, shutil, json, gzip, zipfile
 from pathlib import Path
-from aiohttp import web
+from aiohttp import web, ClientSession
 from playwright.async_api import async_playwright
 from openpilot.selfdrive.carrot.server.features.sr108 import register
 async def test():
@@ -9,6 +9,17 @@ async def test():
  register(app,Path('navdata').resolve())
  runner=web.AppRunner(app);await runner.setup()
  site=web.TCPSite(runner,'127.0.0.1',0);await site.start()
+ async def state(expected):
+  async with ClientSession() as http:
+   for _ in range(60):
+    async with http.post(f'http://127.0.0.1:{runner.addresses[0][1]}/api/sr108/guidance',headers={'X-SR-Guidance':'1'}) as response:
+     response.raise_for_status()
+     data=await response.json()
+     if data.get('state')==expected:
+      print('C4 snapshot',expected,data.get('generation'),data.get('sequence'))
+      return data
+    await asyncio.sleep(.05)
+   raise AssertionError((expected,data.get('state'),await page.evaluate('sr108.active?.session?.label()')))
  try:
   async with async_playwright() as p:
    b=await p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),args=['--no-sandbox'])
@@ -49,6 +60,10 @@ async def test():
    await page.click('#begin108');await page.wait_for_function('()=>!!view.nav&&!!sr108.active',timeout=18000)
    print('guidance',await page.evaluate('[sr108.active?.path.length,view.nav,el("source").textContent]'),errors)
    assert await page.evaluate('!!sr108.active&&!!view.nav')
+   live=await state('active')
+   assert 1<len(live['naviV2']['route']['polyline'])<=4096
+   await page.wait_for_function("()=>sr108.active.session?.label()==='C4 已同步'")
+   assert abs(live['navInstructionCarrot']['maneuverDistance']-await page.evaluate('view.nav.distance'))<3
    await page.screenshot(path='/tmp/guidance.png')
    key=await page.evaluate('sr108.key')
    await page.evaluate("""()=>{let p=sr108.active.path;let first=p[0],next=p[1];Object.assign(loc,{speed:9,heading:(360+Math.atan2(.91*(next[0]-first[0]),next[1]-first[1])*180/Math.PI)%360,lat:first[1],lon:first[0]})}""")
@@ -56,15 +71,20 @@ async def test():
    print('moving',await page.evaluate('[!!view.r,view.nav?.distance,el("source").textContent]'),errors)
    assert await page.evaluate('!!view.r')
    await page.evaluate('Object.assign(loc,{lon:120.983,lat:24.817,speed:8,heading:90})')
+   paused=await state('off_route')
+   assert 'naviV2' not in paused and 'navInstructionCarrot' not in paused
    await page.wait_for_function('k=>sr108.active && sr108.active.key>k',arg=key,timeout=22000)
    print('reroute',await page.evaluate('[sr108.active?.key,el("source").textContent]'),errors)
    assert await page.evaluate('sr108.active.key')>key
    await page.evaluate('''()=>{const [a,b]=sr108.active.path;Object.assign(loc,{lon:a[0],lat:a[1],heading:(360+Math.atan2(.91*(b[0]-a[0]),b[1]-a[1])*180/Math.PI)%360})}''')
    await page.wait_for_timeout(850)
    assert await page.evaluate('!!view.r&&!!view.nav')
+   rerouted=await state('active')
+   assert rerouted['generation']>live['generation']
    await page.evaluate("autoNav(JSON.stringify({road:'光復路',gen:2,distance:250,remaining:1200}),0)")
    await page.wait_for_timeout(400)
    assert await page.evaluate("!sr108.active&&view.nav.road==='光復路'")
+   assert await state('amap')=={'state':'amap'}
    await page.evaluate("autoNav('',0);Object.assign(loc,{speed:0})")
    await page.wait_for_timeout(700)
    await page.set_viewport_size({'width':560,'height':330})
