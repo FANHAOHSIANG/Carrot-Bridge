@@ -1,0 +1,57 @@
+name: Carrot Bridge SR 107 Taiwan stationary location
+on:
+  push:
+    branches: [test/wide107-sr-parked-20261227]
+    paths: ['variants/wide107-sr/**','.github/workflows/wide107-sr.yml']
+permissions:
+  contents: write
+jobs:
+  android:
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: variants/wide107-sr
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            variants/wide107-sr
+            variants/wide106-sr
+            variants/wide101-sr
+            variants/wide69
+      - name: Check the original signed SR 103 release
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 4 'https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v103/Carrot-Bridge-wide103-SR-TW.apk' -o Carrot-Bridge-wide103-SR-TW.apk
+          echo '075e2b9794664711403fc2efc0e76e33bc0b5fb62d6f2843c5a5bfa37381bff1  Carrot-Bridge-wide103-SR-TW.apk' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          bt=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$bt" verify --min-sdk-version 31 --verbose Carrot-Bridge-wide103-SR-TW.apk
+          "$(dirname "$bt")/aapt" dump badging Carrot-Bridge-wide103-SR-TW.apk > /tmp/badge
+          head -1 /tmp/badge | grep -F "name='com.jixiexiaoge.drivingassist.sr30' versionCode='26122705'"
+          unzip -l Carrot-Bridge-wide103-SR-TW.apk | grep -E 'assets/sr|classes[0-9]*.dex' | head -40 || true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Prepare the SR navigation integration
+        run: |
+          set -euo pipefail
+          cp Carrot-Bridge-wide103-SR-TW.apk /tmp/base.apk
+          curl -fsSL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar -o /tmp/apktool.jar
+          echo '66cf4524a4a45a7f56567d08b2c9b6ec237bcdd78cee69fd4a59c8a0243aeafa  /tmp/apktool.jar' | sha256sum -c -
+          unzip -p /tmp/base.apk classes9.dex > /tmp/old.dex
+          java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/old.dex /tmp/dex
+          unzip -p /tmp/base.apk assets/sr103.html > /tmp/ui.html
+          unzip -p /tmp/base.apk classes.dex > /tmp/orig.dex
+          java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/orig.dex /tmp/primary
+      - name: Check stationary location and overlay behaviour
+        run: |
+          sed -n '/^function update(/,/^}/p; /^function disconnect(/,/^}/p; /^function boot(/p; /^function mapRows(/,/^}/p; /^function gauges(/,/^}/p; /^function currentModel(/,/^}/p; /^function c4fix(/,/^}/p; /^function unpackCity(/,/^}/p' /tmp/ui.html
+          grep -E '停車|未啟動|status|css|^<[^!]|#settings|\.free|zoom=' /tmp/ui.html |cut -c1-550 | head -98
+          sed -n '/method .* onLocationChanged(/,/end method/p; /method .* locate(/,/end method/p' /tmp/dex/com/navipilot/obf/SrTw.smali
+          grep -RilE '停車狀態|未啟動' /tmp/primary/com | head || true
+          grep -i 'location' /tmp/badge || true
