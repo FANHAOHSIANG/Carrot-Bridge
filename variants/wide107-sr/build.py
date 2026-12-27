@@ -51,6 +51,9 @@ with TemporaryDirectory() as tmp:
             assert len(x)==len(y) and x in m
             m=m.replace(x,y)
         replace(pkg.encode('utf-16le'),alt.encode('utf-16le'))
+        # Avoid a signature permission collision with earlier SR test packages.
+        perm='com.copilottw.srtw103x0.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+        replace(perm.encode('utf-16le'),perm.replace('srtw103x0','srtw107x0').encode('utf-16le'))
         replace('sr103.0'.encode('utf-16le'),'sr107.0'.encode('utf-16le'))
         replace(struct.pack('<I',26122705),struct.pack('<I',26122709))
         def rename(data):
@@ -91,7 +94,7 @@ with TemporaryDirectory() as tmp:
     print(info.splitlines()[0]); assert "name='"+alt+"'" in info and "versionName='sr107.0'" in info
     assert "application-label:'CarrotSR107.0'" in info
     manifest=output(bt/'aapt','dump','xmltree',apk,'AndroidManifest.xml')
-    assert pkg not in manifest and alt+'.fileprovider' in manifest
+    assert perm not in manifest and 'srtw107x0' in manifest and pkg not in manifest and alt+'.fileprovider' in manifest
     with ZipFile(apk) as z,ZipFile(base) as original:
         assert z.testzip() is None
         assert b'Edge107;' in z.read('classes9.dex') and b'Edge107;' in z.read(add) and b'Position107;' in z.read(add)

@@ -61,7 +61,8 @@ def patch():
     sub("const state=!showPrediction?'off':!predicted.length?'none':demo?'demo':'live';","const state=!showPrediction?'off':folded&&road106?.painted?(demo?'demo':'lane'):!predicted.length?'none':demo?'demo':'live';")
     sub("live:'C4 預測'", "lane:'車道示意',live:'C4 預測'")
     sub('function suspendSR(){srMotion.reset();','function suspendSR(){stop106();srMotion.reset();')
-    sub('function disconnect(){lane105.clear();','function disconnect(){reset106();lane105.clear();')
+    sub('function disconnect(){lane105.clear();','function disconnect(){locations107.removeC4();reset106();lane105.clear();')
+    sub('if(socket===ws){\n    socket=null;frames={};','if(socket===ws){\n    locations107.removeC4();socket=null;frames={};')
     s=s.replace('SR 103','SR 107').replace('SR103.0','SR107.0')
     sub("function boot(saved){if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}else el('settings').hidden=false}", """function boot(saved){
       if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}
@@ -84,7 +85,7 @@ def patch():
   const camera=demo?null:srMotion.step(now);""")
     sub("function phoneFix(f){\n  const ts=clock()-f.age;", """function phoneFix(f){
   const ts=clock()-f.age;
-  if(!Number.isFinite(ts)||f.age<0||f.age>3200||grant107===false)return;""")
+  if(!Number.isFinite(ts)||f.age<0||f.age>3200||grant107===false||!enabled107)return;""")
     sub('<div id="actions">','<div id="actions"><button id="dest104" aria-label="搜尋目的地"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6.8"/><path d="M15 15L21 21"/></svg><span>搜尋</span></button>')
     sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+'<script>'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['evidence','corridor','display','location','park'])+'</script></html>')
     Path('/tmp/new.html').write_text(s)

@@ -14,7 +14,7 @@ function makeLocation107(){
    for(const p of candidates.values()){
      let age=now-p.ts;
      if(age< -100||age>86400000)continue;
-     const last=age>5000||p.cached;
+     const last=age>5000||!!p.cached;
      const score=last?1000+age/1000+p.accuracy*.05:p.accuracy+age*.003;
      if(score<rank){rank=score;pick={...p,age:Math.max(0,age),last}}
    }
@@ -26,7 +26,9 @@ function makeLocation107(){
    const parked=car?.gearShifter==='park';
    const still=!!(car&&Number.isFinite(car.vEgo)&&Math.abs(car.vEgo)<.7);
    const resting=q&&!q.last&&q.speed>=0&&q.speed<1.3;
-   const use=parked||(!driving&&(resting||still))||(!moving&&!model);
+   // A stopped fix from another source must not pin a moving map.
+   // Fresh gear and vehicle speed still take priority over GNSS drift.
+   const use=parked||still||(!moving&&(!model||(!driving&&resting)));
    if(!use){previous=null;return null}
    if(q&&!q.last&&!driving&&(parked||resting||still)){
      // Jitter guard for parked GNSS. Preserve the reported accuracy circle.
@@ -41,17 +43,21 @@ function makeLocation107(){
    return {q,parked,still}
  }
  function removeDevice(){candidates.delete('Android GPS');candidates.delete('Android 網路');previous=null}
- return {add,choose,mode,removeDevice}
+ function removeC4(){
+   candidates.delete('C4 GPS');
+   if(previous?.source==='C4 GPS')previous=null
+ }
+ return {add,choose,mode,removeDevice,removeC4}
 }
 const locations107=makeLocation107();
 let grant107=null,fine107=false,enabled107=true,position107=null;
 function permit107(ok,fine,on){
  grant107=ok;fine107=fine;enabled107=on;
- if(!ok){locations107.removeDevice();phone=null}
+ if(!ok||!on){locations107.removeDevice();phone=null}
  atMap=0
 }
 function loc107(p){
- if(!p||!Number.isFinite(p.age)||p.age<0||p.age>86400000)return;
+ if(grant107===false||!enabled107||!p||!Number.isFinite(p.age)||p.age<0||p.age>86400000)return;
  const f={...p,ts:clock()-p.age};
  locations107.add(f,p.network?'Android 網路':'Android GPS');
  if(!p.network&&!p.cached&&p.age<3000&&p.accuracy<=28)phoneFix(p)

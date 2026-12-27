@@ -4,7 +4,7 @@
 #park107{display:none}
 body.park107 #park107{display:flex;align-items:center;gap:9px;position:fixed;bottom:39px;left:50%;transform:translateX(-50%);max-width:96%;pointer-events:none}
 #park107 button,#address107{background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:14px;box-shadow:var(--shadow);padding:10px 13px;line-height:20px;font-size:14px;font-weight:600;white-space:nowrap}
-#park107 button{color:#fff;background:#08758a}
+#park107 button{pointer-events:auto;color:#fff;background:#08758a}
 #park107 button[hidden]{display:none}
 body.park107 #status,body.park107 #forecast,body.park107 #speedBox,body.park107 #top,body.park107 #tire,body.park107 #watch106,body.park107 #laneBar,body.park107 #trip{display:none!important}
 body.park107 #screen{touch-action:none;pointer-events:auto}
@@ -34,17 +34,18 @@ body.park107.free #title{min-width:min(245px,36vw)}
 #watch106[hidden]{display:none}
 #info106{color:#80ebcf!important}
 @media(max-height:380px){#badge105{top:calc(50% + 31px);font-size:12px;padding:7px 11px}}
+#panel104 .bar:first-child{position:sticky;top:-15px;background:#0a1c2c;padding:9px 0;z-index:2}
+#panel104 #list104{max-height:38vh;overflow-y:auto;overscroll-behavior:contain}
+#actions #dest104{min-height:40px;min-width:40px}
+@media(max-width:610px){#park107{gap:4px!important}#address107{white-space:normal;overflow-wrap:anywhere;min-width:0;text-align:center;padding:5px 6px}}
+@media(max-height:380px){#panel104 .bar:first-child{position:static}#panel104{padding:9px 12px}}
 </style>
 <span id="watch106" hidden></span>
 <span id="badge105" hidden></span>
 <div id="park107"><div id="address107"></div><button id="home107" hidden>回到位置</button><button id="locate107" hidden>定位授權</button></div>
 <section id="panel104" hidden>
 <div class="bar"><h3>目的地</h3><button id="lite104"></button><button id="close104">回地圖</button></div>
-<div class="bar"><button id="toggle105">車道穩定</button><small id="info105"></small></div>
-<div class="bar"><button id="road106"></button><button id="start106" class="go"></button></div>
-<small id="info106">辨識已關閉</small>
-<small>首次開啟從 GitHub 下載約 27 MB。影像只在本機處理，退出 SR 後需重新開啟。彩帶是行駛走廊示意，請以實際路況為準。</small><hr>
-<div class="bar"><input id="query104"  placeholder="地名、道路或緯度,經度" maxlength="80" autocomplete="off"><button class="go" id="go104">搜尋</button></div>
+<div class="bar"><input id="query104" aria-label="搜尋台灣地點" enterkeyhint="search" placeholder="地名、道路或緯度,經度" maxlength="80" autocomplete="off"><button class="go" id="go104">搜尋</button></div>
 <div id="msg104" role="status"></div>
 <div id="picked104" hidden>
 <h3 id="name104"></h3><small id="addr104"></small>
@@ -54,6 +55,10 @@ body.park107.free #title{min-width:min(245px,36vw)}
 </div>
 <div class="bar"><button id="saved104">常用與最近</button><button id="stop104">結束高德導航</button></div>
 <div id="list104"></div>
-<hr><small id="fix104"></small>
+<hr><div class="bar"><button id="toggle105">車道穩定</button><small id="info105"></small></div>
+<div class="bar"><button id="road106"></button><button id="start106" class="go"></button></div>
+<small id="info106">辨識已關閉</small>
+<small>首次開啟從 GitHub 下載約 27 MB。影像只在本機處理，退出 SR 後需重新開啟。彩帶是行駛走廊示意，請以實際路況為準。</small><hr>
+<small id="fix104"></small>
 <small>輕量模式保留道路和 C4，省略建物。SR 路面以 C4 為主，遠處接續道路為估計。經典模式黃色虛線為路網推估。<br>© OpenStreetMap contributors · ODbL 1.0<br>Geofabrik 台灣離線索引 · 2026-12-26</small>
 </section>

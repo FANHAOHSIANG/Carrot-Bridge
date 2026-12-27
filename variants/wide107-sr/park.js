@@ -75,7 +75,7 @@ function drawPark107(){
    ctx.fillStyle=color('#d6dedc','#233a4c');
    const blocks=new Path2D();
    for(const obj of nearby3d){
-     if(obj.kind>=4||obj.ring.length<3)continue;
+     if(obj.kind===4||obj.kind>5||obj.ring.length<3)continue;
      const [x,y]=coords(obj.center);
      if(x< -100||x>W+100||y< -100||y>H+100)continue;
      const ring=obj.ring;

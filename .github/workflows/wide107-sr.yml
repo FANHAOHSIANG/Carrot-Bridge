@@ -68,4 +68,16 @@ jobs:
           python3 test_park.py
       - name: Build, sign and verify test APK
         run: python3 build.py
-
+      - name: Publish the test APK to Carrot-Bridge Releases
+        if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide107-sr-parked-20261227'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: FANHAOHSIANG/Carrot-Bridge
+        run: |
+          set -euo pipefail
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          tag=carrot-bridge-sr-tw-v107
+          gh release create "$tag" out/Carrot-Bridge-wide107-SR-TW.apk out/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Carrot Bridge SR 107 · 停車定位、浮動入口與地點搜尋" --notes-file notes107.md
+          gh release view "$tag" --json url,assets --jq '.url, (.assets[]|[.name,.size,.digest])'

@@ -1,13 +1,13 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
-import sqlite3
+import sqlite3, shutil
 db=sqlite3.connect('file:/tmp/tw.db?mode=ro',uri=True)
 assert db.execute('pragma quick_check').fetchone()[0]=='ok'
 for key in ['台北車站','新竹','高雄']:
     assert db.execute('select name from poi where instr(q,?)>0 limit 1',(key,)).fetchone()
 print('Verified',db.execute('select count(*) from poi').fetchone()[0],'offline entries')
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+ b=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),args=['--no-sandbox'])
  page=b.new_page(viewport={'width':912,'height':500})
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
@@ -61,7 +61,7 @@ with sync_playwright() as p:
  assert page.evaluate("el('forecast').dataset.state==='lane'")
  assert page.evaluate("el('dest104').parentElement.id==='actions'")
  assert page.evaluate("!document.body.innerText.includes('SR 103')")
- print('SR 106 compact replay:',page.evaluate('laneStatus105()'),errors)
+ print('SR 107 compact replay:',page.evaluate('laneStatus105()'),errors)
  assert page.evaluate('lane105.info(clock()).total===3&&lane105.info(clock()).quality===2')
  assert page.locator('#badge105').is_visible()
  page.evaluate('clearInterval(testTimer)')
