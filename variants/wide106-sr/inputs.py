@@ -3,7 +3,7 @@ from pathlib import Path
 from hashlib import sha1,sha256
 import subprocess
 def fetch(url,name):
-    subprocess.run(['curl','-4','-fsSL','--retry','4','--retry-all-errors',url,'-o',name],check=True)
+    subprocess.run(['curl','-4','-fsSL','--retry','6','--retry-all-errors',url,'-o',name],check=True)
     return Path(name).read_bytes()
 data=fetch('https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v105/Carrot-Bridge-wide105-SR-TW.apk','/tmp/map.apk')
 assert sha256(data).hexdigest()=='20f38c149567e9ae4853b2e1356d7011617068f75d6a5e4e5c8dcf5df9f4ae6b'

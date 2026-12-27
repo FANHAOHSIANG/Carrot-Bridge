@@ -18,7 +18,7 @@ def patch():
     sub('if(!goodFix(f)&&goodFix(fromC4))','if(goodFix(fromC4)&&(!goodFix(f)||now-f.ts>1500||fromC4.accuracy+6<f.accuracy))')
     sub('m=match(rows,fix,nav);m.atlas=sceneData(fix,nearby3d)','m=srMatch(fix,nav)')
     sub('if(!nav)m.path=[];',"""srMotion.bind(fix,source,m,r,now);
-  if(!nav)m.path=[];""")
+  m.corridor=m.path; if(!nav)m.path=[];""")
     sub('function suspendSR(){','function suspendSR(){srMotion.reset();')
     sub('function setDemo(on){','function setDemo(on){srMotion.reset();')
     sub("'附近建物 '+","laneStatus105(), srMotion.status()+' · '+srFps+' FPS', '附近建物 '+")
@@ -39,7 +39,28 @@ def patch():
   const ts=clock()-f.age;
   if(!phone||ts>phone.ts){phone={...f,ts};atMap=0}
 }""")
-    sub('</script></html>', '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+'<script>'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'</script></html>')
+    sub('const path=forward(hit), visited=', 'const matched=new Set([hit.pts]);const path=forward(hit), visited=')
+    sub('last=choice.e;visited.add', 'last=choice.e;matched.add(last.pts);visited.add')
+    sub('return {edges,labels,path,align:', 'return {edges,labels,path,matched,align:')
+    sub('const scale=zoom;', 'const scale=zoom*(unified106()&&!overhead?1.22:1);')
+    sub('H*.030,W*.033','H*(unified106()?.039:.030),W*(unified106()?.041:.033)')
+    sub('srCamera=camera;\n  try{if(camera)', """const folded=unified106();
+  const filtered=filtered105(model,radar,now);
+  const p106=showPrediction?prediction(model,demo?null:fresh('carState',800)):[];
+  if(folded)scene106(m,r,camera,filtered,p106,now);
+  else{
+  srCamera=camera;
+  try{if(camera)""")
+    sub('surface(filtered105(model,radar,now));','surface(filtered);')
+    sub("srCamera=null; const predicted=showPrediction?prediction(model,demo?null:fresh('carState',800)):[];","srCamera=null;} const predicted=p106;")
+    sub('if(predicted.length)rainbow','if(!folded&&predicted.length)rainbow')
+    sub('const drawn=[];for(const a of leads){',"""const labels106=classify106(leads,folded&&now-lastSeen106<1200?seen106:null);
+    const drawn=[];for(const a of leads){""")
+    sub('drawn.push(a);car(-a.yRel,a.dRel,false,a===radar.leadOne)','drawn.push(a);car(-a.yRel,a.dRel,false,a===radar.leadOne);label106(a,labels106.get(a))')
+    sub("live:'C4 預測'", "live:folded?'行駛走廊':'C4 預測'")
+    sub('function suspendSR(){srMotion.reset();','function suspendSR(){stop106();srMotion.reset();')
+    sub('function disconnect(){lane105.clear();','function disconnect(){reset106();lane105.clear();')
+    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+'<script>'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['evidence','corridor','display'])+'</script></html>')
     Path('/tmp/new.html').write_text(s)
     return s
 if __name__=='__main__':patch()
