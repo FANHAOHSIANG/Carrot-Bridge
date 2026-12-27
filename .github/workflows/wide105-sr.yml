@@ -1,0 +1,51 @@
+name: Carrot Bridge SR 105 lane stability
+on:
+  push:
+    branches: [test/wide105-sr-lanes-20261227]
+    paths: ['variants/wide105-sr/**','.github/workflows/wide105-sr.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: variants/wide105-sr
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the original signed SR 103 release
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 4 'https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v103/Carrot-Bridge-wide103-SR-TW.apk' -o Carrot-Bridge-wide103-SR-TW.apk
+          echo '075e2b9794664711403fc2efc0e76e33bc0b5fb62d6f2843c5a5bfa37381bff1  Carrot-Bridge-wide103-SR-TW.apk' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          bt=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$bt" verify --min-sdk-version 31 --verbose Carrot-Bridge-wide103-SR-TW.apk
+          "$(dirname "$bt")/aapt" dump badging Carrot-Bridge-wide103-SR-TW.apk > /tmp/badge
+          head -1 /tmp/badge | grep -F "name='com.jixiexiaoge.drivingassist.sr30' versionCode='26122705'"
+          unzip -l Carrot-Bridge-wide103-SR-TW.apk | grep -E 'assets/sr|classes[0-9]*.dex' | head -40 || true
+      - name: Inspect SR renderer input fields
+        run: |
+          unzip -p Carrot-Bridge-wide103-SR-TW.apk assets/sr103.html >/tmp/ui.html
+          sed -n '/^function surface(/,/^function rainbow(/p; /^function currentModel(/,/^}/p; /^function connect(/,/^}/p; /^function autoLanes(/,/^}/p; /^function autoNav(/,/^}/p; /^function prediction(/,/^}/p' /tmp/ui.html
+          grep -E 'laneChange|carState|laneLine|vEgo|laneLines|roadEdge|leadLeft' /tmp/ui.html | cut -c1-3500 | head -20
+      - name: Cache the offline Taiwan search database
+        uses: actions/cache@v4
+        id: tw
+        with:
+          path: /tmp/tw.db
+          key: tw-poi-261226-${{ hashFiles('variants/wide105-sr/index.py') }}
+      - name: Build the on-device OSM search database
+        if: steps.tw.outputs.cache-hit != 'true'
+        run: |
+          python3 -m pip install osmium
+          curl -fsSL --retry 4 https://download.geofabrik.de/asia/taiwan/taiwan-261226.osm.pbf -o /tmp/tw.osm.pbf
+          sha256sum /tmp/tw.osm.pbf
+          python3 index.py /tmp/tw.osm.pbf
+          du -h /tmp/tw.db
+
+
