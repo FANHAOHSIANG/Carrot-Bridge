@@ -1,0 +1,59 @@
+name: Carrot Bridge SR Taiwan bench
+on:
+  push:
+    branches: [test/wide101-sr-tw-20261227]
+    paths: ['variants/wide101-sr/**','.github/workflows/wide101-sr.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Verify original wide100 and Taiwan tiles
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/wide.100/Carrot-Bridge-wide100.apk -o /tmp/base.apk
+          echo '71a2eb9dc2098294ec751542c8d37a0475bc9510806527ae522102662a44653e  /tmp/base.apk' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/aapt" dump badging /tmp/base.apk > /tmp/info
+          grep -E "^package:|launchable-activity:" /tmp/info
+          "$bt/aapt" dump xmltree /tmp/base.apk AndroidManifest.xml > /tmp/tree
+          grep -E 'authorities|navipilot|usesCleartextTraffic' /tmp/tree | head -80 || true
+          python3 - <<'PY'
+          import zipfile, gzip, json
+          z=zipfile.ZipFile('/tmp/base.apk')
+          names=[n for n in z.namelist() if n.startswith('assets/tw_hcop/')]
+          print('OSM',len(names),z.read('assets/tw_hcop_metadata.json')[:400])
+          for n in names[::30]:
+              r=json.loads(gzip.decompress(z.read(n)))['r']
+              if len(r)>30:
+                  print(n,str(r[0])[:500])
+                  break
+          PY
+      - name: Build and test if sources are present
+        if: hashFiles('variants/wide101-sr/build.py') != ''
+        run: |
+          set -euo pipefail
+          cd variants/wide101-sr
+          node test.js
+          python3 build.py
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('variants/wide101-sr/build.py') != ''
+        with:
+          name: Carrot-Bridge-wide101-SR-TW
+          path: variants/wide101-sr/out/*
+          if-no-files-found: error
+          retention-days: 14
