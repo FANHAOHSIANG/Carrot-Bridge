@@ -1,7 +1,7 @@
-name: Carrot Bridge SR 112 Taiwan guidance sync
+name: Carrot Bridge SR 113 verify prior map rendering
 on:
   push:
-    branches: [test/wide112-sr-traffic-20261228]
+    branches: [test/wide113-sr-map-20261228]
     paths: ['variants/wide108-sr/**','.github/workflows/wide108-sr.yml']
 permissions:
   contents: read
@@ -41,89 +41,12 @@ jobs:
         run: |
           set -euo pipefail
           cp Carrot-Bridge-wide103-SR-TW.apk /tmp/base.apk
-          curl -fsSL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar -o /tmp/apktool.jar
-          echo '66cf4524a4a45a7f56567d08b2c9b6ec237bcdd78cee69fd4a59c8a0243aeafa  /tmp/apktool.jar' | sha256sum -c -
-          unzip -p /tmp/base.apk classes9.dex > /tmp/old.dex
-          java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/old.dex /tmp/dex
           unzip -p /tmp/base.apk assets/sr103.html > /tmp/ui.html
-          unzip -p /tmp/base.apk classes.dex > /tmp/orig.dex
-          java -cp /tmp/apktool.jar ../wide69/Dalvik.java decode /tmp/orig.dex /tmp/primary
-      - name: Load pinned Taiwan tiles and verify original ONNX models
-        run: |
-          set -eu
-          cp ../wide106-sr/{SrNet.java,SrVision.java,NetTest.java,inputs.py,lanes.js,motion.js,integration.js,display.js,corridor.js,evidence.js,test_motion.js,test_lanes.js,test_display.js} .
-          python3 inputs.py
-          curl -fsSL --retry 4 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.22.0/onnxruntime-1.22.0.jar -o /tmp/ort.jar
-          curl -fsSL --retry 4 https://repo.maven.apache.org/maven2/org/json/json/20250107/json-20250107.jar -o /tmp/json.jar
-          javac --release 8 -d /tmp/tests -cp /tmp/ort.jar:/tmp/json.jar SrNet.java NetTest.java
-          java -cp /tmp/tests:/tmp/ort.jar:/tmp/json.jar com.navipilot.obf.NetTest
-      - name: Check offline search and SR display
-        run: |
-          python3 patch.py
-          node test_sync.js
-          node test_traffic.js
-          node test_motion.js
-          node test_lanes.js
-          node test_display.js
-          python3 -m pip install -q playwright
-          python3 smoke.py
-          python3 test_park.py
-      - name: Read the pinned HUD 1221 release candidate
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: FANHAOHSIANG/openpilot-carrot
-          ref: f3eebe8d49ee9a0f9cedd297aeb42c8b61def0ac
-          path: c4-check
-          persist-credentials: false
-          sparse-checkout: |
-            openpilot/selfdrive/carrot/server/features/sr108
-      - name: Exercise HUD 1221 service and App together with Taiwan routes
-        run: |
-          set -euo pipefail
-          python3 -m venv /tmp/sr108-venv
-          source /tmp/sr108-venv/bin/activate
-          python -m pip install -q pycryptodome playwright aiohttp zstandard pyvalhalla==3.9.3
-          feature=openpilot/selfdrive/carrot/server/features/sr108
-          mkdir -p "$feature" navdata
-          cp "$GITHUB_WORKSPACE/c4-check/openpilot/selfdrive/carrot/sr_pair.py" openpilot/selfdrive/carrot/
-          cp "$GITHUB_WORKSPACE/c4-check/$feature/"*.py "$feature/"
-          javac --release 8 -d /tmp/tests Pair111.java PairTest111.java
-          python test_pair111.py
-          python prepare_test.py
-          export SR108_TEST_DATA="$PWD/navdata"
-          python -m unittest openpilot.selfdrive.carrot.server.features.sr108.test_service
-          python test_offline.py
-      - name: Build, sign and verify test APK
-        run: |
-          python3 build.py
-          (cd out && sha256sum -c SHA256SUMS.txt)
-          cp notes112.md out/
-      - name: Upload SR112 test package
-        uses: actions/upload-artifact@v4
-        with:
-          name: Carrot-Bridge-SR112-TW
-          path: variants/wide108-sr/out/
-          if-no-files-found: error
-          compression-level: 0
-  publish:
-    needs: android
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide112-sr-traffic-20261228'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Carrot-Bridge-SR112-TW
-      - name: Publish verified Carrot Bridge SR112 prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: FANHAOHSIANG/Carrot-Bridge
-        run: |
-          set -euo pipefail
-          apk=Carrot-Bridge-wide112-SR-TW.apk
-          tag=carrot-bridge-sr-tw-v112
-          sha256sum -c SHA256SUMS.txt
-          test "$(gh api repos/$GH_REPO/commits/$GITHUB_REF_NAME --jq .sha)" = "$GITHUB_SHA"
-          gh release create "$tag" "$apk" SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Carrot Bridge SR 112 · 台灣路況與預估抵達時間" --notes-file notes112.md
-          test "$(gh release view "$tag" --json assets --jq '.assets[]|select(.name|endswith(".apk"))|.digest')" = "sha256:$(sha256sum "$apk" | cut -d' ' -f1)"
+          python - <<'PYTHON'
+          from pathlib import Path
+          s=Path('/tmp/ui.html').read_text()
+          print(len(s))
+          for line in s.splitlines():
+              if 0<len(line)<680 and ('function ' in line or any(k in line for k in ('source=','fix=','heading','showCars','showPrediction','overhead','zoom','livePose','carState','gpsLocation','stroke(','rainbow','roadInk','m.path','srCamera','save(','conn=','ws://','localStorage','currentModel','lease','atMap','elapsed','setup','radarState'))):
+                  print(line)
+          PYTHON
