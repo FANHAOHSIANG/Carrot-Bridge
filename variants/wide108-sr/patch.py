@@ -1,3 +1,4 @@
+from version import VERSION
 from pathlib import Path
 import re
 def patch():
@@ -84,7 +85,7 @@ function unpack(buf){""")
     sub('function suspendSR(){srMotion.reset();','function suspendSR(){stop106();srMotion.reset();')
     sub('function disconnect(){lane105.clear();','function disconnect(){sides114.reset();tracker.reset();gpsStamp113=null;locations107.removeC4();reset106();lane105.clear();')
     sub('if(socket===ws){\n    socket=null;frames={};','if(socket===ws){\n    locations107.removeC4();socket=null;frames={};')
-    s=s.replace('SR 103','SR 114').replace('SR103.0','SR114.0')
+    s=s.replace('SR 103',f'SR {VERSION}').replace('SR103.0',f'SR{VERSION}.0')
     sub("function boot(saved){if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}else el('settings').hidden=false}", """function boot(saved){
       if(window.Bridge111){watch111()}else if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}
       heartbeat107()

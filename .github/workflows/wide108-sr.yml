@@ -1,8 +1,8 @@
-name: Carrot Bridge SR 114 Taiwan trip diary
+name: Carrot Bridge SR fixed package · prepare
 on:
   push:
-    branches: [test/wide114-sr-trips-20261228]
-    paths: ['variants/wide108-sr/**','.github/workflows/wide108-sr.yml']
+    branches: [release/sr-tw]
+    paths: ['variants/wide108-sr/**','!variants/wide108-sr/approved.json','!variants/wide108-sr/SIGNING.md','.github/workflows/wide108-sr.yml']
 permissions:
   contents: read
 jobs:
@@ -97,37 +97,16 @@ jobs:
           export SR108_TEST_DATA="$PWD/navdata"
           python -m unittest openpilot.selfdrive.carrot.server.features.sr108.test_service
           python test_offline.py
-      - name: Build, sign and verify test APK
+      - name: Build and check APK pair for offline signing
         run: |
           python3 build.py
           (cd out && sha256sum -c SHA256SUMS.txt)
-          cp notes114.md out/
-      - name: Upload SR114 test package
-        uses: actions/upload-artifact@v4
+      - name: Ask Android apksig for its public signing inputs
+        run: python3 external.py prepare
+      - uses: actions/upload-artifact@v4
         with:
-          name: Carrot-Bridge-SR114-TW
+          name: sr-unsigned
           path: variants/wide108-sr/out/
+          retention-days: 3
           if-no-files-found: error
           compression-level: 0
-  publish:
-    needs: android
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide114-sr-trips-20261228'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Carrot-Bridge-SR114-TW
-      - name: Publish verified Carrot Bridge SR114 prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: FANHAOHSIANG/Carrot-Bridge
-        run: |
-          set -euo pipefail
-          apk=Carrot-Bridge-wide114-SR-TW.apk
-          tag=carrot-bridge-sr-tw-v114
-          sha256sum -c SHA256SUMS.txt
-          test "$(gh api repos/$GH_REPO/commits/$GITHUB_REF_NAME --jq .sha)" = "$GITHUB_SHA"
-          gh release create "$tag" "$apk" SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Carrot Bridge SR 114 · 行車日誌、前鏡頭與導航圖層" --notes-file notes114.md
-          test "$(gh release view "$tag" --json assets --jq '.assets[]|select(.name|endswith(".apk"))|.digest')" = "sha256:$(sha256sum "$apk" | cut -d' ' -f1)"

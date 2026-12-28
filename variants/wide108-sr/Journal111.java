@@ -67,7 +67,7 @@ final class Journal111 {
       File f=trips(c).open;
       if(f==null){f=idle(c);if(f.length()>1048576)f.delete();}
       if(f.length()>8388608&&!event.equals("trip_end"))return;
-      JSONObject j=new JSONObject().put("time_ms",System.currentTimeMillis()).put("sr",114).put("event",event);
+      JSONObject j=new JSONObject().put("time_ms",System.currentTimeMillis()).put("sr",Integer.parseInt("@SR_VERSION@")).put("event",event);
       boolean objects=event.equals("objects");
       if(gap>=0)j.put(objects?"candidates":event.endsWith("_align")||event.equals("raw_fix")?"display_shift_m":"gap_m",Math.min(gap,999));
       if(lateral>=0)j.put(objects?"accepted":"lateral_m",Math.min(lateral,999));
@@ -106,7 +106,7 @@ final class Journal111 {
       if(!file.exists()&&file.getName().endsWith(".active"))
         for(File candidate:trips(a).list())if(Trips114.start(file)==Trips114.start(candidate))file=candidate;
       boolean misc=file.equals(idle(a));
-      String name="Carrot-SR114-"+(misc?"app-":"trip-")+time(misc?file.lastModified():Trips114.start(file),"yyyyMMdd-HHmmss")+".txt";
+      String name="Carrot-SR@SR_VERSION@-"+(misc?"app-":"trip-")+time(misc?file.lastModified():Trips114.start(file),"yyyyMMdd-HHmmss")+".txt";
       ContentResolver cr=a.getContentResolver();
       Uri uri=null;
       try{
