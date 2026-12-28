@@ -23,6 +23,10 @@ public final class Nearby111 {
   static volatile boolean suspended=false;
   static volatile long checked;
   static Activity current;
+  static volatile boolean foreground=true;
+  static boolean visible(Activity a){
+    return current==a&&foreground&&!a.isDestroyed()&&!a.isFinishing()&&a.getWindow().getDecorView().isShown();
+  }
   static final Handler main=new Handler(Looper.getMainLooper());
   final Activity host;
 
@@ -31,17 +35,17 @@ public final class Nearby111 {
     if(a==null)return;
     a.runOnUiThread(()->{
       if(current==a)return;
-      current=a;suspended=false;checked=0;Journal111.init(a);
+      current=a;foreground=true;suspended=false;checked=0;Journal111.init(a);
       Application.ActivityLifecycleCallbacks lifecycle=new Application.ActivityLifecycleCallbacks(){
         public void onActivityCreated(Activity b,Bundle saved){}
         public void onActivityStarted(Activity b){}
         public void onActivityStopped(Activity b){}
         public void onActivitySaveInstanceState(Activity b,Bundle saved){}
         public void onActivityResumed(Activity b){
-          if(b==a){current=a;Journal111.log(a,"resume");start(a);}
+          if(b==a){current=a;foreground=true;Journal111.log(a,"resume");start(a);}
         }
         public void onActivityPaused(Activity b){
-          if(b==a){Journal111.log(a,"pause");main.removeCallbacks(tick);checked=0;}
+          if(b==a){foreground=false;Journal111.log(a,"pause");main.removeCallbacks(tick);checked=0;}
         }
         public void onActivityDestroyed(Activity b){
           if(b==a){
@@ -173,7 +177,7 @@ public final class Nearby111 {
           String[] items=ips.toArray(new String[0]);
           prefs(a).edit().putBoolean("asked",true).apply();
           a.runOnUiThread(()->{
-            if(a.hasWindowFocus())new AlertDialog.Builder(a).setTitle("選擇要配對的 C4")
+            if(visible(a))new AlertDialog.Builder(a).setTitle("選擇要配對的 C4")
               .setItems(items,(d,i)->scan(a,true,items[i])).setNegativeButton("取消",null).show();
           });
         }else pair(a,ips.iterator().next());
@@ -192,7 +196,7 @@ public final class Nearby111 {
     AlertDialog[] dialog=new AlertDialog[1];
     CountDownLatch shown=new CountDownLatch(1);
     a.runOnUiThread(()->{
-      if(a.isFinishing()||a.isDestroyed()||!a.hasWindowFocus()){cancelled.set(true);shown.countDown();return;}
+      if(a.isFinishing()||a.isDestroyed()||!visible(a)){cancelled.set(true);shown.countDown();return;}
       dialog[0]=new AlertDialog.Builder(a).setTitle("核對 C4　"+code.substring(0,4)+" "+code.substring(4))
         .setMessage("請停妥並關閉點火，回到 C4 主畫面。兩邊數字相同才按 C4 的 Allow（允許）。這會取代原有配對。")
         .setNegativeButton("取消",(d,i)->cancelled.set(true)).setOnCancelListener(d->cancelled.set(true)).show();
@@ -225,10 +229,16 @@ public final class Nearby111 {
   }
   @JavascriptInterface public String address(){return suspended?"":verified.isEmpty()?preview:verified;}
   @JavascriptInterface public String status(){return state;}
-  @JavascriptInterface public void retry(String ip){suspended=false;scan(host,true,ip);}
+  @JavascriptInterface public void retry(String ip){suspended=false;main.post(()->request(ip,20));}
+  private void request(String ip,int left){
+    if(!visible(host)||suspended||"pairing".equals(state))return;
+    if(!busy.get()){scan(host,true,ip);return;}
+    if(left>0)main.postDelayed(()->request(ip,left-1),250);
+    else Toast.makeText(host,"C4 搜尋中，請稍後再試",Toast.LENGTH_SHORT).show();
+  }
   @JavascriptInterface public void stop(){suspended=true;verified=preview="";event(host,"disconnect");}
-  @JavascriptInterface public void export(){host.runOnUiThread(()->new AlertDialog.Builder(host).setTitle("下載運作日誌")
-    .setMessage("將時間、連線與導航狀態、概略誤差匯出到下載資料夾。請自行保管檔案。")
-    .setPositiveButton("下載",(d,i)->Journal111.export(host)).setNegativeButton("取消",null).show());}
+  @JavascriptInterface public void export(){Journal111.export(host);}
+  @JavascriptInterface public void trip(boolean started){Journal111.sample(host,started);}
+  @JavascriptInterface public void objects(int raw,int shown,int matches){Journal111.objects(host,raw,shown,matches);}
   @JavascriptInterface public void log(String event,int gap,int side,int accuracy){Journal111.log(host,event,gap,side,accuracy);}
 }

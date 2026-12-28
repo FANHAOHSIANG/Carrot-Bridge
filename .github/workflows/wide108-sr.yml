@@ -1,7 +1,7 @@
-name: Carrot Bridge SR 113 Taiwan guidance sync
+name: Carrot Bridge SR 114 Taiwan trip diary
 on:
   push:
-    branches: [test/wide113-sr-map-20261228]
+    branches: [test/wide114-sr-trips-20261228]
     paths: ['variants/wide108-sr/**','.github/workflows/wide108-sr.yml']
 permissions:
   contents: read
@@ -51,7 +51,7 @@ jobs:
       - name: Load pinned Taiwan tiles and verify original ONNX models
         run: |
           set -eu
-          cp ../wide106-sr/{SrNet.java,SrVision.java,NetTest.java,inputs.py,lanes.js,motion.js,integration.js,display.js,corridor.js,evidence.js,test_motion.js,test_lanes.js,test_display.js} .
+          cp ../wide106-sr/{inputs.py,lanes.js,motion.js,integration.js,corridor.js,evidence.js,test_motion.js,test_lanes.js,test_display.js} .
           python3 inputs.py
           curl -fsSL --retry 4 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.22.0/onnxruntime-1.22.0.jar -o /tmp/ort.jar
           curl -fsSL --retry 4 https://repo.maven.apache.org/maven2/org/json/json/20250107/json-20250107.jar -o /tmp/json.jar
@@ -61,6 +61,9 @@ jobs:
         run: |
           python3 patch.py
           node test_fusion113.js
+          node test_scene114.js
+          javac --release 8 -d /tmp/tests Trips114.java TripsTest114.java
+          java -ea -cp /tmp/tests com.navipilot.obf.TripsTest114
           node test_sync.js
           node test_traffic.js
           node test_motion.js
@@ -98,33 +101,33 @@ jobs:
         run: |
           python3 build.py
           (cd out && sha256sum -c SHA256SUMS.txt)
-          cp notes113.md out/
-      - name: Upload SR113 test package
+          cp notes114.md out/
+      - name: Upload SR114 test package
         uses: actions/upload-artifact@v4
         with:
-          name: Carrot-Bridge-SR113-TW
+          name: Carrot-Bridge-SR114-TW
           path: variants/wide108-sr/out/
           if-no-files-found: error
           compression-level: 0
   publish:
     needs: android
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide113-sr-map-20261228'
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/wide114-sr-trips-20261228'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Carrot-Bridge-SR113-TW
-      - name: Publish verified Carrot Bridge SR113 prerelease
+          name: Carrot-Bridge-SR114-TW
+      - name: Publish verified Carrot Bridge SR114 prerelease
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: FANHAOHSIANG/Carrot-Bridge
         run: |
           set -euo pipefail
-          apk=Carrot-Bridge-wide113-SR-TW.apk
-          tag=carrot-bridge-sr-tw-v113
+          apk=Carrot-Bridge-wide114-SR-TW.apk
+          tag=carrot-bridge-sr-tw-v114
           sha256sum -c SHA256SUMS.txt
           test "$(gh api repos/$GH_REPO/commits/$GITHUB_REF_NAME --jq .sha)" = "$GITHUB_SHA"
-          gh release create "$tag" "$apk" SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Carrot Bridge SR 113 · 地圖自動連線、定位與省額路況" --notes-file notes113.md
+          gh release create "$tag" "$apk" SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Carrot Bridge SR 114 · 行車日誌、前鏡頭與導航圖層" --notes-file notes114.md
           test "$(gh release view "$tag" --json assets --jq '.assets[]|select(.name|endswith(".apk"))|.digest')" = "sha256:$(sha256sum "$apk" | cut -d' ' -f1)"

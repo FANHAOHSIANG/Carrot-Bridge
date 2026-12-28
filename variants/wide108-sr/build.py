@@ -9,13 +9,13 @@ lib=sdk/'platforms/android-35/android.jar'
 base=Path('/tmp/base.apk')
 out=Path('out')
 out.mkdir(exist_ok=True)
-apk=out/'Carrot-Bridge-wide113-SR-TW.apk'
+apk=out/'Carrot-Bridge-wide114-SR-TW.apk'
 assert hashlib.sha256(base.read_bytes()).hexdigest()=='075e2b9794664711403fc2efc0e76e33bc0b5fb62d6f2843c5a5bfa37381bff1'
 def run(*cmd):subprocess.run(cmd,check=True)
 def output(*cmd):return subprocess.check_output(cmd,text=True)
 primary=Path('/tmp/primary')
 pkg='com.jixiexiaoge.drivingassist.sr30'
-alt=pkg[:-4]+'sr94'
+alt=pkg[:-4]+'sr95'
 for p in (primary/'com').rglob('*.smali'):
     s=p.read_text()
     if pkg in s:p.write_text(s.replace(pkg,alt))
@@ -40,7 +40,7 @@ html=Path('/tmp/new.html').read_text()
 assert 'srMotion' in html and len(html)<260000
 with TemporaryDirectory() as tmp:
     w=Path(tmp);classes=w/'classes';dex=w/'dex';dex.mkdir()
-    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','SrVision.java','SrNet.java','Position107.java','Edge107.java','Pair111.java','Journal111.java','Nearby111.java')
+    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','SrVision.java','SrNet.java','Position107.java','Edge107.java','Pair111.java','Journal111.java','Trips114.java','Nearby111.java')
     run(bt/'d8','--min-api','31','--lib',lib,'--output',dex,'/tmp/classes.jar',*classes.rglob('*.class'))
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble',primary,w/'bridge.dex')
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble','/tmp/dex',w/'sr.dex')
@@ -53,12 +53,12 @@ with TemporaryDirectory() as tmp:
         replace(pkg.encode('utf-16le'),alt.encode('utf-16le'))
         # Avoid a signature permission collision with earlier SR test packages.
         perm='com.copilottw.srtw103x0.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
-        replace(perm.encode('utf-16le'),perm.replace('srtw103x0','srtw113x0').encode('utf-16le'))
-        replace('sr103.0'.encode('utf-16le'),'sr113.0'.encode('utf-16le'))
-        replace(struct.pack('<I',26122705),struct.pack('<I',26122813))
+        replace(perm.encode('utf-16le'),perm.replace('srtw103x0','srtw114x0').encode('utf-16le'))
+        replace('sr103.0'.encode('utf-16le'),'sr114.0'.encode('utf-16le'))
+        replace(struct.pack('<I',26122705),struct.pack('<I',26122814))
         def rename(data):
             for enc in ['utf-16le','utf-8']:
-                data=data.replace('CarrotSR103.0'.encode(enc),'CarrotSR113.0'.encode(enc)).replace(pkg.encode(enc),alt.encode(enc))
+                data=data.replace('CarrotSR103.0'.encode(enc),'CarrotSR114.0'.encode(enc)).replace(pkg.encode(enc),alt.encode(enc))
             return data
         changes={'AndroidManifest.xml':rename(m),'resources.arsc':rename(z.read('resources.arsc')),'assets/sr103.html':html.encode(),'classes9.dex':(w/'sr.dex').read_bytes(),'classes.dex':(w/'bridge.dex').read_bytes()}
         with ZipFile('/tmp/counts.zip') as extra:
@@ -81,6 +81,10 @@ with TemporaryDirectory() as tmp:
                     dst='lib/'+n[4:]
                     assert dst not in z.namelist()
                     new.writestr(dst,ort.read(n),compress_type=0)
+        for n in ('lstr.onnx','vehicle.onnx','lane.onnx'):
+            data=Path('/tmp',n).read_bytes()
+            assert hashlib.sha256(data).hexdigest() in Path('SrVision.java').read_text()
+            if n!='lane.onnx':new.writestr('assets/sr106/'+n,data,compress_type=ZIP_DEFLATED)
         for n in ('ORT-LICENSE.txt','LSTR-LICENSE.txt','NOTICE.txt','LICENSE'):
             new.writestr('assets/sr106/'+n,Path('/tmp',n).read_bytes())
         new.writestr('assets/tw104.db',Path('/tmp/tw.db').read_bytes(),compress_type=ZIP_DEFLATED)
@@ -91,12 +95,15 @@ with TemporaryDirectory() as tmp:
     run(bt/'apksigner','verify','--min-sdk-version','31','--verbose','--print-certs',apk)
     run(bt/'zipalign','-P','16','-c','4',apk)
     info=output(bt/'aapt','dump','badging',apk)
-    print(info.splitlines()[0]); assert "name='"+alt+"'" in info and "versionName='sr113.0'" in info
-    assert "application-label:'CarrotSR113.0'" in info
+    print(info.splitlines()[0]); assert "name='"+alt+"'" in info and "versionName='sr114.0'" in info
+    assert "application-label:'CarrotSR114.0'" in info
     manifest=output(bt/'aapt','dump','xmltree',apk,'AndroidManifest.xml')
-    assert perm not in manifest and 'srtw113x0' in manifest and pkg not in manifest and alt+'.fileprovider' in manifest
+    assert perm not in manifest and 'srtw114x0' in manifest and pkg not in manifest and alt+'.fileprovider' in manifest
     with ZipFile(apk) as z,ZipFile(base) as original:
         assert z.testzip() is None
+        for n in ('lstr.onnx','vehicle.onnx'):
+            assert z.read('assets/sr106/'+n)==Path('/tmp',n).read_bytes()
+        assert b'Trips114;' in z.read(add)
         assert b'Edge107;' in z.read('classes9.dex') and b'Edge107;' in z.read(add) and b'Position107;' in z.read(add)
         assert b'Bridge111' in z.read('assets/sr103.html') and b'Nearby111;' in z.read(add) and b'Journal111;' in z.read(add)
         assert b'srSession109' in z.read('assets/sr103.html') and b'ageMs' in z.read('assets/sr103.html')

@@ -216,7 +216,12 @@ const sr108=(()=>{
    if(l<.1)continue;
    const t=Math.max(0,Math.min(1,-(x*dx+y*dy)/(l*l))),d=Math.hypot(x+t*dx,y+t*dy);
    const h=heading(f),dot=h==null?1:(dx*Math.sin(h*rad)+dy*Math.cos(h*rad))/l;
-   const at=a.m[i]+t*l,score=d+Math.min(26,Math.abs(at-a.progress)*.025)+10*(1-dot);
+   const at=a.m[i]+t*l;
+   const dt=a.lastAt?Math.max(0,(clock()-a.lastAt)/1000):Infinity;
+   const jump=Math.abs(at-a.progress);
+   // Penalize the return leg of a divided road before the U-turn.
+   const excess=dt<3?Math.max(0,jump-12-Math.max(5,f.speed||0)*dt):0;
+   const score=d+Math.min(26,jump*.025)+Math.min(28,excess*.85)+10*(1-dot);
    if(!best||score<best.score)best={i,t,at,d,score,dot,point:[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]}
   }
   return best

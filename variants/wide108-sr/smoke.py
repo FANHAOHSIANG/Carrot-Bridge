@@ -45,6 +45,13 @@ with sync_playwright() as p:
  page.click('#toggle105')
  assert page.evaluate('srPrefs.stable===true')
  page.click('#close104')
+ import struct
+ for on in [True,False]:
+  frame=struct.pack("<4sBBHbfHffBB",b"CVS1",3,0,15,23,31.,2,30.,35.,4,on)
+  raw=struct.pack("<4sHI",b"CVB1",1,len(frame))+frame
+  got=page.evaluate("""arr=>unpack(new Uint8Array(arr).buffer)[0]?.x?.started""",list(raw))
+  assert got is on,(got,on)
+ print("C4 deviceState.started ignition proxy decoded")
  sample=Path('../wide101-sr/sample.b64').read_text().strip()
  page.evaluate("""s=>{
  const list=unpack(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
@@ -110,7 +117,7 @@ with sync_playwright() as p:
    window.Local.save=()=>{};boot('');
  }''')
  page.wait_for_timeout(150)
- assert page.evaluate("testLinks.length===1&&testLinks[0].includes('compact_state')&&testLinks[0].includes('livePose')&&ip==='192.168.1.90'")
+ assert page.evaluate("testLinks.length===1&&testLinks[0].includes('compact_state')&&testLinks[0].includes('livePose')&&testLinks[0].includes('deviceState')&&ip==='192.168.1.90'")
  page.evaluate("Bridge111.address=()=>'192.168.1.91'")
  page.wait_for_timeout(1200)
  assert page.evaluate("ip==='192.168.1.91'&&testLinks.length===2")

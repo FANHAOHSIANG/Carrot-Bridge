@@ -9,7 +9,7 @@ function tracker113(){
   const moving=vehicle?.vEgo>=2;
   const rank=(p,k)=>{
    if(!goodFix(p)||!Number.isFinite(p.ts)||p.ts>now+50||now-p.ts>2500)return Infinity;
-   return p.accuracy+(now-p.ts)*.006+(source&&source!==k?4:0)+(moving&&!(p.speed>=1.3)?18:0)+(k==='C4 GPS'?-3:0)
+   return p.accuracy+(now-p.ts)*.006+(source&&source!==k?3:0)+(moving&&!(p.speed>=1.3)?18:0)+(k==='C4 GPS'?-1:0)
   };
   const a=rank(phone,'Android GPS'),b=rank(c4,'C4 GPS');
   if(!Number.isFinite(Math.min(a,b)))return null;
@@ -22,7 +22,7 @@ function tracker113(){
      k=p===c4?'Android GPS':'C4 GPS';p=alt
     }else if(!outlier||gap(p,outlier)>20||p.ts-outlier.ts<240){
      if(!outlier||gap(p,outlier)>20){outlier=p;journal111('gps_outlier')}
-     return now-prev.ts<1300?{fix:prev,source}:null
+     return now-prev.ts<1300?{fix:prev,source,displayHeading:course??prev.heading}:null
     }else{course=null;stamp=null}
    }
   }
@@ -41,7 +41,7 @@ function tracker113(){
    lastGood=now
   }
   at=now;source=k;stamp=p.ts;prev=p;
-  if(now-logAt>5000){journal111(p.accuracy>15?'gps_weak':'gps_ok',{accuracy_m:p.accuracy});logAt=now}
+  if(now-logAt>5000){journal111(k==='C4 GPS'?'fix_c4':'fix_android');journal111(p.accuracy>15?'gps_weak':'gps_ok',{accuracy_m:p.accuracy});logAt=now}
   return {fix:p,source,displayHeading:course==null?p.heading:(course+360)%360,yaw}
  }
  return {choose,reset}

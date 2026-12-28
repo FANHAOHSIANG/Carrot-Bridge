@@ -1,0 +1,145 @@
+let seen106=null,previous106=null,seq106=-1,lastSeen106=0,using106=false,live106=false;
+let phase106=0,last106=0,road106=null;
+const unified106=()=>srPrefs.road106!==false&&(!demo||previewCity<0);
+function controls106(){
+ el('road106').textContent=srPrefs.road106===false?'路面 · 經典':'路面 · SR';
+ el('start106').textContent=using106?'關閉影像辨識':'載入並開啟影像辨識'
+}
+function reset106(){
+ seen106=previous106=null;seq106=-1;
+ el('watch106').hidden=true
+}
+function stop106(){
+ if(live106&&window.Vision)Vision.stop();
+ live106=false;reset106()
+}
+function poll106(){
+ if(!using106||paused||document.hidden||demo||!window.Vision){
+   if(live106)stop106();
+   if(using106)el('info106').textContent=demo?'預覽不讀取影像':'已暫停';
+   return
+ }
+ if(!live106){Vision.start();live106=true}
+ const target=socket?.readyState===1&&validIP(ip)?ip:'';
+ let p=JSON.parse(Vision.poll(target));
+ el('info106').textContent=!target&&window.Bridge111?(Bridge111.status()==='verified'?'等待 C4 資料連線':'請先授權導航，才能讀取前鏡頭'):p.status||'等待啟動';
+ if(!p.data||p.age>=1200||!target){reset106();return}
+ const d=p.data;
+ if(d.seq!==seq106){
+   const item=read106(d);
+   seen106=stable106(previous106,item);
+   previous106=item;seq106=d.seq;lastSeen106=clock()-p.age
+ }
+ const b=seen106?.boxes||[],pair=seen106?.pair;
+ const types=pair?.types.map(x=>x==='solid'?'實':x==='dash'?'虛':'?').join(' / ');
+ el('info106').textContent+=' · 分割 '+d.lines.length+' · LSTR '+d.curves.length+' · 物件 '+b.length+(types?' · '+types:'');
+ const watch=el('watch106'),people=b.filter(o=>o.id===0).length;
+ watch.hidden=!people||!showCars;
+ if(people)watch.textContent='影像估計 · 行人 '+people
+}
+el('road106').onclick=()=>{
+ srPrefs.road106=srPrefs.road106===false;controls106();cachedMap=null;
+ if(window.Places)Places.save(JSON.stringify(srPrefs))
+};
+el('start106').onclick=()=>{
+ if(!window.Vision){el('info106').textContent='需要 Android SR 106';return}
+ using106=!using106;
+ if(!using106){stop106();el('info106').textContent='辨識已關閉'}
+ controls106();poll106()
+};
+controls106();
+setInterval(poll106,200);
+document.addEventListener('visibilitychange',poll106);
+function scene106(m,r,camera,filtered,pred,now){
+ const seen=!demo&&now-lastSeen106<1200?seen106:null;
+ if(demo)camera={x:0,z:0,c:1,s:0};
+ const map=r&&(demo||r.distance<10)?r.path:m.align?m.corridor||m.path:[];
+ const road=road106=corridor106(filtered,lane105.info(now),map,camera,pred,seen);
+ const car=fresh('carState',650);
+ const speed=demo?12:(car?.vEgo??view.fix?.speed??0);
+ if(last106&&speed>0&&speed<70)phase106=(phase106+Math.min(.15,Math.max(0,(now-last106)*.001))*speed)%9;
+ last106=now;
+ srCamera=camera;
+ try{
+   if(camera){
+     const omit=road&&m.align?m.matched:null;
+     const bg=omit?{...m,edges:m.edges.filter(e=>!omit.has(e))}:m;
+     paintMap(bg)
+   }else paintMap(m)
+ }finally{srCamera=null}
+ if(!road){
+   if(map.length&&!filtered&&(!r||map===r.path)){
+     srCamera=camera;
+     try{stroke(map,r?'#37bafa':'#eaa946',3,!r)}finally{srCamera=null}
+   }
+   return
+ }
+ const {nodes,width,bounds,painted,end,near,types}=road;
+ const unresolved=painted&&!demo&&lane105.info(now).total>bounds[0]+bounds[1]+1;
+ const left=-(bounds[0]+.5)*width,right=(bounds[1]+.5)*width;
+ function point(p,t){return project(p.x+t*p.nx,p.z+t*p.nz)}
+ function band(a,b,fill,pts=nodes){
+   if(pts.length<2)return;
+   let poly=pts.map(p=>point(p,a));
+   for(let i=pts.length-1;i>=0;i--)poly.push(point(pts[i],b));
+   polygon(poly,fill)
+ }
+ function slice(d){
+   let i=1;
+   while(i+1<nodes.length&&nodes[i].d<d)i++;
+   let a=nodes[i-1],b=nodes[i],t=Math.max(0,Math.min(1,(d-a.d)/(b.d-a.d)));
+   return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,nx:a.nx+(b.nx-a.nx)*t,nz:a.nz+(b.nz-a.nz)*t,d}
+ }
+ const far=nodes[nodes.length-1].d;
+ const asphalt=ctx.createLinearGradient(0,H*.1,0,H);
+ asphalt.addColorStop(0,light?'#a2adb9':'#384b64');
+ asphalt.addColorStop(.5,light?'#81909e':'#2d3c52');
+ asphalt.addColorStop(1,light?'#718290':'#202d40');
+ ctx.save();
+ if(unresolved)band(left-2.3,right+2.3,light?'#7a8995':'#28394d');
+ else band(left-1.15,right+1.15,light?'#718677':'#193d3e');
+ if(!unresolved)band(left-.72,right+.72,light?'#596974':'#142234');
+ band(left-.47,right+.47,asphalt);
+ const color=light?'#ffffffef':'#e6f3fff0';
+ if(painted){
+   band(-width*.5,width*.5,'#cfeeff17');
+   for(let j=-bounds[0];j<=bounds[1]+1;j++){
+     const pos=(j-.5)*width;
+     const outer=j===-bounds[0]||j===bounds[1]+1;
+     const dash=types[j]?types[j]==='dash':!outer||unresolved;
+     if(!dash)band(pos-.075,pos+.075,color);
+     else {
+       for(let d=-9-phase106;d<far;d+=9){
+         band(pos-.07,pos+.07,color,[slice(d),slice(d+1.6),slice(d+3.2)])
+       }
+     }
+   }
+ }else{
+   band(left-.22,left-.10,'#c7d4df88');band(right+.10,right+.22,'#c7d4df88')
+ }
+ const blue=r&&map===r.path&&(demo||view.fix?.accuracy<=15)?underlay114(map,camera,road):null;
+ if(blue)drawBlue114(blue.pts);
+ if(showPrediction&&near&&(painted||pred.length>1)){
+   const limit=Math.min(blue?.limit??end,end,painted?end:Math.max(0,pred[pred.length-1][1]),62);
+   const pts=nodes.filter(p=>p.d>=0&&p.d<=limit);
+   if(pts.length>=3){
+     const grad=ctx.createLinearGradient(0,point(pts[0],0)[1],0,point(pts[pts.length-1],0)[1]);
+     const colors=['#73ffe5ed','#61ed90ef','#fae768ed','#ff8c51ee','#ff509ceb','#a679ffe0','#49ccff00'];
+     colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
+     ctx.globalAlpha=.17;band(-1.4,1.4,grad,pts);
+     ctx.globalAlpha=.96;band(-1.04,1.04,grad,pts)
+   }
+ }
+ ctx.restore();
+ const [cx,cy,k]=project(0,0);
+ let glow=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(14,k*2.25));
+ glow.addColorStop(0,'#d8fffec0');glow.addColorStop(.55,'#68ffe662');glow.addColorStop(1,'#46dec400');
+ ctx.fillStyle=glow;ctx.fillRect(cx-3*k,cy-3*k,6*k,6*k)
+}
+function label106(a,label){
+ if(!label||a.dRel>36||label==='汽車')return;
+ const [x,y,k]=project(-a.yRel,a.dRel);
+ ctx.save();ctx.font='600 12px sans-serif';ctx.textAlign='center';
+ ctx.fillStyle='#0b2238dc';ctx.fillRect(x-18,y-3*k-16,36,19);
+ ctx.fillStyle='#bdf9ff';ctx.fillText(label,x,y-3*k-2);ctx.restore()
+}
