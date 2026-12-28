@@ -47,3 +47,17 @@ console.log('PASS fixed bias, multi-vertex motion, true fork and behind-camera r
  deny(r,m,fix,[]);
  deny({...r,path:[[-4.9,0],[-4.8,7],[-8,19]]});
 }
+{
+ const turn={distance:3,corner116:{points:[[0,0],[0,12],[40,12]],sign:1,left:12}};
+ const fix={accuracy:3,speed:7,ts:950};
+ const arc={near:true,end:18,nodes:[[0,0],[0,3],[0,6],[1,9],[3,11],[6,12],[9,12]].map(([x,z],i)=>({x,z,d:i*3,src:'lane'}))};
+ const draw=(r={},f={},m={},a=arc)=>c.turnOverlay116({...turn,...r},m,{...fix,...f},1000,cam,a);
+ const line=draw();
+ assert(line.turn&&line.pts.at(-1).x>30&&Math.abs(line.pts.at(-1).z-12)<.35);
+ assert.equal(draw({held:true}),null);
+ assert.equal(draw({}, {accuracy:8}),null);
+ assert.equal(draw({}, {ts:-800}),null);
+ assert.equal(draw({}, {}, {reason:'高架／平面不明'}),null);
+ assert.equal(draw({corner116:{...turn.corner116,sign:-1}}),null);
+ assert.equal(draw({}, {}, {}, {...arc,nodes:arc.nodes.map(p=>({...p,src:'map'}))}),null);
+}

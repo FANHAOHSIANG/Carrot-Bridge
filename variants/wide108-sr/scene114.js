@@ -169,3 +169,44 @@ function drawBlue114(pts){
  }
  ctx.restore()
 }
+// On a mapped city turn a road centreline often meets the next street at
+// a square corner. Follow the measured arc only when both paths turn the
+// same way and lead into the same outgoing leg. Never update navigation.
+function turnOverlay116(r,m,fix,now,camera,road){
+ const turn=r?.corner116;
+ if(!turn||r.held||!camera||!road?.near||m?.reason==='高架／平面不明'||
+    !(r.distance<8.5&&fix?.accuracy>0&&fix.accuracy<=5&&fix.speed>=1.5&&fix.speed<16&&
+      now>=fix.ts&&now-fix.ts<1200&&Math.abs(turn.left)<=36&&road.end>=10))return null;
+ const [a,b,c]=turn.points.map(([x,z])=>{
+   const u=x-camera.x,v=z-camera.z;
+   return [u*camera.c-v*camera.s,u*camera.s+v*camera.c]
+ });
+ const angle=(x,z)=>Math.atan2(x,z),wrap=t=>Math.atan2(Math.sin(t),Math.cos(t));
+ const entry=angle(b[0]-a[0],b[1]-a[1]),exit=angle(c[0]-b[0],c[1]-b[1]);
+ const sweep=wrap(exit-entry)*turn.sign;
+ if(!(sweep>.45&&sweep<2.47&&Math.abs(exit)<2.25&&exit*turn.sign>-.08))return null;
+ const pts=road.nodes.filter(p=>p.d>=0&&p.d<=road.end&&p.src!=='map').map(({x,z,d})=>({x,z,d}));
+ if(pts.length<5)return null;
+ const last=pts.at(-1),before=pts.at(-4),near=pts.find(p=>p.d>=8);
+ const bearing=angle(last.x-before.x,last.z-before.z);
+ if(!(near&&last.d>=10&&near.x*turn.sign>-.4&&turn.sign*bearing>.14&&
+      Math.abs(wrap(exit-bearing))<1.05&&Math.abs(last.x)>1.2))return null;
+ // Check the perpendicular error against the outgoing line. No extrapolated
+ // measurement beyond the last model sample. Keep genuine forks separate.
+ const sx=Math.sin(exit),sz=Math.cos(exit),len=Math.hypot(c[0]-b[0],c[1]-b[1]);
+ const along=(last.x-b[0])*sx+(last.z-b[1])*sz;
+ const across=(last.x-b[0])*sz-(last.z-b[1])*sx;
+ if(!(along>=-1.5&&along<len&&Math.abs(across)<(turn.left>16?13:9)&&len>=12))return null;
+ // Join with a bounded tangent, not a sideways snap to the cartographic
+ // intersection. Stop at the next route vertex or the display horizon.
+ let t=bearing;
+ for(let d=2;d<=Math.min(85,len-along);d+=2){
+   const q=pts.at(-1);
+   const error=(q.x-b[0])*sz-(q.z-b[1])*sx;
+   const correction=Math.max(-.32,Math.min(.32,Math.atan2(error,10)));
+   t+=Math.max(-.12,Math.min(.12,wrap(exit-correction-t)*.32));
+   pts.push({x:q.x+2*Math.sin(t),z:q.z+2*Math.cos(t),d:q.d+2})
+ }
+ pts.unshift({x:0,z:-1,d:-1});
+ return {pts,limit:last.d,turn:true}
+}

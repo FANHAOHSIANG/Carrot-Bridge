@@ -26,5 +26,10 @@ vm.runInNewContext(fs.readFileSync('updates116.js','utf8'),ctx);
  ctx.sr108.active={};assert(!ctx.stationary116());
  ctx.sr108.active=null;ctx.frames.carState={};car=null;assert(!ctx.stationary116());
  assert(ctx.reviewLabel116({shadow:{pre:40,curve:null}}).includes('彎道 —'));
+ assert.equal(ctx.reviewLabel116(null,'pre'),'C4 選用 PRE');
+ const label=s=>ctx.reviewLabel116({shadow:s},s.selected);
+ assert(label({pre:40,preApproach:85.3,selected:'road'}).includes('C4 選用 road　唯讀 km/h　PRE 試算 85 → 40'));
+ assert(label({selected:'pre'}).includes('C4 選用 PRE'));
+ assert(label({pre:40}).includes('C4 選用 —'));
  console.log('PASS park-only update, confirmed map, app target, loss of car signal, review settings')
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -26,7 +26,7 @@ public final class SrNav {
   private static final Object lock=new Object();
   private static final String AMAP="com.autonavi.amapauto";
   private SrNav(Activity a,WebView w){
-    host=a;web=w;updates=new Update116(a,w);prefs=a.getSharedPreferences("nav104",0);
+    host=a;web=w;new Shield116(w);updates=new Update116(a,w);prefs=a.getSharedPreferences("nav104",0);
   }
   public static void bind(Activity a,WebView w){w.addJavascriptInterface(new Nearby111(a),"Bridge111");w.addJavascriptInterface(new SrNav(a,w),"Places");w.addJavascriptInterface(new SrVision(w),"Vision");w.addJavascriptInterface(new Position107(a,w),"Position107");}
   @JavascriptInterface public String load(){return prefs.getString("prefs","{}");}

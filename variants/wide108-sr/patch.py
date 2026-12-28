@@ -141,7 +141,7 @@ function unpack(buf){""")
     # A WebView can paint between the two scripts while parsing the page.
     # Start after the dashboard, trip log and update callbacks have registered.
     sub('\nrequestAnimationFrame(render);\n</script>', '\n</script>')
-    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','dashboard116','updates116'])+'\nrequestAnimationFrame(render);\n</script></html>')
+    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','speedAlerts116','dashboard116','updates116'])+'\nrequestAnimationFrame(render);\n</script></html>')
     sub("const nav=now-autoAt<4500?auto:null,c=", "const external=now-autoAt<4500?auto:null;let nav=external;const c=")
     sub("if(fix){\n    const delta=cell?", """const guide108=sr108.tick(raw113,position107?.q||rest116?.point,now,external,fix);
   if(!guide108&&!nav&&!sr108.active)nav=c4Cue116(c||fresh('carrotNavi',2600));
@@ -152,7 +152,11 @@ function unpack(buf){""")
     sub("r=route(c,fix,nav);", "if(!guide108)r=route116.read(c,fix,nav,now,frames.carrotNavi?.ts,m);")
     sub("showLanes(nav&&now-autoAt", "showLanes(!guide108&&nav&&now-autoAt")
     sub("gauges(nav,fresh('carState',800),c,", "gauges(nav,fresh('carState',800),guide108?null:c,")
-    sub("const mode=!nav&&fix?", "const mode=guide108?guide108.status:!nav&&fix?")
+    # An active guidance session may have no current manoeuvre or drawable geometry.
+    sub("el('maneuver').textContent=nav?nav.road||'高德導航':'自由行駛';", """const pending116=!nav&&!guide108&&c?.connected&&c.sessionId&&c.navigationStatus?.guidanceActive&&
+     !c.navigationStatus.offRoute&&c.navigationStatus.routePresent;
+  el('maneuver').textContent=nav?nav.road||'高德導航':pending116?'等待引導線':'自由行駛';""")
+    sub("const mode=!nav&&fix?", "const mode=guide108?guide108.status:pending116?'C4 導航中 · 等待引導線':!nav&&fix?")
     sub("r?'C4 導航線 · 位置已匹配'", "r?.held?'C4 導航線 · 等待更新':r&&r.distance>=10?'路線偏差較大':r?'C4 導航線 · 位置已匹配'")
     sub("const action=nav?direction(nav.icon):'',after=", "const action=nav?.action||(nav?direction(nav.icon):''),after=")
     sub("if(!demo)updatePark107(now);", "if(!demo){updatePark107(now);sr108.caption()}")
@@ -191,9 +195,12 @@ function unpack(buf){""")
     s116.navigationStatus.offRoute||s116.navigationStatus.routePresent===false);
   if(now-statsAt>200||!atMap||!demo&&(!!position107?.parked!==toPark116||withdrawn116)){update(now);if(!demo){updatePark107(now);sr108.caption()}atMap=statsAt=now}
   const driveWidth116=dashboard116.layout();
+  // Park returns before the driving scene is drawn. Always retire the speech session.
+  if(position107||demo)speedAlerts116.tick(now,null);
   if(W!==driveWidth116||H!==innerHeight""")
     sub('W=innerWidth;H=innerHeight;', 'W=driveWidth116;H=innerHeight;')
     sub('  if(now-statsAt>200||!atMap){update(now);if(!demo){updatePark107(now);sr108.caption()}atMap=statsAt=now}\n  const {m,r}=view', '  const {m,r}=view')
+    sub('function suspendSR(){','function suspendSR(){speedAlerts116.stop();')
     sub('  if(radar&&showCars){', """  const data116=perception116.read(now),targets116=[];
   dashboard116.frame(now,data116,radar);
   perception116.paintSpace(data116,radar);

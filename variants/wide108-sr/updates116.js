@@ -1,7 +1,12 @@
-function reviewLabel116(check){
+function reviewLabel116(check,selected){
+ const picked=selected==='pre'?'PRE':selected==='other'?'其他':
+   ['road','route','vturn','atc','atc2','turn','cam','bump'].includes(selected)?selected:'—';
+ const actual='C4 選用 '+picked;
+ if(!check?.shadow)return actual;
  const val=v=>Number.isFinite(v)?Math.round(v):'—';
  const s=check.shadow;
- return '唯讀 km/h　PRE 匝道 '+val(s.pre)+'　ATC '+val(s.atc)+'　彎道 '+val(s.curve)+'　N16 代碼 '+val(check.n16_command)
+ const pre=Number.isFinite(s.preApproach)&&Number.isFinite(s.pre)?'試算 '+val(s.preApproach)+' → '+val(s.pre):'匝道 '+val(s.pre);
+ return actual+'　唯讀 km/h　PRE '+pre+'　ATC '+val(s.atc)+'　彎道 '+val(s.curve)+'　N16 代碼 '+val(check.n16_command)
 }
 let updateVehicleSeen116=false;
 function stationary116(){

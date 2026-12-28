@@ -10,6 +10,9 @@ SENSORS = """()=>{
      const car=frames.carState.x;
      frames.deviceState={x:{started:!opt.off},ts:now};
      Object.assign(car,{vCruiseCluster:opt.unset?255:93,brakeLights:!!opt.brake,leftBlinker:!!opt.left,rightBlinker:!!opt.right});
+     car.canValid=!opt.badCan;car.canTimeout=!!opt.badCan;
+     car.leftBlindspot=!!opt.bsmL;car.rightBlindspot=!!opt.bsmR;
+     if(opt.staleBsm)frames.carState.ts=now-351;
      if(opt.stoplight||opt.park)car.vEgo=0;
      if(opt.gear)car.gearShifter=opt.gear;
      if(opt.noCar)delete frames.carState;
@@ -93,9 +96,38 @@ def test():
         assert frame(2000,off=True)[0] is False
         assert frame(2200,gap116=True)[2]
         assert frame(2400)[:3]==[True,True,False]
+        assert page.evaluate('''()=>{
+          srPrefs.review116=true;
+          const t=clock();
+          perception116.accept({status:'disabled',meters:{selected:'vturn'}},t);
+          sr108.caption();
+          const ok=el('readout116').textContent==='C4 選用 vturn'&&!perception116.selected(t+360);
+          srPrefs.review116=false;
+          sr108.caption();
+          return ok&&el('readout116').hidden
+        }''')
+        def sides():
+            return page.evaluate("['bsmL116','bsmR116'].map(id=>el(id).classList.contains('on'))")
+        frame(2450,bsmL=True)
+        assert sides()==[True,False]
+        frame(2500,bsmL=True,badCan=True)
+        assert sides()==[False,False]
+        frame(2550,bsmL=True,bsmR=True)
+        assert sides()==[True,True]
+        frame(2600,bsmR=True,staleBsm=True)
+        assert sides()==[False,False]
+        frame(2650,bsmR=True)
+        assert sides()==[False,True]
+        click('bsmOpt116')
+        frame(2700,bsmL=True,bsmR=True)
+        assert sides()==[False,False]
+        click('bsmOpt116')
+        frame(2750,bsmR=True,park=True)
+        assert sides()==[False,False]
+        frame(2800)
         click('tray116');click('notify116');click('mirror116')
         page.evaluate("el('ratio116').value=45;el('ratio116').dispatchEvent(new Event('input'));el('ratio116').dispatchEvent(new Event('change'))")
-        click('done116');frame(2800)
+        click('done116');frame(2850)
         assert page.evaluate("el('toast116').hidden&&W===704&&el('map116').getBoundingClientRect().x===0&&el('screen').getBoundingClientRect().x===576")
         frame(2930,park=True)
         assert page.evaluate("position107?.parked && W===innerWidth && !perception116.request().scene")
@@ -106,6 +138,28 @@ def test():
         click('sense116')
         assert frame(3600,stop=True)[:3]==[False,True,True]
         assert page.evaluate("!el('eta').offsetWidth")
+        # The Java bridge is replaced only in this isolated UI test.
+        page.evaluate("""()=>{
+          window.voiceCalls=[];
+          window.SpeedAlert116={sample(){return 'fixed,460,60,102,ready'},
+            listen(on){window.speaking116=on},announce(m,v){voiceCalls.push([m,v]);return true}}
+        }""")
+        frame(3900)
+        assert page.evaluate("!el('speedGlow116').hidden&&el('speedAlert116').textContent.includes('神盾 固定式')&&!voiceCalls.length")
+        click('voiceOpt116')
+        frame(4300)
+        frame(4600)
+        assert page.evaluate("speaking116&&JSON.stringify(voiceCalls)==='[[460,60]]'")
+        frame(4800,park=True)
+        assert page.evaluate("!speaking116&&el('speedGlow116').hidden&&el('speedAlert116').hidden")
+        click('cameraOpt116')
+        frame(5120)
+        assert page.evaluate("!speaking116&&el('speedAlert116').hidden&&el('voiceOpt116').disabled")
+        click('cameraOpt116')
+        click('voiceOpt116')
+        page.evaluate("delete window.SpeedAlert116")
+        frame(5400)
+        assert page.evaluate("el('speedAlert116').hidden&&!speaking116")
         click('dest104')
         page.evaluate("el('query104').value='https://www.google.com/maps/place/ABC/@25,121,16z/data=!3d24.8!4d121.01'")
         click('go104')

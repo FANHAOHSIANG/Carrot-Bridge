@@ -332,9 +332,20 @@ const sr108=(()=>{
   // above still receives only the measured point, never the display pose.
   if((f||display?.still116)&&h.d<=12&&h.dot>=.2){
    const mark=offlineMark116(a,h,p,now)||recentMark116(a,p,now);
-   if(mark){
-    const path=[mark.point,...a.path.slice(mark.i+1,mark.i+220)].map(local(display));
-    line={path,distance:h.d,index:mark.i,held:!!mark.held,paired116:a.session?.review?.()?.status==='paired'}
+   const turn=[prev,s].find(v=>v.type==='turn'&&['left','right'].includes(v.modifier)&&Math.abs(a.m[v.at]-h.at)<=36);
+   const old=a.drawn116;
+   // The perpendicular foot can switch legs during one GPS sample.
+   // Only the instrumented turn renderer may consume this pending mark.
+   const crossing=!mark&&old&&turn&&old.i===turn.at-1&&h.i===turn.at&&
+      h.d<4.5&&a.m[turn.at]-old.at<12&&h.at-a.m[turn.at]<18&&
+      p.ts>=old.ts&&now-old.ts<650&&now>=p.ts;
+   if(mark||crossing){
+    const shown=mark||h,path=[shown.point,...a.path.slice(shown.i+1,shown.i+220)].map(local(display));
+    line={path,distance:h.d,index:shown.i,held:!!shown.held,cornerOnly:!!crossing,paired116:a.session?.review?.()?.status==='paired'};
+    if(turn&&!shown.held&&turn.at>0&&turn.at+1<a.path.length){
+      line.corner116={points:a.path.slice(turn.at-1,turn.at+2).map(local(display)),
+         sign:turn.modifier==='left'?-1:1,left:a.m[turn.at]-h.at}
+    }
    }
   }
   return current={nav,line,status:(line?.held?'核對路線中 · ':'')+time112(seconds)+' 到 · '+distance(remaining)+' · '+Math.ceil(seconds/60)+' 分 · '+info}
@@ -343,9 +354,10 @@ const sr108=(()=>{
   const status=el('readout116');
   if(status){
     const stats=current?.nav&&srPrefs.review116?active?.session?.review?.():null;
-    status.hidden=!stats?.shadow;
+    const source=srPrefs.review116&&perception116.selected(clock());
+    status.hidden=!stats?.shadow&&!source;
     el('sync').classList.toggle('reviewing116',!status.hidden);
-    status.textContent=stats?.shadow?reviewLabel116(stats):''
+    status.textContent=status.hidden?'':reviewLabel116(stats,source)
   }
   if(current){
    el('source').textContent=current.status+' · '+(active?.session?.label()||'僅本機');

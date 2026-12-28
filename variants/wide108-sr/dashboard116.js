@@ -3,7 +3,7 @@
 const dashboard116=(()=>{
  const body=document.body,bird=el('map116'),panel=el('drivePanel116'),divider=el('divider116');
  let whole=false,shape='',nextMap=0,nextStatus=0,oldRoute,oldHeld=false,expires=0,flash='',split=0;
- let turn='',lastDistance=null;
+ let turn='',lastDistance=null,lastSource;
  const ratio=()=>Math.max(25,Math.min(50,Number(srPrefs.split116)||35));
  const text=(name,s)=>{const v=el(name);if(v.textContent!==String(s))v.textContent=s};
  const prefs=()=>{write113();shape='';nextMap=nextStatus=atMap=0};
@@ -12,11 +12,17 @@ const dashboard116=(()=>{
  const enabled=k=>srPrefs[k]!==false;
  function controls(){
    for(const [id,k,label] of [['toggleMap116','map116','俯瞰圖'],['notify116','notice116','通知'],
-                    ['sense116','vision116','自動辨識'],['depth116','depth116','空間取樣']]){
+                    ['sense116','vision116','自動辨識'],['depth116','depth116','空間取樣'],['bsmOpt116','bsm116','盲點光']]){
      const on=enabled(k);
      el(id).setAttribute('aria-pressed',String(on));
      text(id,label+'　'+(on?'開':'關'))
    }
+   const audio=srPrefs.voice116===true;
+   text('cameraOpt116','測速提醒　'+(enabled('camAlert116')?'開':'關'));
+   text('voiceOpt116','語音補播　'+(audio?'開':'關'));
+   el('cameraOpt116').setAttribute('aria-pressed',String(enabled('camAlert116')));
+   el('voiceOpt116').setAttribute('aria-pressed',String(audio));
+   el('voiceOpt116').disabled=!enabled('camAlert116');
    el('depth116').disabled=!enabled('vision116');
    el('ratio116').value=ratio();text('percent116',ratio()+'%');
    divider.setAttribute('aria-valuenow',ratio());
@@ -27,7 +33,7 @@ const dashboard116=(()=>{
  function tray(open){
    panel.hidden=!open;el('tray116').setAttribute('aria-expanded',String(open));if(open)controls()
  }
- for(const [id,key] of [['toggleMap116','map116'],['notify116','notice116'],['sense116','vision116'],['depth116','depth116']]){
+ for(const [id,key] of [['toggleMap116','map116'],['notify116','notice116'],['sense116','vision116'],['depth116','depth116'],['bsmOpt116','bsm116']]){
    el(id).onclick=()=>{
      srPrefs[key]=!enabled(key);
      if(key==='vision116'||key==='depth116')perception116.clear();
@@ -36,6 +42,8 @@ const dashboard116=(()=>{
      prefs();controls()
    }
  }
+ el('cameraOpt116').onclick=()=>{srPrefs.camAlert116=!enabled('camAlert116');speedAlerts116.stop();prefs();controls()};
+ el('voiceOpt116').onclick=()=>{srPrefs.voice116=srPrefs.voice116!==true;speedAlerts116.stop();prefs();controls()};
  el('mirror116').onclick=()=>{srPrefs.mirror116=!mirror();prefs()};
  el('tray116').onclick=()=>tray(panel.hidden);el('done116').onclick=()=>tray(false);
  document.addEventListener('pointerdown',e=>{if(!panel.contains(e.target)&&!el('tray116').contains(e.target))tray(false)});
@@ -61,7 +69,22 @@ const dashboard116=(()=>{
    if(!enabled('notice116'))return;
    flash=msg;expires=now+3000
  }
+ function blindEdges(){
+   const age=clock()-frames.carState?.ts;
+   const car=!demo&&!paused&&!document.hidden&&!position107&&enabled('bsm116')&&
+     age>=0&&age<350&&frames.carState.x;
+   const active=car&&car.canValid!==false&&!car.canTimeout&&['drive','sport','low','manumatic','eco'].includes(car.gearShifter);
+   el('bsmL116').classList.toggle('on',!!active&&car.leftBlindspot===true);
+   el('bsmR116').classList.toggle('on',!!active&&car.rightBlindspot===true)
+ }
+ document.addEventListener('visibilitychange',blindEdges);
  function layout(){
+   blindEdges();
+   const selected=srPrefs.review116&&perception116.selected(clock());
+   if(selected!==lastSource){
+     lastSource=selected;
+     sr108.caption()
+   }
    const drive=!demo&&!position107;
    split=drive&&showMap()&&innerWidth>=820&&innerHeight>=310?Math.round(innerWidth*ratio()/100):0;
    const width=innerWidth-split;
@@ -113,6 +136,7 @@ const dashboard116=(()=>{
    text('distance',Number.isFinite(nav.remaining)&&nav.remaining>=0?(nav.remaining/1000).toFixed(nav.remaining<1000?2:1)+' km':'—')
  }
  function frame(now,p,radar){
+   speedAlerts116.tick(now,p);
    if(!body.classList.contains('drive116'))return;
    if(now>=nextStatus||now===atMap){
      nextStatus=now+90;gauges116(p,radar,now);

@@ -238,5 +238,8 @@ const perception116=(()=>{
    if(badge.textContent!==text)badge.textContent=text;
    badge.dataset.live=lenses.length?'1':'0'
  }
- return {request,accept,read,clear,paintSpace,actors,lights,status}
+ function selected(now){
+   return forward()&&now>=stamp&&now-stamp<350?packet?.meters?.selected:null
+ }
+ return {request,accept,read,clear,paintSpace,actors,lights,status,selected}
 })();

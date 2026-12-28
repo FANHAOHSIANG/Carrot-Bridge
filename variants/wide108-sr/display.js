@@ -57,7 +57,7 @@ function scene106(m,r,camera,filtered,pred,now){
  // it out, or when two elevations are plausible and the offset exceeds a lane.
  const conflict=r&&r.distance>3.5&&(m.reason==='高架／平面不明'||
    m.align&&Math.abs(m.align.x-r.path[0]?.[0])>3.5||!r.matched116&&r.distance>view.fix?.accuracy+2&&!sharedOffset116(r,m,view.fix,pred));
- const usable=r&&(demo||(!conflict&&r.distance<10&&view.fix?.accuracy<=15&&now-view.fix.ts<2500));
+ const usable=r&&!r.cornerOnly&&(demo||(!conflict&&r.distance<10&&view.fix?.accuracy<=15&&now-view.fix.ts<2500));
  const map=usable?r.path:m.align?m.corridor||m.path:[];
  const road=road106=corridor106(filtered,lane105.info(now),map,camera,pred,seen);
  const car=fresh('carState',650);
@@ -122,7 +122,8 @@ function scene106(m,r,camera,filtered,pred,now){
  }else{
    band(left-.22,left-.10,'#c7d4df88');band(right+.10,right+.22,'#c7d4df88')
  }
- const blue=usable?underlay114(map,camera,road,r.matched116):null;
+ const arc=(!conflict||!m.align&&m.reason==='路段終點')&&turnOverlay116(r,m,view.fix,now,camera,road);
+ const blue=arc||(usable?underlay114(map,camera,road,r.matched116):null);
  road.blue=!!blue;road.ribbon=0;
  if(blue)drawBlue114(blue.pts);
  if(showPrediction&&near&&(painted||pred.length>1)){
