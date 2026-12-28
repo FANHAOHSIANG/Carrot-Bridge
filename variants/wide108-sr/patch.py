@@ -25,7 +25,9 @@ def patch():
     sub('function update(now){','let gpsStamp113=null;function update(now){diary114(now);')
     sub("gpsLocationExternal,carState'", "gpsLocationExternal,carState,livePose,deviceState'")
     sub("function unpack(buf){", """{
-  schema[3]=['deviceState',[['memoryUsagePercent','i8'],['freeSpacePercent','f32'],['cpuTempC','f32_list'],['deviceType','i8'],['started','bool']]];
+  // The compact reader has no i8 type. Skip two unused one-byte fields
+  // with its one-byte boolean reader. Only started is consumed by SR.
+  schema[3]=['deviceState',[['_skipMemory','bool'],['freeSpacePercent','f32'],['cpuTempC','f32_list'],['_skipType','bool'],['started','bool']]];
   const xyz=['struct',['x','y','z','xStd','yStd','zStd','valid'].map(k=>[k,k==='valid'?'bool':'f32'])];
   schema[20]=['livePose',[...['orientationNED','velocityDevice','accelerationDevice','angularVelocityDevice'].map(k=>[k,xyz]),
     ['inputsOK','bool'],['posenetOK','bool'],['sensorsOK','bool'],['timestamp','u64']]];

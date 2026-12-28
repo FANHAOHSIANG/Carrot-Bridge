@@ -20,7 +20,7 @@ final class Journal111 {
     "vision_start vision_ready vision_stream vision_none vision_repeat vision_slow vision_heat vision_error vision_load_error vision_init_error vision_optional vision_stop " +
     "trip_start trip_end trip_tick route_align road_align raw_fix fix_c4 fix_android preview gps_switch gps_outlier gps_weak gps_ok traffic_live traffic_offline app_open resume pause sr_open sr_close discover offline multiple pairing denied expired busy verified failed " +
     "link_lost bad_key connect disconnect search choices route replan end amap arrived waiting off_route replanning active " +
-    "checking paired waiting_carrot waiting_gps gps_quality lateral_mismatch progress_mismatch position_jump heading_mismatch " +
+    "stale geometry invalid_v2 invalid_progress checking paired waiting_carrot waiting_gps gps_quality lateral_mismatch progress_mismatch position_jump heading_mismatch " +
     "turn_mismatch external_navigation unsupported_turn command_only unavailable changed js_error rpc_error export crash").split(" ")));
   private static volatile boolean installed;
   static void init(Context c){
@@ -81,6 +81,7 @@ final class Journal111 {
   static void export(Activity a){
     io.execute(()->{
       Trips114 t=trips(a);
+      if(t.open!=null&&SystemClock.elapsedRealtime()-t.last>90000)t.finish(false);
       List<File> files=new ArrayList<>(Arrays.asList(t.list()));
       List<String> labels=new ArrayList<>();
       for(File f:files){
