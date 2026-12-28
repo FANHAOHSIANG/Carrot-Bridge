@@ -3,6 +3,7 @@ package com.navipilot.obf;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.Intent;
+import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -23,7 +24,7 @@ import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Manual, signed SR updates only. Never accept a URI or a package from the page. */
+/** Automatic checks, manual signed SR installs only. Never accept a URI or a package from the page. */
 final class Update116 {
   static final String REPO="FANHAOHSIANG/Carrot-Bridge";
   static final String PACKAGE="com.jixiexiaoge.drivingassist.sr96";
@@ -35,13 +36,46 @@ final class Update116 {
   private volatile Offer offer;
   private volatile Uri ready;
   private volatile long readyAt;
-  Update116(Activity a,WebView w){host=a;web=w;}
+  Update116(Activity a,WebView w){
+    host=a;web=w;UpdateJob116.configure(a,UpdateJob116.enabled(a));
+  }
+  void auto(boolean enabled){
+    UpdateJob116.configure(host,enabled);
+    if(!enabled)offer=null;
+  }
+  // The WebView calls this on entry, resume and occasionally while visible.
+  void refresh(){
+    if(!UpdateJob116.enabled(host)||!busy.compareAndSet(false,true))return;
+    new Thread(()->{
+      try{
+        Offer found=UpdateJob116.poll(host,installed(host),true);
+        if(!UpdateJob116.enabled(host))return;
+        offer=found;
+        int v=found==null?0:found.version;
+        String detail=found==null?"":found.label();
+        web.post(()->{
+          if(!host.isDestroyed()&&web.isAttachedToWindow()&&UpdateJob116.enabled(host))
+            web.evaluateJavascript("window.srOffer116?.("+v+","+JSONObject.quote(detail)+")",null);
+        });
+      }catch(Exception ignored){ /* Do not interrupt driving for network failures. */ }
+      finally{busy.set(false);}
+    },"sr-auto-check").start();
+  }
 
   static final class Offer {
     final int version;
     final long size;
     final String url,hash;
-    Offer(int n,long bytes,String link,String digest){version=n;size=bytes;url=link;hash=digest;}
+    final boolean preview;
+    Offer(int n,long bytes,String link,String digest,boolean test){version=n;size=bytes;url=link;hash=digest;preview=test;}
+    String label(){return (preview?"測試版":"正式版")+" · "+((size+999999)/1000000)+" MB";}
+  }
+  static String link(int v){
+    return "https://github.com/"+REPO+"/releases/download/carrot-bridge-sr-tw-v"+v+"/Carrot-Bridge-wide"+v+"-SR-TW.apk";
+  }
+  static Offer cached(int v,long bytes,String digest,boolean test,int installed){
+    if(v<=installed||v<116||v>999||bytes<=0||bytes>=650000000L||digest==null||!digest.matches("[0-9a-f]{64}"))return null;
+    return new Offer(v,bytes,link(v),digest,test);
   }
 
   static Offer select(JSONArray releases,int installed)throws Exception{
@@ -49,26 +83,26 @@ final class Update116 {
     for(int i=0;i<releases.length();i++){
       JSONObject release=releases.getJSONObject(i);
       String tag=release.optString("tag_name");
-      if(release.optBoolean("draft",true)||!tag.matches("carrot-bridge-sr-tw-v[1-9][0-9]{2,4}"))continue;
+      if(release.optBoolean("draft",true)||!tag.matches("carrot-bridge-sr-tw-v[1-9][0-9]{2}"))continue;
       int v=Integer.parseInt(tag.substring(tag.lastIndexOf('v')+1));
       if(v<=installed||best!=null&&best.version>=v)continue;
       String filename="Carrot-Bridge-wide"+v+"-SR-TW.apk";
-      String link="https://github.com/"+REPO+"/releases/download/"+tag+"/"+filename;
+      String link=link(v);
       JSONArray assets=release.getJSONArray("assets");
       for(int j=0;j<assets.length();j++){
         JSONObject a=assets.getJSONObject(j);
         String digest=a.optString("digest");long bytes=a.optLong("size");
         if(filename.equals(a.optString("name"))&&link.equals(a.optString("browser_download_url"))
             &&"uploaded".equals(a.optString("state"))&&digest.matches("sha256:[0-9a-f]{64}")
-            &&bytes>0&&bytes<650000000L)best=new Offer(v,bytes,link,digest.substring(7));
+            &&bytes>0&&bytes<650000000L)best=new Offer(v,bytes,link,digest.substring(7),release.optBoolean("prerelease",true));
       }
     }
     return best;
   }
 
-  private Offer check(int version)throws Exception{
+  static Offer check(int version)throws Exception{
     HttpsURLConnection c=(HttpsURLConnection)URI.create("https://api.github.com/repos/"+REPO+"/releases?per_page=100").toURL().openConnection();
-    c.setInstanceFollowRedirects(false);c.setConnectTimeout(8000);c.setReadTimeout(12000);
+    c.setUseCaches(false);c.setInstanceFollowRedirects(false);c.setConnectTimeout(8000);c.setReadTimeout(12000);
     c.setRequestProperty("User-Agent","Carrot-Bridge-SR");
     try{
       if(c.getResponseCode()!=200)throw new IOException();
@@ -91,6 +125,11 @@ final class Update116 {
     if(info==null||!PACKAGE.equals(info.packageName)||info.signingInfo==null)return false;
     android.content.pm.Signature[] cert=info.signingInfo.getApkContentsSigners();
     return cert.length==1&&PIN.equals(hex(MessageDigest.getInstance("SHA-256").digest(cert[0].toByteArray())));
+  }
+  static int installed(Context c)throws Exception{
+    PackageInfo app=c.getPackageManager().getPackageInfo(c.getPackageName(),PackageManager.GET_SIGNING_CERTIFICATES);
+    if(!signed(app)||app.getLongVersionCode()<BASE+115||app.getLongVersionCode()>BASE+999)throw new SecurityException();
+    return (int)(app.getLongVersionCode()-BASE);
   }
   private void verify(File file,Offer candidate)throws Exception{
     if(!file.isFile()||file.length()!=candidate.size)throw new SecurityException();
@@ -151,17 +190,15 @@ final class Update116 {
     web.post(()->{if(!host.isDestroyed())web.evaluateJavascript("window.updateStatus116("+JSONObject.quote(message)+","+v+")",null);});
   }
   void start(int v){
-    if(!busy.compareAndSet(false,true))return;
+    if(!busy.compareAndSet(false,true)){result("正在檢查版本，請稍候再試。",0);return;}
     new Thread(()->{
       try{
         ready=null;
-        PackageInfo current=host.getPackageManager().getPackageInfo(host.getPackageName(),PackageManager.GET_SIGNING_CERTIFICATES);
-        if(!signed(current))throw new SecurityException();
-        int installed=(int)current.getLongVersionCode()-BASE;
+        int installed=installed(host);
         if(v==0){
-          offer=check(installed);
+          offer=UpdateJob116.poll(host,installed,false);
           if(offer==null)result("目前未找到較新的 SR 台灣版",0);
-          else result("有新版 SR"+offer.version+" · "+((offer.size+999999)/1000000)+" MB，包含測試發行版。安裝前需由你確認。",offer.version);
+          else result("有新版 SR"+offer.version+" · "+offer.label()+"，更新會保留原有設定。",offer.version);
           return;
         }
         Offer x=offer;offer=null;
@@ -173,6 +210,13 @@ final class Update116 {
             catch(RuntimeException ignored){}
             result("請確認系統允許安裝此來源，回來後再點一次更新。",v);
           });
+          return;
+        }
+        // Recheck before downloading. A withdrawn or replaced release needs a fresh decision.
+        Offer latest=UpdateJob116.poll(host,installed,false);
+        if(latest==null||latest.version!=v||!latest.hash.equals(x.hash)||latest.size!=x.size){
+          offer=latest;
+          result(latest==null?"此版本已撤回，已停止更新。":"版本資料已變更，請重新確認 SR"+latest.version+" · "+latest.label(),latest==null?0:latest.version);
           return;
         }
         readyAt=0;ready=download(x);readyAt=SystemClock.elapsedRealtime();

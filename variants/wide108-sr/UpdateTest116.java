@@ -11,6 +11,16 @@ public final class UpdateTest116 {
     JSONArray rows=new JSONArray().put(release);
     Update116.Offer o=Update116.select(rows,114);
     if(o==null||o.version!=115||o.size!=317426210||Update116.select(rows,115)!=null)throw new AssertionError();
+    if(!o.preview||!o.label().equals("測試版 · 318 MB")||!o.url.equals(Update116.link(115)))throw new AssertionError();
+    Update116.Offer cache=Update116.cached(117,o.size,o.hash,true,116);
+    if(cache==null||!cache.url.equals("https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v117/Carrot-Bridge-wide117-SR-TW.apk")
+       ||Update116.cached(117,o.size,o.hash,true,117)!=null||Update116.cached(117,-1,o.hash,true,116)!=null
+       ||Update116.cached(117,o.size,"invalid",true,116)!=null)throw new AssertionError();
+    if(!UpdateJob116.shouldNotify(116,117,0,true)||UpdateJob116.shouldNotify(116,117,117,true)
+       ||UpdateJob116.shouldNotify(117,117,0,true)||UpdateJob116.shouldNotify(116,117,0,false)
+       ||!UpdateJob116.shouldNotify(116,118,117,true))throw new AssertionError();
+    if(UpdateJob116.fresh(1,2,5)||UpdateJob116.fresh(9,4,5)||!UpdateJob116.fresh(8,4,5))throw new AssertionError();
+    System.out.println("PASS version pin, cached offer, check interval, opt out and one alert per release");
     release.put("draft",true);
     if(Update116.select(rows,114)!=null)throw new AssertionError();
     release.put("draft",false);

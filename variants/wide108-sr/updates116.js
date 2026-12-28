@@ -3,12 +3,14 @@ function reviewLabel116(check){
  const s=check.shadow;
  return '唯讀 km/h　PRE 匝道 '+val(s.pre)+'　ATC '+val(s.atc)+'　彎道 '+val(s.curve)+'　N16 代碼 '+val(check.n16_command)
 }
+let updateVehicleSeen116=false;
 function stationary116(){
  const c=fresh('carState',1100);
- if(demo||sr108.active||view.nav)return false;
+ if(frames.carState||fresh('deviceState',2000)?.started)updateVehicleSeen116=true;
+ if(demo||sr108.active||view.nav||typeof paused!=='undefined'&&paused)return false;
  if(c)return c.gearShifter==='park'&&Number.isFinite(c.vEgo)&&Math.abs(c.vEgo)<.2;
  // Standalone update at home. Do not assume a lost drive feed means parked.
- return !frames.carState&&!fresh('deviceState',2000)?.started&&!(view.fix?.speed>.5)
+ return !updateVehicleSeen116&&!frames.carState&&!fresh('deviceState',2000)?.started&&!(view.fix?.speed>.5)
 }
 (()=>{
  const panel=el('updates116'), note=el('updateNote116'), map=el('mapUpdate116'), app=el('app116');
@@ -23,7 +25,7 @@ function stationary116(){
  const ready=()=>{if(!stationary116()){note.textContent='請先結束導航，停妥後再操作';return false}return true};
  const resetMap=()=>{offer=null;map.textContent='檢查 C4 圖資'};
  const resetApp=()=>{target=null;app.textContent='檢查 App 更新'};
- panel.ontoggle=()=>{if(!panel.open){resetMap();resetApp()}};
+ panel.ontoggle=()=>{if(!panel.open){resetMap();if(!next)resetApp()}else status()};
  map.onclick=async()=>{
    if(!ready())return;
    map.disabled=true;
@@ -45,20 +47,98 @@ function stationary116(){
      }
    }catch(e){note.textContent=e.message;resetMap()}finally{map.disabled=false}
  };
- window.updateStatus116=(message,version)=>{
-   app.disabled=false;resetApp();note.textContent=message;
-   if(panel.open&&!el('panel104').hidden&&Number.isSafeInteger(version)&&version>115){
-     target=version;app.textContent='更新至 SR'+version
+ const card=el('appNotice116'),title=el('appTitle116'),detail=el('appDetail116'),
+       apply=el('applyApp116'),later=el('laterApp116'),auto=el('autoApp116'),
+       allow=el('allowApp116'),summary=el('appSummary116'),search=el('panel104');
+ const native=window.Places;
+ let next=0,description='',direct=false,requested=0;
+ const valid=v=>Number.isSafeInteger(v)&&v>115&&v<=999;
+ const canShow=()=>!document.hidden&&search.hidden&&el('front116').hidden&&el('drivePanel116').hidden&&el('settings').hidden
+    &&stationary116()&&fresh('carState',1100)?.gearShifter==='park';
+ const delay=()=>srPrefs.delayVersion116===next&&srPrefs.delayUntil116>Date.now();
+ function display(){
+   const show=!!(auto.checked&&next&&!delay()&&canShow());
+   card.hidden=!show;
+   if(!show)return;
+   title.textContent='可更新至 SR'+next;
+   detail.textContent=direct?note.textContent:description+' · 保留設定與收藏';
+   apply.disabled=later.disabled=app.disabled;
+   apply.textContent=app.disabled?'更新中…':'立即更新'
+ }
+ function status(){
+   const enabled=!!native?.autoUpdates116?.();
+   auto.checked=enabled;
+   allow.hidden=!enabled||!!native?.updateAlerts116?.();
+   el('autoNote116').textContent=!enabled?'已關閉自動檢查，仍可手動更新。':
+     (allow.hidden?'系統和 App 內通知已開啟。':'目前僅在 App 內提示。')+'包含 SR 台灣測試版，按下更新才會下載。'
+ }
+ function showVersion(v,text){
+   next=valid(v)?v:0;description=text;
+   summary.textContent=next?'更新圖資與 App　·　SR'+next+' 可更新':'更新圖資與 App';
+   if(next){target=next;app.textContent='更新至 SR'+next}
+   else resetApp()
+ }
+ window.srOffer116=(v,label)=>{
+   if(!auto.checked||app.disabled)return;
+   const previous=next;
+   direct=false;showVersion(v,label);
+   if(previous&&!next&&!offer&&!map.disabled)note.textContent='目前沒有可用的新版。';
+   if(next&&!offer&&!map.disabled)note.textContent='可更新至 SR'+next+' · '+description+'。停妥後按更新，保留原有設定。';
+   display()
+ };
+ function refresh(){
+   if(document.hidden)return;
+   status();display();
+   if(auto.checked&&!app.disabled)native?.refreshUpdates116?.()
+ }
+ auto.onchange=()=>{
+   if(!stationary116()||!native?.setAutoUpdates116){
+     status();note.textContent='請在停車後使用支援更新的 SR 版本';return
    }
+   native.setAutoUpdates116(auto.checked);
+   if(!auto.checked){showVersion(0,'');note.textContent='已關閉新版通知'}
+   else{delete srPrefs.delayUntil116;native.save?.(JSON.stringify(srPrefs))}
+   refresh()
+ };
+ allow.onclick=()=>{if(ready())native?.allowUpdateAlerts116?.()};
+ later.onclick=()=>{
+   if(!canShow()||!next||app.disabled)return;
+   const tomorrow=new Date();tomorrow.setHours(24,0,0,0);
+   srPrefs.delayVersion116=next;srPrefs.delayUntil116=tomorrow.getTime();
+   native?.save?.(JSON.stringify(srPrefs));display()
+ };
+ window.updateStatus116=(message,version)=>{
+   app.disabled=false;auto.disabled=false;note.textContent=message;
+   if(valid(version)){
+     showVersion(version,requested===version?description:message)
+   }else{
+     // Keep any failure or handoff message visible after a direct attempt.
+     if(direct&&next&&canShow()){
+       el('dest104').click();panel.open=true;panel.scrollIntoView({block:'center'})
+     }
+     showVersion(0,'');direct=false
+   }
+   display()
  };
  window.installReady116=()=>{
-   if(!document.hidden&&!el('panel104').hidden&&panel.open&&ready())window.Places?.install116?.();
-   else window.updateStatus116('請在停車時重新開啟更新面板')
+   if(!document.hidden&&(direct?canShow():!search.hidden&&panel.open)&&ready())native?.install116?.();
+   else window.updateStatus116('已下載，請停妥後重新檢查更新')
  };
- app.onclick=()=>{
-   if(!ready())return;
-   if(!window.Places?.update116){note.textContent='請使用支援更新的 SR 車機版本';return}
-   app.disabled=true;note.textContent=target?'正在下載並核對原簽章…':'正在檢查 Carrot Bridge 發行版本…';
-   Places.update116(target||0)
+ function begin(fromCard){
+   if(app.disabled||!ready())return;
+   if(!native?.update116){note.textContent='請使用支援更新的 SR 車機版本';return}
+   direct=fromCard;requested=(direct?next:target)||0;
+   app.disabled=true;auto.disabled=true;
+   note.textContent=requested?'正在下載並核對原簽章…':'正在檢查 Carrot Bridge 發行版本…';
+   display();native.update116(requested)
  }
+ app.onclick=()=>begin(false);
+ apply.onclick=()=>{if(next&&canShow()&&!delay()&&auto.checked)begin(true)};
+ if(native?.refreshUpdates116){
+   refresh();
+   window.addEventListener('focus',refresh);
+   document.addEventListener('visibilitychange',refresh);
+   setInterval(refresh,15*60*1000);
+   setInterval(()=>{if(next||!card.hidden)display()},450)
+ }else status()
 })();
