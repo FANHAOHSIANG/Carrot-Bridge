@@ -117,9 +117,12 @@ const sr108=(()=>{
  }
  function drawList(rows,n){
   const cv=ui('overview'),c=cv.getContext('2d'),pts=rows.flatMap(o=>o.coordinates);
-  const xs=pts.map(p=>p[0]*.91),ys=pts.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
+  const course=bearing116(currentPoint());
+  const metres=local({lon:pts[0][0],lat:pts[0][1],heading:course??0});
+  const projected=pts.map(metres);
+  const xs=projected.map(p=>p[0]),ys=projected.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
   const dx=Math.max(...xs)-x,dy=Math.max(...ys)-y,k=Math.min(653/Math.max(dx,1e-6),204/Math.max(dy,1e-6));
-  const pos=p=>[360+(p[0]*.91-x-dx/2)*k,130-(p[1]-y-dy/2)*k];
+  const pos=p=>{const [u,v]=metres(p);return [360+(u-x-dx/2)*k,130-(v-y-dy/2)*k]};
   c.clearRect(0,0,720,260);c.lineJoin=c.lineCap='round';
   function paint(i,color,w){
    c.beginPath();for(const p of rows[i].coordinates)c.lineTo(...pos(p));
@@ -130,7 +133,7 @@ const sr108=(()=>{
   const t=fresh112(option.traffic), m=[0];
   for(let i=1;i<line.length;i++)m.push(m.at(-1)+lengths(line[i-1],line[i]));
   paint112(c,line,pos,m,t);
-  el('trafficHint112').textContent=t?'北朝上 · 綠順暢／黃慢／紅堵／深紅嚴重 · 藍無資料':'北朝上 · 此路線為離線估算';
+  el('trafficHint112').textContent=(course==null?'等待車頭方向':'車頭朝上')+(t?' · 綠順暢／黃慢／紅堵／深紅嚴重 · 藍無資料':' · 此路線為離線估算');
   [line[0],line[line.length-1]].forEach((p,i)=>{
    c.beginPath();c.arc(...pos(p),11,0,2*Math.PI);c.fillStyle=i?'#ff8067':'#47e4b3';c.fill();c.strokeStyle='white';c.lineWidth=3;c.stroke()
   });

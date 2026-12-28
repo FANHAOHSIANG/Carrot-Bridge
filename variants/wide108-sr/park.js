@@ -1,4 +1,16 @@
-// North-up Taiwan tile view. No extrapolation, course lock or road snapping.
+// Keep the last reliable orientation local to the map, never to route matching.
+let lastBearing116=null;
+function bearing116(p){
+ if(!p||p.last||demo)return null;
+ const car=fresh('carState',650);
+ if(p.speed>=1.3&&Number.isFinite(p.heading)&&p.accuracy<=25&&
+    (!car||car.vEgo>=1.3&&!['park','reverse'].includes(car.gearShifter))){
+   lastBearing116={lon:p.lon,lat:p.lat,heading:p.heading}
+ }
+ const b=lastBearing116;
+ if(!b||Math.hypot((b.lon-p.lon)*101000,(b.lat-p.lat)*110900)>150)return null;
+ return b.heading
+}
 let pan107=[0,0],drag107=null,parkCache107=null,painted107=0;
 function since107(ms){
  const sec=Math.floor(ms/1000);
@@ -6,6 +18,7 @@ function since107(ms){
 }
 function updatePark107(now){
  const park=position107;
+ const course=bearing116(park?park.q:view.fix);
  document.body.classList.toggle('park107',!!park);
  if(!park){
    if(parkCache107||pointers108.size)recenter108()
@@ -28,7 +41,7 @@ function updatePark107(now){
    el('next').textContent=detail
  }
  el('source').textContent=q?mode+' · '+(q.last?since107(q.age):q.source):mode;
- el('sync').textContent=q?(Math.abs(rotation108)>.01?'已旋轉 · ±':'北朝上 · ±')+Math.round(q.accuracy)+' m':'';
+ el('sync').textContent=q?(course!=null?'車頭朝上 · ±':'等待車頭方向 · ±')+Math.round(q.accuracy)+' m':'';
  el('status').textContent='';
  el('locate107').hidden=!!q&&!q.last;
  el('locate107').textContent=grant107===false?'允許定位':!enabled107?'開啟定位':q?'更新位置':'定位設定';
@@ -46,10 +59,10 @@ el('locate107').onclick=()=>{
  else if(grant107===false)Local.allowGps();
  else {heartbeat107();el('settings').hidden=false}
 };
-let rotation108=0,return108=0;
+let return108=0;
 const pointers108=new Map();
 function recenter108(){
- clearTimeout(return108);pan107=[0,0];rotation108=0;zoom=srPrefs.driveZoom||1;
+ clearTimeout(return108);pan107=[0,0];zoom=srPrefs.driveZoom||1;
  drag107=null;pointers108.clear();parkCache107=null
 }
 function later108(){
@@ -62,7 +75,7 @@ function gesture108(){
  const [a,b]=pointers108.values();
  if(!a)return null;
  if(!b)return {x:a.x,y:a.y};
- return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,len:Math.max(6,hypot(b.x-a.x,b.y-a.y)),angle:Math.atan2(b.y-a.y,b.x-a.x)}
+ return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,len:Math.max(6,hypot(b.x-a.x,b.y-a.y))}
 }
 cv.addEventListener('pointerdown',e=>{
  if(!position107?.q||demo||pointers108.size>=2)return;
@@ -76,15 +89,16 @@ cv.addEventListener('pointermove',e=>{
  const g=gesture108(),clip=(n,axis)=>Math.max(-axis*.38,Math.min(axis*.38,n));
  const x=d.x-W*.5-pan107[0],y=d.y-H*.535-pan107[1];
  const next=d.len?Math.min(2.4,Math.max(.65,zoom*g.len/d.len)):zoom;
- const angle=d.len?g.angle-d.angle:0,c=Math.cos(angle)*next/zoom,s=Math.sin(angle)*next/zoom;
- pan107=[clip(g.x-W*.5-x*c+y*s,W),clip(g.y-H*.535-x*s-y*c,H)];
- rotation108=(rotation108+angle)%(Math.PI*2);zoom=next;drag107=g
+ const ratio=next/zoom;
+ pan107=[clip(g.x-W*.5-x*ratio,W),clip(g.y-H*.535-y*ratio,H)];
+ zoom=next;drag107=g
 });
 for(const name of ['lostpointercapture','pointerup','pointercancel'])cv.addEventListener(name,e=>{
  if(pointers108.delete(e.pointerId)){drag107=gesture108();later108()}
 });
 function drawPark107(){
  const {q,hasArea}=position107;
+ const rotation108=-(bearing116(q)??0)*rad;
  const key=[W,H,zoom,rotation108,sr108.key,light,q?.lat,q?.lon,q?.last,q?.accuracy,hasArea,...pan107].join('/');
  if(parkCache107?.key===key&&parkCache107.rows===rows&&parkCache107.city===nearby3d&&parkCache107.canvasWidth===cv.width)return;
  parkCache107={key,rows,city:nearby3d,q,canvasWidth:cv.width};

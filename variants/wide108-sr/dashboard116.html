@@ -29,16 +29,18 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 #vision116:before{content:'';width:8px;height:8px;border-radius:100%;background:#f2b654}
 #vision116[data-live="1"]:before{background:#23cda2}
 .drive116 #signals116:not([hidden]){top:var(--badgeTop);background:#0a1d2ef5;color:#c8deeb;min-height:39px;gap:6px;left:calc(var(--dx) + var(--side));transform:translateY(42px)}
-#signals116 b{font:bold 15px/26px system-ui;text-align:center;width:26px;border-radius:50%;color:#0d1725;background:#9cb3c2}
-#signals116 .red{background:#ff616b;color:#fff}#signals116 .yellow{background:#ffce52}#signals116 .green{background:#38eeae}
+#signals116 b{display:flex;gap:4px;align-items:center;background:#060d16;border:1px solid #5e7485;border-radius:9px;padding:5px 7px;color:#b6c4d0;font:650 13px/1 system-ui}
+#signals116 i{width:15px;height:15px;box-shadow:inset 0 2px 3px #0009;border-radius:50%;background:#283544}
+#signals116 .red{color:#ff5761}#signals116 .yellow{color:#ffcb40}#signals116 .green{color:#3cf397}
+#signals116 .lit{background:currentColor;box-shadow:0 0 9px currentColor,inset 0 2px 3px #ffffff80}
+#signals116 span{margin-left:3px}
+@media(max-width:960px){#signals116 i{width:11px;height:11px}#signals116 b{padding:4px;gap:3px}}
 .drive116 #toast116:not([hidden]){top:auto;bottom:var(--bottom);left:calc(var(--dx) + var(--driveW) / 2);transform:translateX(-50%);max-width:35vw;white-space:nowrap;overflow:hidden;display:block;padding:8px 14px;background:#102d44ed;color:#aeeeff;text-overflow:ellipsis;border:1px solid #44708c}
 .drive116 #speedBox{bottom:var(--bottom);left:auto;right:calc(var(--birdW) + var(--side));text-shadow:none;padding:11px 15px;border:1px solid var(--edge);background:var(--paper);font-variant-numeric:tabular-nums}
 .drive116.mirror116 #speedBox{left:calc(var(--birdW) + var(--side));right:auto}
 .drive116 #speedBox>div:first-child{display:flex;align-items:center;gap:9px}
 .drive116 #gear{font-size:16px;margin:0;color:var(--muted)}
-.drive116 #gear:before,.drive116 #gear:after{font-size:18px;color:#ffbb38}
-#speedBox.left116 #gear:before{content:'◀ '}
-#speedBox.right116 #gear:after{content:' ▶'}
+
 .drive116 #speed{font-size:clamp(48px,12vh,78px);font-variant-numeric:tabular-nums;line-height:1.13}
 .drive116 #limit{min-width:41px;height:41px;font:bold 18px system-ui;margin:0;border-width:4px;padding:0 2px}
 #limit[hidden]{display:none!important}
@@ -144,7 +146,7 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
  .drive116.narrow116.split116.mirror116 #toast116:not([hidden]){left:var(--side);right:auto}
 }
 </style>
-<canvas id="map116" aria-label="北朝上路線圖"></canvas>
+<canvas id="map116" aria-label="車頭朝上路線圖"></canvas>
 <div id="divider116" role="slider" aria-label="俯瞰圖寬度" aria-valuemin="25" aria-valuemax="50" tabindex="0"><span>Ⅱ</span></div>
 <div id="navControls116"><button id="fit116">路線全覽</button><button id="hide116" aria-label="關閉俯瞰圖">×</button></div>
 <div id="vision116">等待辨識</div><div id="signals116" aria-live="off" hidden></div>

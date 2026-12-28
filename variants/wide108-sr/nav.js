@@ -5,7 +5,7 @@ const srLight=()=>!demo&&srPrefs.lite;
 (()=>{
 const node=k=>document.getElementById(k+'104'),show=msg=>node('msg').textContent=msg;
 window.srNotice=show;
-let token=0,picked=null;
+let token=0,picked=null,googleName=-1;
 function commit(){if(window.Places)Places.save(JSON.stringify(srPrefs))}
 function describe(p){
  let f=!demo&&view.fix;
@@ -44,7 +44,7 @@ node('lite').onclick=()=>{srPrefs.lite=!srPrefs.lite;label();commit();atMap=0;W=
  show(demo?'設定將套用於實際行駛':srPrefs.lite?'已關閉建物圖層':'已開啟建物圖層')};
 window.srFound=(id,list)=>{
  if(token!==id)return;
- show(!list?'無法開啟離線索引，請檢查可用空間':list.length?'找到 '+list.length+' 筆候選地點':'找不到地點，請縮短關鍵字或輸入座標');
+ show(!list?'無法開啟離線索引，請檢查可用空間':list.length?(id===googleName?'依地名搜尋，請核對地址 · ':'找到 ')+list.length+' 筆候選地點':'找不到地點，請縮短關鍵字或輸入座標');
  if(list)for(let p of list)item(p)
 };
 async function search(){
@@ -53,7 +53,9 @@ async function search(){
  node('query').blur();node('picked').hidden=true;node('list').textContent='';
  if(!q)return saved();
  const map=maps116(q);
- if(map){
+ if(map?.query){
+   q=map.query;node('query').value=q;googleName=token
+ }else if(map){
    if(map.point)return choose(map.point);
    if(map.error)return show(map.error);
    if(!window.Places?.resolve116)return show('這台裝置暫時無法展開短網址，請直接貼上座標');
@@ -75,6 +77,7 @@ window.srResolved116=(id,link)=>{
  if(id!==token||node('panel').hidden)return;
  const m=maps116(link);
  if(m?.point)return choose(m.point);
+ if(m?.query){node('query').value=link;return search()}
  show(m?.error||'無法展開此短連結，請改貼 Google 地圖中的緯度、經度')
 };
 node('query').addEventListener('input',()=>{

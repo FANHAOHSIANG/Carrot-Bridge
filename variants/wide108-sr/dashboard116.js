@@ -1,4 +1,4 @@
-// Independent north-up map. Render the current route only, never a guessed
+// Independent heading-up map. Render the current route only, never a guessed
 // continuation or a global fit of a short C4 navigation fragment.
 const dashboard116=(()=>{
  const body=document.body,bird=el('map116'),panel=el('drivePanel116'),divider=el('divider116');
@@ -144,18 +144,17 @@ const dashboard116=(()=>{
    m.fillStyle=color('#e3e9eb','#152c42');m.fillRect(0,0,w,h);
    m.font='600 13px system-ui';m.textAlign='center';m.textBaseline='middle';
    const f=view.fix;
-   // A stationary fix has no measured heading. Show it north-up without
-   // claiming a direction, and keep the last heading out of navigation.
    const rest=!f&&Math.abs(fresh('carState',500)?.vEgo)<.7?locations107.choose(clock()):null;
    const stopped=!!(rest&&!rest.last&&rest.accuracy<=25);
    const pos=stopped?rest:f;
    const routed=!!(view.nav&&(view.r||(stopped&&sr108.key&&sr108.active)));
    el('fit116').hidden=!routed;
-   if(!pos||!stopped&&!Number.isFinite(f.heading)){
+   const course=bearing116(pos);
+   if(!pos||course==null){
      m.fillStyle=color('#446078','#cee3f8');m.fillText('等待行進方向與定位',w/2,h/2);return
    }
-   const a=stopped?0:f.heading*rad,c=Math.cos(a),s=Math.sin(a),mx=111320*Math.cos(pos.lat*rad);
-   const metres=([lon,lat])=>[(lon-pos.lon)*mx,(lat-pos.lat)*110900];
+   const a=course*rad,c=Math.cos(a),s=Math.sin(a);
+   const metres=local({...pos,heading:course});
    const active=sr108.active;
    const path=[];
    if(routed){
@@ -163,11 +162,11 @@ const dashboard116=(()=>{
        const end=active.path.length-1,step=Math.max(1,Math.ceil((end-active.index)/3000));
        for(let i=active.index;i<end;i+=step)path.push(metres(active.path[i]));
        path.push(metres(active.path[end]))
-     }else for(const [x,z] of view.r.path)path.push([x*c+z*s,z*c-x*s])
+     }else for(const [x,z] of view.r.path)path.push([x,z]) // already in vehicle coordinates
    }
    const full=whole&&path.length>1;
    text('fit116',full?'回到位置':active?'路線全覽':'前方路線');
-   let u=w/2-s*w*.14,v=h*.49+c*h*.095,k=Math.min(w/240,h/310);
+   let u=w/2,v=h*.61,k=Math.min(w/240,h/310);
    if(full){
      const xs=path.map(p=>p[0]),ys=path.map(p=>p[1]);
      const l=Math.min(0,...xs),r=Math.max(0,...xs),b=Math.min(0,...ys),t=Math.max(0,...ys);
@@ -253,15 +252,17 @@ const dashboard116=(()=>{
    }
    circle(u,v,Math.max(23,Math.min(55,pos.accuracy*k)),'#4dbeff33');
    circle(u,v,16,'#fff');circle(u,v,13.5,'#087bea');
-   if(!stopped){m.save();m.translate(u,v);m.rotate(a);m.beginPath();m.moveTo(0,-10);m.lineTo(8,8);m.lineTo(0,4);m.lineTo(-8,8);m.closePath();m.fillStyle='white';m.fill();m.restore()}
+   {m.save();m.translate(u,v);m.beginPath();m.moveTo(0,-10);m.lineTo(8,8);m.lineTo(0,4);m.lineTo(-8,8);m.closePath();m.fillStyle='white';m.fill();m.restore()}
    const scale=[5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000].find(x=>x*k>=42);
    m.fillStyle=color('#3c5060','#deefff');
    if(scale&&scale*k<w*.42){
-     m.fillRect(17,h-52,scale*k,2);m.textAlign='left';m.fillText(scale>=1000?scale/1000+' km':scale+' m',17,h-65)
+     const start=mirror()?w-17-scale*k:17;
+     m.fillRect(start,h-52,scale*k,2);m.textAlign=mirror()?'right':'left';
+     m.fillText(scale>=1000?scale/1000+' km':scale+' m',mirror()?w-17:start,h-65)
    }
    const north=mirror()?w-29:29;
    circle(north,32,17,'#112339df');m.textAlign='center';m.fillStyle='#f0fbff';m.fillText('N',north,34);
-   m.fillStyle='#fa6774';m.fillRect(north-3,18,6,3)
+   circle(north-14*s,32-14*c,3,'#fa6774')
  }
  controls();
  return {layout,frame,notify}

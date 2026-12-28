@@ -52,12 +52,46 @@ const perception116=(()=>{
    }
    ctx.restore()
  }
+ // A single camera sees the tyre contact point, while the radar reports the
+ // nearest surface. Match by bearing as well as range, one label per target.
+ // Only presentation changes. Keep every radar track and its original range.
+ function associate(objects,drawn){
+   const matches=new Map(),used=new Set(),pairs=[];
+   for(const row of objects){
+     const [kind,z,x]=row;
+     if(!['car','truck','bus','van'].includes(kind))continue;
+     const large=kind==='truck'||kind==='bus';
+     for(const track of drawn){
+       const d=track.dRel,y=-track.yRel;
+       if(!(d>1&&Number.isFinite(y)))continue;
+       const dz=z-d,lateral=Math.abs(x-y);
+       const sideways=Math.abs(x*d-y*z)/Math.max(d,z);
+       const depth=1.6+.075*z;
+       const close=Math.abs(dz)<depth&&lateral<.82+.021*z;
+       const tolerance=Math.min(large?8:6,1.5+(large ? .46 : .30)*d);
+       const aligned=dz>=0&&dz<tolerance&&lateral<(large?1.65:1.3)&&sideways<Math.min(1.15,.5+.04*d);
+       // At oblique angles a range error shifts the lateral estimate too.
+       // Permit a wider depth gate only for an almost identical bearing
+       // with a radar return, while preserving a one-to-one assignment.
+       const sameRay=track.radar===true&&d>=5&&dz>=0&&dz<Math.min(large?9:8,.40*z)&&
+         sideways<.45&&lateral<2;
+       if(close||aligned||sameRay)pairs.push({row,track,score:Math.abs(dz)/depth+lateral+sideways})
+     }
+   }
+   for(const a of pairs.sort((a,b)=>a.score-b.score)){
+     if(matches.has(a.row)||used.has(a.track))continue;
+     matches.set(a.row,a.track);used.add(a.track)
+   }
+   return matches
+ }
  function actors(p,drawn){
    if(!showCars||!p.objects?.length)return;
    ctx.save();
-   for(const [kind,z,x] of [...p.objects].sort((a,b)=>b[1]-a[1])){
+   const matches=associate(p.objects,drawn);
+   for(const row of [...p.objects].sort((a,b)=>b[1]-a[1])){
+     const [kind,z,x]=row;
      const label=labels[kind],small=['person','bicycle','motorcycle'].includes(kind);
-     const match=!small&&drawn.find(a=>Math.abs(z-a.dRel)<1.6+.075*z&&Math.abs(x+a.yRel)<.82+.021*z);
+     const match=matches.get(row);
      if(match){label106(match,label);continue}
      if(!small)car(x,z,false);
      else{
@@ -94,15 +128,19 @@ const perception116=(()=>{
    if(!on&&!brake)return;
    ctx.save();
    if(brake){
-     ctx.fillStyle=ctx.shadowColor='#ff313c';ctx.shadowBlur=10;
-     ctx.fillRect(-.23,-.355,.46,.048);
-     for(const s of [-1,1])ctx.fillRect(.34*s-.14,-.24,.28,.12)
+     ctx.fillStyle=ctx.shadowColor='#ff2639';ctx.shadowBlur=9;
+     ctx.fillRect(-.23,-.355,.46,.048)
    }
+   // Only the rear pixel clusters blink. Retain the high mount and
+   // innermost brake pixel when braking and signalling at the same time.
    for(const side of [-1,1]){
-     if(!on||!(side<0?key&1:key&2))continue;
-     ctx.save();ctx.scale(side,1);ctx.fillStyle=ctx.shadowColor='#ffb318';ctx.shadowBlur=10;
-     ctx.fillRect(.34,-.25,.17,.12);ctx.fillRect(.48,-.362,.12,.065);
-     polygon([[.58,-.24],[.81,-.24],[.81,-.33],[.99,-.19],[.81,-.05],[.81,-.14],[.58,-.14]],'#ffbd35');ctx.restore()
+     const turn=on&&(side<0?key&1:key&2);
+     for(let i=0;i<4;i++){
+       const amber=turn&&(!brake||i>0);
+       if(!amber&&!brake)continue;
+       ctx.fillStyle=ctx.shadowColor=amber?'#ffb213':'#ff2639';ctx.shadowBlur=amber?7:4;
+       ctx.fillRect((.23+i*.058)*side-.023,-.23,.046,.09)
+     }
    }
    ctx.restore()
  }
@@ -115,10 +153,17 @@ const perception116=(()=>{
      lamps.replaceChildren();
      if(seen.length){
        const caption=document.createElement('small');caption.textContent='號誌';lamps.append(caption);
-       for(const color of seen.slice(0,4)){
-         const lamp=document.createElement('b');lamp.className=color;lamp.textContent=colors[color];lamps.append(lamp)
+       for(const color of seen.slice(0,2)){
+         const lamp=document.createElement('b');lamp.className=color;
+         for(const bulb of ['red','yellow','green']){
+           const lens=document.createElement('i');
+           if(color===bulb)lens.className='lit';
+           lamp.append(lens)
+         }
+         const label=document.createElement('span');label.textContent=colors[color];
+         lamp.append(label);lamps.append(lamp)
        }
-       if(seen.length>4)lamps.append('+'+(seen.length-4))
+       if(seen.length>2)lamps.append('+'+(seen.length-2))
      }
    }
    const lenses=data.lenses||[];

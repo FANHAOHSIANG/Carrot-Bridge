@@ -80,6 +80,16 @@ function unpack(buf){""")
   try{if(camera)""")
     sub('surface(filtered105(model,radar,now));','surface(filtered);')
     sub("srCamera=null; const predicted=showPrediction?prediction(model,demo?null:fresh('carState',800)):[];","srCamera=null;} const predicted=p106;")
+    sub("if(i&&(dz>25||Math.abs(x-px)>dz*1.25+.45))return [];", """if(i&&dz>25)return [];
+    if(i&&Math.abs(x-px)>dz*1.25+.45){
+      // A smooth bend can point outside the forward display. End the ribbon
+      // at the last accepted point rather than discarding the near field.
+      const previous=out.at(-2);
+      if(!previous||out.length<4||pz<6||dz<=0)return [];
+      const turn=Math.atan2(x-px,dz)-Math.atan2(px-previous[0],pz-previous[1]);
+      if(Math.abs(turn)>.25)return [];
+      break
+    }""")
     sub('if(predicted.length)rainbow','if(!folded&&predicted.length)rainbow')
     sub('const drawn=[];for(const a of leads){',"""const labels106=classify106(leads,folded&&now-lastSeen106<1200?seen106:null);
     const visible114=demo?leads:sides114.select(leads,radar.leadOne,labels106,frames.radarState?.ts,fresh('carState',650)?.vEgo);

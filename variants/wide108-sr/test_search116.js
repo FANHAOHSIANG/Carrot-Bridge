@@ -17,6 +17,16 @@ for(const q of ['0,0','geo:0,0?q=清大','https://www.google.com/maps/@25,121,16
   'https://www.google.com/maps/dir/?q=25,121&destination=新竹',
   'https://www.google.com/maps/place/A/data=!3d25!4d121!3d25!4d122','https://bad.test/?q=25,121'])
  assert(parse(q).error,q);
+for(const [url,name] of [
+ ['https://www.google.com/maps/place/%E5%8F%B0%E5%8C%97%E8%BB%8A%E7%AB%99/@25.03,121.5,18z','台北車站'],
+ ['https://www.google.com.tw/maps/search/Hsinchu+Station/','Hsinchu Station'],
+ ['https://maps.google.com/?q=新竹車站','新竹車站'],
+ ['https://www.google.com/maps/search/?api=1&query=台北101&query_place_id=ChIJab','台北101']
+]){
+ const m=parse(url);assert.equal(m.query,name);assert(!m.point&&!m.short)
+}
+for(const part of ['?q=place_id:ChIJabcd','place/@25,121,15z','place/!3m1','place/ChIJabcd','?q=https%3A%2F%2Fexample.test','?cid=123'])
+ assert(parse('https://www.google.com/maps/'+part).error,part);
 assert(parse('地點 https://maps.app.goo.gl/Abcde123').short);
 assert.equal(clean('300-123 台灣新竹市東區光復路二段１０１號３樓'),'新竹市東區光復路二段101號');
 assert.equal(clean('臺灣台北市信義區市府路一號'),'台北市信義區市府路1號');

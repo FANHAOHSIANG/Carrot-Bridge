@@ -46,8 +46,17 @@ function maps116(value){
    }
    const points=Array.from((path+' '+decodeURIComponent(url.search)).matchAll(/!3d([\d.]+)!4d([\d.]+)/g));
    if(points.length===1)return pin(points[0][1],points[0][2],name);
-   const p=path.match(/\/(?:place|search)\/([^/]+)/)?.[1].replace(/\+/g,' ').match(pair);
-   if(p)return pin(p[1],p[2],name)
+   if(points.length>1)return fail;
+   const title=path.match(/\/(?:place|search)\/([^/]+)/)?.[1].replace(/\+/g,' ');
+   const p=title?.match(pair);
+   if(p)return pin(p[1],p[2],name);
+   // A readable name is a search term, never authority to choose a pin.
+   for(const value of [title,url.searchParams.get('query'),url.searchParams.get('q')]){
+     const text=value?.trim();
+     if(!text||text.length>80||!/[a-z\u3400-\u9fff]/i.test(text))continue;
+     if(/^(?:[@!]|[a-z_]+:|data=|0x|ChIJ|cid=|[+-]?\d+\.\d+\s*,)|[\/<>\\\u0000-\u001f]/i.test(text))continue;
+     return {query:text}
+   }
  }catch(_){}
  return fail
 }
