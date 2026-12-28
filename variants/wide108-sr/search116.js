@@ -1,0 +1,67 @@
+// Only an explicit pin or destination is a destination. Camera centres (@),
+// map origins (saddr) and Place IDs alone cannot identify a door.
+function maps116(value){
+ const q=value.normalize('NFKC').trim();
+ const pair=/^\s*(\d{1,3}(?:\.\d+)?)\s*[,， ]\s*(\d{1,3}(?:\.\d+)?)(?:\s*\([^()]*\))?\s*$/;
+ const pin=(a,b,name='座標')=>{
+   let lat=Number(a),lon=Number(b);
+   if(lat>=118&&lat<=123&&lon>=21&&lon<=27)[lat,lon]=[lon,lat];
+   return lat>=21&&lat<=27&&lon>=118&&lon<=123?{point:{lat,lon,name:name+' · '+lat.toFixed(6)+', '+lon.toFixed(6),kind:'WGS84'}}:
+     {error:'請確認目的地在台灣圖資範圍內'}
+ };
+ const plain=q.match(pair);if(plain)return pin(plain[1],plain[2]);
+ const found=q.match(/(?:https?:\/\/|geo:)[^\s<>「」]+/i);
+ if(!found)return null;
+ const fail={error:'找不到明確的目的地座標。請在 Google 地圖長按目的地，複製座標後貼回搜尋欄。'};
+ try{
+   const url=new URL(found[0]),geo=url.protocol==='geo:',host=url.hostname;
+   if(!geo){
+     if(url.protocol!=='https:'||url.username||url.password||url.port)return fail;
+     if((host==='maps.app.goo.gl'||host==='goo.gl'&&url.pathname.startsWith('/maps/'))&&/^\/(?:maps\/)?[A-Za-z0-9_-]{4,128}\/?$/.test(url.pathname))return {short:url.href};
+     if(!/^(?:(?:maps|www)\.)?google\.(?:com|com\.tw)$/.test(host)||!(host.startsWith('maps.')||/^\/maps(?:\/|$)/.test(url.pathname)))return fail
+   }
+   const name=geo?'地圖座標':'Google 地圖';
+   for(const key of ['destination','daddr']){
+     if(!url.searchParams.has(key))continue;
+     const p=url.searchParams.get(key).match(pair);
+     return p?pin(p[1],p[2],name):fail
+   }
+   const path=decodeURIComponent(url.pathname);
+   if(!geo&&/\/dir(?:\/|$)/.test(path)){
+     // Keep an empty origin or destination. Dropping it could send someone
+     // back to their starting point when a directions link is incomplete.
+     const fields=path.split('/dir/')[1]?.split(/\/(?:@|data=)/)[0].split('/')||[];
+     while(fields.length>2&&!fields.at(-1))fields.pop();
+     const goal=fields.length>=2&&fields.at(-1).match(pair);
+     return goal?pin(goal[1],goal[2],name):fail
+   }
+   for(const key of ['query','q']){
+     const p=url.searchParams.get(key)?.match(pair);
+     if(p)return pin(p[1],p[2],name)
+   }
+   if(geo){
+     if(url.searchParams.has('q'))return fail;
+     const p=decodeURIComponent(url.pathname).split(';')[0].match(pair);
+     return p?pin(p[1],p[2],name):fail
+   }
+   const points=Array.from((path+' '+decodeURIComponent(url.search)).matchAll(/!3d([\d.]+)!4d([\d.]+)/g));
+   if(points.length===1)return pin(points[0][1],points[0][2],name);
+   const p=path.match(/\/(?:place|search)\/([^/]+)/)?.[1].replace(/\+/g,' ').match(pair);
+   if(p)return pin(p[1],p[2],name)
+ }catch(_){}
+ return fail
+}
+function address116(value){
+ return value.normalize('NFKC').trim().replace(/^(?:台灣|臺灣|Taiwan)[ ,，]*/i,'')
+   .replace(/^\d{3}(?:-?\d{2,3})?\s*(?=(?:台灣|臺灣)?[^\d]{2}[縣市])/,'')
+   .replace(/^[台臺]灣(?=.{2}[縣市])/,'').replace(/[‐‑–—－]/g,'-')
+   .replace(/(\d)号/g,'$1號').replace(/(號(?:之\d+)?)\s*[,，]?\s*[0-9一二三四五六七八九十地下]+(?:樓|F).*$/i,'$1')
+   .replace(/([路街道段巷弄])([〇零一二三四五六七八九十百]+)(?=[巷弄號])/g,(_,prefix,word)=>{
+     let acc=0,v=0;
+     for(const ch of word.replaceAll('零','〇')){
+       if(ch==='十'||ch==='百'){acc+=(v||1)*(ch==='十'?10:100);v=0}
+       else v=10*v+'〇一二三四五六七八九'.indexOf(ch)
+     }
+     return prefix+(acc+v)
+   })
+}

@@ -72,6 +72,28 @@ public final class SrNav {
   private void report(String js){
     web.post(()->{if(!host.isDestroyed()&&web.isAttachedToWindow())web.evaluateJavascript(js,null);});
   }
+  private final java.util.concurrent.atomic.AtomicBoolean resolving=new java.util.concurrent.atomic.AtomicBoolean();
+  @JavascriptInterface public void resolve116(int id,String link){
+    if(link==null || link.length()>2048 || !resolving.compareAndSet(false,true)){
+      report("srResolved116("+id+",'')");return;
+    }
+    new Thread(()->{
+      try{
+        String resolved=Maps116.expand(link);
+        report("srResolved116("+id+","+JSONObject.quote(resolved)+")");
+      }finally{resolving.set(false);}
+    },"sr-maps-link").start();
+  }
+  @JavascriptInterface public void google116(String text){
+    if(text==null||text.length()>80)return;
+    host.runOnUiThread(()->{
+      try{
+        Uri uri=Uri.parse("https://www.google.com/maps/search/").buildUpon()
+          .appendQueryParameter("api","1").appendQueryParameter("query",text.isEmpty()?"台灣":text).build();
+        host.startActivity(new Intent(Intent.ACTION_VIEW,uri).setPackage("com.google.android.apps.maps"));
+      }catch(RuntimeException e){report("srNotice('無法開啟 Google 地圖，請貼上地點連結或緯度、經度')");}
+    });
+  }
   @JavascriptInterface public void find(int id,String query,double lat,double lon){
     if(query==null||query.length()>80)return;
     active=id;

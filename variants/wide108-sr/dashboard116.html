@@ -1,0 +1,158 @@
+<style>
+#map116,#divider116,#navControls116,#drivePanel116,#toast116,#signals116,#vision116,#tray116{display:none}
+body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;--dx:0px;--badgeTop:74px}
+.drive116 #screen{width:var(--driveW);left:var(--dx);right:auto}
+.drive116 header,.drive116 footer{z-index:3}
+.drive116 header{left:var(--side);width:calc(100% - 2 * var(--side));top:var(--side)}
+.drive116 #actions button{white-space:nowrap;min-height:41px;font-size:14px;padding:8px 12px}
+.drive116 #tray116{display:inline-block}
+.drive116 #tray116[aria-expanded=true],#drivePanel116 button[aria-pressed=true]{background:#066e79;color:#fff;border-color:#41b5bb}
+:is(.drive116,.park107) #drivePanel116:not([hidden]){display:grid;position:fixed;top:calc(var(--side) + 50px);left:var(--side);width:min(402px,96vw);max-height:calc(100vh - 78px);overflow:auto;z-index:6;padding:12px;gap:10px;background:#0e2338;color:#e1eef9;box-shadow:0 14px 56px #07152880;border-radius:18px;border:1px solid #325066}
+.mirror116 #drivePanel116{left:auto;right:var(--side)}
+#drivePanel116 button{background:#1d394f;border-radius:12px;border:1px solid #325269;font:600 15px system-ui;min-height:44px;padding:8px 10px;color:#e3f2ff}
+#drivePanel116>div{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#drivePanel116 label{display:flex;align-items:center;padding:4px 6px;gap:10px}
+#drivePanel116 input{flex:1;min-width:0;accent-color:#3ad5cb;height:30px}
+#drivePanel116 small{color:#bfd3e2;line-height:1.6}
+.drive116.split116 #map116{display:block;inset:0 0 auto auto;width:var(--birdW);height:100vh;touch-action:none}
+.split116.mirror116 #map116{left:0;right:auto}
+.drive116.split116 #divider116{position:fixed;display:flex;align-items:center;justify-content:center;height:100%;top:0;left:calc(var(--driveW) - 15px);cursor:ew-resize;touch-action:none;width:30px;z-index:2}
+.split116.mirror116 #divider116{left:calc(var(--birdW) - 15px)}
+#divider116:before{content:'';width:2px;height:100%;background:#6084a3a6}
+#divider116 span{position:absolute;padding:0 5px;height:68px;background:#122c42;border:1px solid #7898af;color:#cee8f8;border-radius:9px;line-height:64px;font-weight:bold;font-size:17px}
+.split116 #navControls116{position:fixed;display:flex;gap:7px;bottom:var(--bottom);right:var(--side);z-index:2}
+.split116.mirror116 #navControls116{left:var(--side);right:auto}
+#navControls116 button{background:var(--paper);color:var(--ink);font:600 14px system-ui;border:1px solid var(--edge);min-width:43px;border-radius:12px;padding:9px}
+.drive116 #vision116,.drive116 #signals116:not([hidden]),.drive116 #toast116:not([hidden]){
+ display:flex;position:fixed;align-items:center;gap:7px;z-index:2;padding:7px 12px;border-radius:12px;
+ background:var(--paper);color:var(--ink);border:1px solid var(--edge);font:600 14px system-ui;left:calc(var(--dx) + var(--side));top:var(--badgeTop)}
+#vision116:before{content:'';width:8px;height:8px;border-radius:100%;background:#f2b654}
+#vision116[data-live="1"]:before{background:#23cda2}
+.drive116 #signals116:not([hidden]){top:var(--badgeTop);background:#0a1d2ef5;color:#c8deeb;min-height:39px;gap:6px;left:calc(var(--dx) + var(--side));transform:translateY(42px)}
+#signals116 b{font:bold 15px/26px system-ui;text-align:center;width:26px;border-radius:50%;color:#0d1725;background:#9cb3c2}
+#signals116 .red{background:#ff616b;color:#fff}#signals116 .yellow{background:#ffce52}#signals116 .green{background:#38eeae}
+.drive116 #toast116:not([hidden]){top:auto;bottom:var(--bottom);left:calc(var(--dx) + var(--driveW) / 2);transform:translateX(-50%);max-width:35vw;white-space:nowrap;overflow:hidden;display:block;padding:8px 14px;background:#102d44ed;color:#aeeeff;text-overflow:ellipsis;border:1px solid #44708c}
+.drive116 #speedBox{bottom:var(--bottom);left:auto;right:calc(var(--birdW) + var(--side));text-shadow:none;padding:11px 15px;border:1px solid var(--edge);background:var(--paper);font-variant-numeric:tabular-nums}
+.drive116.mirror116 #speedBox{left:calc(var(--birdW) + var(--side));right:auto}
+.drive116 #speedBox>div:first-child{display:flex;align-items:center;gap:9px}
+.drive116 #gear{font-size:16px;margin:0;color:var(--muted)}
+.drive116 #gear:before,.drive116 #gear:after{font-size:18px;color:#ffbb38}
+#speedBox.left116 #gear:before{content:'◀ '}
+#speedBox.right116 #gear:after{content:' ▶'}
+.drive116 #speed{font-size:clamp(48px,12vh,78px);font-variant-numeric:tabular-nums;line-height:1.13}
+.drive116 #limit{min-width:41px;height:41px;font:bold 18px system-ui;margin:0;border-width:4px;padding:0 2px}
+#limit[hidden]{display:none!important}
+#cruise116{display:flex;flex-direction:column;font-size:12px;color:var(--muted);font-weight:500;line-height:1.1}
+#cruise116 b{font-size:21px;color:var(--ink)}
+#cruise116.active b{color:#06947a}
+.night #cruise116.active b{color:#40f8c5}
+#range116{display:flex;font:500 13px system-ui;gap:9px;color:var(--muted);align-items:center}
+#range116 b{color:var(--ink);font-size:15px}
+.drive116 #speedBox.braking116{border-bottom-color:#ff586d;box-shadow:inset 0 -3px #ff4156}
+.drive116 #trip{display:flex;left:var(--side);bottom:var(--bottom);right:auto;transform:none;gap:13px;min-width:0;max-width:46vw;padding:10px 14px}
+.drive116.mirror116 #trip{right:var(--side);left:auto}
+.drive116 #trip div{font-size:clamp(16px,3.9vh,24px);font-weight:700}
+.drive116 #trip small{font-size:13px;line-height:1.6}
+.drive116 #trip div+div{padding-left:13px}
+.drive116:not(.free) #trip div:first-child,.drive116.free #trip div+div{display:none}
+.drive116 #trip div:nth-child(2){padding-left:0;border:0}
+.drive116.night #eta{color:#76f1d9}
+.drive116 #tire{right:var(--side);bottom:calc(var(--bottom) + 58px);font-size:15px;padding:7px 11px}
+.drive116.mirror116 #tire{left:var(--side);right:auto}
+.drive116:not(.split116) #tire{bottom:calc(var(--bottom) + 87px);left:var(--side);right:auto}
+.drive116.mirror116:not(.split116) #tire{left:auto;right:var(--side)}
+.drive116 #forecast{right:calc(var(--birdW) + var(--side));top:39%;padding:8px 11px}
+.drive116.mirror116 #forecast{left:calc(var(--birdW) + var(--side));right:auto}
+.drive116 #badge105{top:51%;left:calc(var(--dx) + var(--side))}
+.drive116 #laneBar{left:calc(var(--dx) + var(--side));top:40%}
+.drive116 #zoom{left:auto;right:calc(var(--birdW) + var(--side));top:var(--badgeTop)}
+.drive116.mirror116 #zoom{right:auto;left:calc(var(--birdW) + var(--side))}
+.drive116 #zoom button{min-height:40px}
+.drive116 #status{left:calc(var(--dx) + var(--driveW) * .22);width:calc(var(--driveW) * .56)}
+@media(min-width:611px){
+ :is(.drive116,.park107):not(.mirror116) header{flex-direction:row-reverse}
+ :is(.drive116,.park107):not(.mirror116) #actions{margin-left:0;margin-right:auto}
+ :is(.drive116,.park107):not(.mirror116) #after{right:0;left:auto}
+ .park107:not(.mirror116) #zoom{left:var(--side);right:auto}
+ .drive116.split116 #title{max-width:calc(var(--birdW) - 35px);min-width:0}
+ .drive116.split116 #road{font-size:clamp(24px,6.8vh,37px)}
+ .drive116.split116 #next{font-size:clamp(14px,3.6vh,19px)}
+ .drive116:not(.split116) #zoom{top:132px;grid-template-columns:auto auto}
+ .drive116:not(.split116) #forecast{top:48%}
+}
+@media(min-width:820px){.park107 #tray116{display:inline-block}}
+@media(max-width:1100px),(max-height:430px){
+ body.drive116{--bottom:36px;--side:10px;--badgeTop:59px}
+ .drive116 #actions button{padding:5px 8px;font-size:13px}
+ .drive116 #speedBox{padding:6px 10px}.drive116 #limit{min-width:35px;height:35px;font-size:15px;border-width:3px}
+ .drive116 #trip,.drive116 #trip div+div{gap:8px;padding:6px 9px}
+ .drive116 #trip div+div{padding:0 0 0 9px}.drive116 #trip small{font-size:11px}
+ .drive116 #vision116{font-size:12px;padding:5px 9px}
+ .drive116 #signals116:not([hidden]){transform:translateY(34px)}
+ .drive116 #zoom{grid-template-columns:auto auto}.drive116 #forecast{top:34%;font-size:12px}
+ .drive116 #badge105{top:54%;font-size:11px}
+ .drive116 #laneBar{top:43%}
+ .drive116 #speed{font-size:44px}
+}
+@media(max-width:960px){
+ .drive116 #actions{gap:4px}.drive116 #actions button{font-size:12px;padding:4px 6px}
+ .drive116 #forecast #label{display:none}.drive116 #tire{font-size:12px}
+ .drive116 #tray116{min-width:42px}
+}
+@media(max-width:610px){
+ body.drive116{--side:8px;--badgeTop:150px;--bottom:32px}
+ .drive116 #actions button{font-size:11px;padding:4px;min-width:0;min-height:36px}
+ .drive116 #trip,.drive116.mirror116 #trip{left:var(--side);right:auto;max-width:95vw;bottom:var(--bottom)}
+ .drive116 #speedBox,.drive116.mirror116 #speedBox{bottom:calc(var(--bottom) + 63px);right:var(--side);left:auto}
+ .drive116 #drivePanel116:not([hidden]){top:55px}
+ .drive116 #tire{max-width:100px}
+}
+@media(max-height:375px){
+ .drive116 #speedBox{padding:4px 9px}.drive116 #speed{font-size:36px}.drive116 #forecast{top:37%}
+ .drive116 #vision116,.drive116 #signals116:not([hidden]){font-size:11px}
+ .drive116 #signals116:not([hidden]){padding:5px 7px;min-height:30px}
+ .drive116 #laneBar{top:49%}.drive116 #badge105{top:59%}
+}
+.drive116 #trip,.drive116 #tire,.drive116 #speedBox,.drive116 #forecast,.drive116 #badge105,.drive116 #laneBar,.drive116 #zoom{z-index:1}
+.drive116 #navControls116 button{overflow:hidden;white-space:nowrap}
+@media(min-width:611px){
+ .drive116:not(.split116) #badge105{top:45%}
+ .drive116:not(.split116) #tire{bottom:calc(var(--bottom) + 80px)}
+}
+@media(max-height:430px) and (min-width:611px){
+ .drive116:not(.split116) #badge105,.drive116:not(.split116) #laneBar{left:115px;top:43%}
+ .drive116:not(.split116) #laneBar:not([hidden])~#badge105{top:58%}
+ .drive116:not(.split116) #tire{bottom:calc(var(--bottom) + 65px)}
+ .drive116 #toast116:not([hidden]){font-size:12px;padding:5px 8px;max-width:145px}
+}
+@media(max-width:610px){
+ .drive116 #toast116:not([hidden]){top:195px;bottom:auto;left:auto;right:10px;transform:none;font-size:12px;max-width:44vw}
+}
+@media(min-width:611px){
+ .drive116.mirror116 #vision116,.drive116.mirror116 #signals116:not([hidden]),.drive116.mirror116 #badge105,.drive116.mirror116 #laneBar{left:auto;right:var(--side)}
+ .drive116.mirror116:not(.split116) #badge105,.drive116.mirror116:not(.split116) #laneBar{right:115px}
+ .drive116.split116{--gutter:calc(var(--birdW) + 18px)}
+ .split116:not(.mirror116) #speedBox,.split116:not(.mirror116) #forecast,.split116:not(.mirror116) #zoom{right:var(--gutter)}
+ .split116.mirror116 #speedBox,.split116.mirror116 #forecast,.split116.mirror116 #zoom{left:var(--gutter)}
+ .drive116.mini116 #trip{max-width:calc(var(--driveW) * .4);gap:4px;padding:5px}
+ .drive116.mini116 #trip div{font-size:14px;line-height:1.2}
+ .drive116.mini116 #trip small{font-size:10px}
+ .drive116.mini116 #trip div+div{padding:0 0 0 4px}
+ .drive116.mini116 #speedBox{padding:4px 6px}
+ .drive116.mini116 #range116{gap:5px}
+ .drive116.narrow116.split116 #toast116:not([hidden]){left:auto;right:var(--side);bottom:auto;top:clamp(87px,24vh,132px);transform:none;max-width:min(180px,var(--birdW) - 30px);font-size:12px;padding:5px 8px;min-height:32px}
+ .drive116.narrow116.split116.mirror116 #toast116:not([hidden]){left:var(--side);right:auto}
+}
+</style>
+<canvas id="map116" aria-label="北朝上路線圖"></canvas>
+<div id="divider116" role="slider" aria-label="俯瞰圖寬度" aria-valuemin="25" aria-valuemax="50" tabindex="0"><span>Ⅱ</span></div>
+<div id="navControls116"><button id="fit116">路線全覽</button><button id="hide116" aria-label="關閉俯瞰圖">×</button></div>
+<div id="vision116">等待辨識</div><div id="signals116" aria-live="off" hidden></div>
+<button id="toast116" aria-label="收起通知" hidden></button>
+<section id="drivePanel116" aria-label="行駛顯示" hidden>
+<div><button id="toggleMap116"></button><button id="mirror116">左右對調</button></div>
+<label for="ratio116">俯瞰圖 <input type="range" min="25" max="50" step="1" id="ratio116"><output id="percent116"></output></label>
+<div><button id="notify116"></button><button id="sense116"></button><button id="depth116"></button><button id="done116">完成</button></div>
+<small id="detail116"></small>
+<small>青色點為可見地面，橙色格為離地物體。空白處代表資料不足。號誌未判斷適用車道。首次使用空間辨識會由 C4 下載約 36 MB 研究模型。</small>
+</section>

@@ -26,10 +26,18 @@ with sync_playwright() as p:
   print("toolbar",w,page.evaluate("Array.from(el('actions').children).map(a=>[a.id,a.offsetLeft,a.offsetWidth])"))
   assert page.evaluate("""()=>{
    const b=el('dest104').getBoundingClientRect(),t=el('title').getBoundingClientRect();
-   return b.width>=39 && b.height>=39 && (b.left>=t.right||b.top>=t.bottom) &&
+   return b.width>=39 && b.height>=39 && (innerWidth>610?b.right<=t.left:b.top>=t.bottom) &&
      document.elementFromPoint(b.x+b.width/2,b.y+b.height/2).closest('button')===el('dest104')
   }""")
   assert page.evaluate("el('leave').getBoundingClientRect().right<=innerWidth+1")
+  if w>=820:
+   page.click('#tray116',timeout=3000)
+   page.click('#mirror116',timeout=3000)
+   page.locator('body.mirror116').wait_for(state='attached',timeout=3000)
+   assert page.evaluate("el('dest104').getBoundingClientRect().left>=el('title').getBoundingClientRect().right")
+   page.click('#mirror116',timeout=3000)
+   page.locator('body.mirror116').wait_for(state='detached',timeout=3000)
+   page.click('#done116',timeout=3000)
   page.click('#dest104',timeout=3000)
   assert page.evaluate("el('query104').getBoundingClientRect().bottom<=innerHeight")
   page.click('#close104',timeout=3000)

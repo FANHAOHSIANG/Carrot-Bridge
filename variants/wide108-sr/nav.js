@@ -1,5 +1,6 @@
 let srPrefs={recent:[],lite:true};
 try{Object.assign(srPrefs,JSON.parse(Places.load()))}catch(_){}
+if(window.Bridge111&&srPrefs.lanes113==null)srPrefs.lanes113=true;
 const srLight=()=>!demo&&srPrefs.lite;
 (()=>{
 const node=k=>document.getElementById(k+'104'),show=msg=>node('msg').textContent=msg;
@@ -51,12 +52,15 @@ async function search(){
  let q=node('query').value.trim(),f=!demo&&view.fix;token++;
  node('query').blur();node('picked').hidden=true;node('list').textContent='';
  if(!q)return saved();
- let m=q.match(/^(\d+\.?\d*)[\s,，]+(\d+\.?\d*)$/);
- if(m){
-   let lat=+m[1],lon=+m[2];
-   if(lat<21||lat>27||lon<118||lon>123)return show('請輸入台灣範圍的緯度、經度');
-   return choose({lat,lon,name:q,kind:'WGS84'})
+ const map=maps116(q);
+ if(map){
+   if(map.point)return choose(map.point);
+   if(map.error)return show(map.error);
+   if(!window.Places?.resolve116)return show('這台裝置暫時無法展開短網址，請直接貼上座標');
+   show('正在向 Google 查詢這個短連結…');Places.resolve116(token,map.short);return
  }
+ q=address116(q);
+ if(!q||q.length>80)return show('請輸入 80 字以內的地點或地址');
  const id=token;
  if(!demo&&validIP(ip)&&q.length>=2){
    show('搜尋 C4 台灣地址與地點…');
@@ -67,6 +71,21 @@ async function search(){
  if(!window.Places)return show('搜尋服務未啟動');
  show('搜尋台灣離線圖資中…');Places.find(token,q,f?f.lat:23.7,f?f.lon:120.9)
 }
+window.srResolved116=(id,link)=>{
+ if(id!==token||node('panel').hidden)return;
+ const m=maps116(link);
+ if(m?.point)return choose(m.point);
+ show(m?.error||'無法展開此短連結，請改貼 Google 地圖中的緯度、經度')
+};
+node('query').addEventListener('input',()=>{
+ token++;picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();show('')
+});
+el('google116').onclick=()=>{
+ const q=node('query').value.trim();
+ if(maps116(q))return search();
+ if(!window.Places?.google116||q.length>80)return show('請在 Google 地圖找到目的地後，貼上座標或分享網址');
+ Places.google116(q)
+};
 node('go').onclick=search;node('query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)search()};
 for(let k of ['home','work'])node(k).onclick=()=>{if(picked){srPrefs[k]=picked;commit();show(k==='home'?'已儲存住家':'已儲存公司')}};
 window.remember108=p=>{srPrefs.recent=[p,...srPrefs.recent.filter(t=>p.lat!==t.lat||p.lon!==t.lon)].slice(0,10);commit()};

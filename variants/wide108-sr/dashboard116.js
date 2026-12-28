@@ -1,0 +1,268 @@
+// Independent north-up map. Render the current route only, never a guessed
+// continuation or a global fit of a short C4 navigation fragment.
+const dashboard116=(()=>{
+ const body=document.body,bird=el('map116'),panel=el('drivePanel116'),divider=el('divider116');
+ let whole=false,shape='',nextMap=0,nextStatus=0,oldRoute,oldHeld=false,expires=0,flash='',split=0;
+ let turn='',lastDistance=null;
+ const ratio=()=>Math.max(25,Math.min(50,Number(srPrefs.split116)||35));
+ const text=(name,s)=>{const v=el(name);if(v.textContent!==String(s))v.textContent=s};
+ const prefs=()=>{write113();shape='';nextMap=nextStatus=atMap=0};
+ const mirror=()=>srPrefs.mirror116===true;
+ const showMap=()=>srPrefs.map116!==false;
+ const enabled=k=>srPrefs[k]!==false;
+ function controls(){
+   for(const [id,k,label] of [['toggleMap116','map116','俯瞰圖'],['notify116','notice116','通知'],
+                    ['sense116','vision116','自動辨識'],['depth116','depth116','空間取樣']]){
+     const on=enabled(k);
+     el(id).setAttribute('aria-pressed',String(on));
+     text(id,label+'　'+(on?'開':'關'))
+   }
+   el('depth116').disabled=!enabled('vision116');
+   el('ratio116').value=ratio();text('percent116',ratio()+'%');
+   divider.setAttribute('aria-valuenow',ratio());
+   el('ratio116').disabled=!showMap();
+   text('detail116',el('vision116').textContent.includes('視覺未開')?'請先在 C4 座艙的鏡頭頁開啟視覺權限，之後不必開啟預覽。':innerWidth<820||innerHeight<310?'雙畫面適用於寬度 820、高度 310 以上的橫向螢幕。':
+      '拖曳分隔線調整比例。配對後進入行駛畫面自動辨識，前鏡頭預覽獨立開關。')
+ }
+ function tray(open){
+   panel.hidden=!open;el('tray116').setAttribute('aria-expanded',String(open));if(open)controls()
+ }
+ for(const [id,key] of [['toggleMap116','map116'],['notify116','notice116'],['sense116','vision116'],['depth116','depth116']]){
+   el(id).onclick=()=>{
+     srPrefs[key]=!enabled(key);
+     if(key==='vision116'||key==='depth116')perception116.clear();
+     if(key==='map116')whole=false;
+     if(!enabled('notice116')){el('toast116').hidden=true;el('watch106').hidden=true;expires=0}
+     prefs();controls()
+   }
+ }
+ el('mirror116').onclick=()=>{srPrefs.mirror116=!mirror();prefs()};
+ el('tray116').onclick=()=>tray(panel.hidden);el('done116').onclick=()=>tray(false);
+ document.addEventListener('pointerdown',e=>{if(!panel.contains(e.target)&&!el('tray116').contains(e.target))tray(false)});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')tray(false)});
+ el('hide116').onclick=()=>el('toggleMap116').click();
+ el('fit116').onclick=()=>{whole=!whole;nextMap=0};
+ function resize(val){
+   srPrefs.split116=Math.round(Math.max(25,Math.min(50,val)));
+   shape='';nextMap=0;controls()
+ }
+ el('ratio116').oninput=e=>resize(+e.target.value);el('ratio116').onchange=prefs;
+ divider.onpointerdown=e=>{divider.setPointerCapture(e.pointerId);e.preventDefault()};
+ divider.onpointermove=e=>{
+   if(!divider.hasPointerCapture(e.pointerId))return;
+   resize(100*(mirror()?e.clientX:innerWidth-e.clientX)/innerWidth)
+ };
+ divider.onlostpointercapture=prefs;
+ divider.onkeydown=e=>{
+   if(['ArrowLeft','ArrowRight'].includes(e.key)){resize(ratio()+((e.key==='ArrowLeft')!==mirror()?1:-1));prefs()}
+ };
+ el('toast116').onclick=()=>{expires=0;el('toast116').hidden=true};
+ function notify(msg,now){
+   if(!enabled('notice116'))return;
+   flash=msg;expires=now+3000
+ }
+ function layout(){
+   const drive=!demo&&!position107;
+   split=drive&&showMap()&&innerWidth>=820&&innerHeight>=310?Math.round(innerWidth*ratio()/100):0;
+   const width=innerWidth-split;
+   const k=[width,innerHeight,split,drive,mirror(),light].join('/');
+   if(k!==shape){
+     shape=k;nextMap=nextStatus=0;
+     body.classList.toggle('drive116',drive);
+     body.classList.toggle('split116',!!split);
+     body.classList.toggle('narrow116',width<790);
+     body.classList.toggle('mini116',width<530);
+     body.classList.toggle('mirror116',mirror());
+     body.style.setProperty('--birdW',split+'px');
+     body.style.setProperty('--driveW',width+'px');
+     body.style.setProperty('--dx',(mirror()?split:0)+'px');
+     if(!drive){
+       if(demo||innerWidth<820)tray(false);
+       perception116.clear();expires=0;oldHeld=false
+     }
+     if(split){
+       const d=srLight()?1:Math.min(2,devicePixelRatio);
+       bird.width=Math.round(split*d);bird.height=Math.round(innerHeight*d);
+       bird.getContext('2d').setTransform(d,0,0,d,0,0)
+     }
+   }
+   return width
+ }
+ function gauges116(p,radar,now){
+   const car=fresh('carState',500),n=fresh('carrotNavi',1450);
+   const s=n?.connected&&n.speed;
+   const sign=p.meters?p.meters.limit:s?.roadLimitValid?s.roadLimitKph:null;
+   const limit=Number.isFinite(sign)&&sign>=10&&sign<=200?Math.round(sign):null;
+   el('limit').hidden=!limit;text('limit',limit||'');
+   const setting=p.meters?p.meters.set:car?.vCruiseCluster;
+   const good=car&&setting>0&&setting<255;
+   text('set116',good?Math.round(setting):'—');
+   el('cruise116').classList.toggle('active',!!good&&p.meters?.active===true);
+   const lead=radar?.leadOne;
+   text('lead116',lead?.status&&Number.isFinite(lead.dRel)&&lead.dRel>0&&lead.dRel<250?Math.round(lead.dRel)+' m':'—');
+   text('gap116',car&&[1,2,3,4].includes(p.meters?.gap)?p.meters.gap:'—');
+   const nav=view.nav;
+   if(!nav)return;
+   const c4=view.r&&!sr108.active?n?.route:null;
+   const sec=nav.seconds>0?nav.seconds:c4?.remainingTimeSec;
+   const min=sec>0&&sec<=172800?Math.ceil(sec/60):0;
+   const eta=min?new Date(Date.now()+sec*1000):null;
+   text('eta',eta?[eta.getHours(),eta.getMinutes()].map(x=>String(x).padStart(2,'0')).join(':'):'—');
+   text('time116',min?(min>=60?Math.floor(min/60)+' 時 '+min%60:min)+' 分':'—');
+   text('remainTime','剩餘里程');
+   text('distance',Number.isFinite(nav.remaining)&&nav.remaining>=0?(nav.remaining/1000).toFixed(nav.remaining<1000?2:1)+' km':'—')
+ }
+ function frame(now,p,radar){
+   if(!body.classList.contains('drive116'))return;
+   if(now>=nextStatus||now===atMap){
+     nextStatus=now+90;gauges116(p,radar,now);
+     const key=view.nav&&(sr108.key||view.nav.gen||'route');
+     const nav=view.nav,step=nav?[key,nav.icon,nav.action,nav.next,nav.seg].join('/'):'';
+     const meters=nav?.distance,action=nav?.action||direction(nav?.icon);
+     if(step===turn&&Number.isFinite(lastDistance)&&meters>=0&&view.r&&!view.r.held&&
+        action&&action!=='直行'&&[50,200].some(d=>lastDistance>d&&meters<=d))
+       notify('前方 '+distance(meters)+' '+action,now);
+     turn=step;lastDistance=meters;
+     if(key&&oldRoute!==key)notify('開始導航',now);
+     if(view.r?.held&&!oldHeld)notify('等待路線更新',now);
+     if(oldHeld&&view.r&&!view.r.held)notify('路線已更新',now);
+     if(oldRoute&&!key){whole=false;notify('導航已暫停或結束',now)}
+     oldRoute=key;oldHeld=!!view.r?.held;
+     if(expireNotice(now))el('toast116').hidden=true;
+     else{text('toast116',flash+'  ×');el('toast116').hidden=false}
+   }
+   perception116.status(p);
+   if(split&&(now>=nextMap||view.r!==latestRoute)){
+     nextMap=now+180;latestRoute=view.r;drawMap()
+   }
+ }
+ function expireNotice(now){return !enabled('notice116')||now>=expires}
+ let latestRoute=null;
+ function drawMap(){
+   const m=bird.getContext('2d'),w=split,h=innerHeight;
+   const color=(a,b)=>light?a:b;
+   m.fillStyle=color('#e3e9eb','#152c42');m.fillRect(0,0,w,h);
+   m.font='600 13px system-ui';m.textAlign='center';m.textBaseline='middle';
+   const f=view.fix;
+   // A stationary fix has no measured heading. Show it north-up without
+   // claiming a direction, and keep the last heading out of navigation.
+   const rest=!f&&Math.abs(fresh('carState',500)?.vEgo)<.7?locations107.choose(clock()):null;
+   const stopped=!!(rest&&!rest.last&&rest.accuracy<=25);
+   const pos=stopped?rest:f;
+   const routed=!!(view.nav&&(view.r||(stopped&&sr108.key&&sr108.active)));
+   el('fit116').hidden=!routed;
+   if(!pos||!stopped&&!Number.isFinite(f.heading)){
+     m.fillStyle=color('#446078','#cee3f8');m.fillText('等待行進方向與定位',w/2,h/2);return
+   }
+   const a=stopped?0:f.heading*rad,c=Math.cos(a),s=Math.sin(a),mx=111320*Math.cos(pos.lat*rad);
+   const metres=([lon,lat])=>[(lon-pos.lon)*mx,(lat-pos.lat)*110900];
+   const active=sr108.active;
+   const path=[];
+   if(routed){
+     if(active&&sr108.key){
+       const end=active.path.length-1,step=Math.max(1,Math.ceil((end-active.index)/3000));
+       for(let i=active.index;i<end;i+=step)path.push(metres(active.path[i]));
+       path.push(metres(active.path[end]))
+     }else for(const [x,z] of view.r.path)path.push([x*c+z*s,z*c-x*s])
+   }
+   const full=whole&&path.length>1;
+   text('fit116',full?'回到位置':active?'路線全覽':'前方路線');
+   let u=w/2-s*w*.14,v=h*.49+c*h*.095,k=Math.min(w/240,h/310);
+   if(full){
+     const xs=path.map(p=>p[0]),ys=path.map(p=>p[1]);
+     const l=Math.min(0,...xs),r=Math.max(0,...xs),b=Math.min(0,...ys),t=Math.max(0,...ys);
+     const top=h>410?127:91,base=h-95;
+     k=Math.min((w-90)/Math.max(60,r-l),(base-top)/Math.max(60,t-b));
+     u=w/2-(l+r)*k/2;v=(top+base)/2+(b+t)*k/2
+   }
+   const screen=([x,y])=>[u+x*k,v-y*k],coords=p=>screen(metres(p));
+   const line=(q,col,width)=>{m.strokeStyle=col;m.lineWidth=width;m.stroke(q)};
+   const circle=(x,y,size,col)=>{m.beginPath();m.arc(x,y,size,0,Math.PI*2);m.fillStyle=col;m.fill()};
+   m.lineJoin='round';m.lineCap='round';
+   const buckets=[new Path2D(),new Path2D(),new Path2D()],names=[];
+   if(k>.07){
+     if(k>.6){
+       m.fillStyle=color('#d3dddf','#213d54');
+       for(const obj of nearby3d){
+         if(obj.kind===4||obj.kind>5||obj.ring.length<3)continue;
+         const [x,y]=coords(obj.center);
+         if(x< -60||x>w+60||y< -60||y>h+60)continue;
+         m.beginPath();for(const p of obj.ring)m.lineTo(...coords(p));m.closePath();m.fill()
+       }
+     }
+     for(const row of rows){
+       const pts=row[6];if(!pts||pts.length<2)continue;
+       const name=row[1]?.[0]||'',rank=Math.max(...(row[9]||[0]))>=2?2:name?1:0;
+       if(!rank&&k<.35)continue;
+       let prev=coords(pts[0]),best=null;
+       for(let i=1;i<pts.length;i++){
+         const [x,y]=prev;prev=coords(pts[i]);const [x1,y1]=prev;
+         if(Math.max(x,x1)<-10||Math.min(x,x1)>w+10||Math.max(y,y1)<-10||Math.min(y,y1)>h+10)continue;
+         buckets[rank].moveTo(x,y);buckets[rank].lineTo(x1,y1);
+         if(!name||name.length>16)continue;
+         const dx=x1-x,dy=y1-y,len=Math.hypot(dx,dy);
+         if(len<5)continue;
+         const pos=Math.max(.12,Math.min(.88,((.5*w-x)*dx+(.47*h-y)*dy)/(len*len)));
+         const a=x+pos*dx,b=y+pos*dy;
+         if(a<48||a>w-48||b<98||b>h-93||Math.hypot(a-u,b-v)<36)continue;
+         if(!best||best.len<len)best={a,b,len,name,rank,ang:Math.atan2(dy,dx)+(dx<0?Math.PI:0)}
+       }
+       if(best)names.push(best)
+     }
+     for(const outline of [true,false])for(let i=0;i<3;i++){
+       const width=Math.max(2,Math.min(16,[3,5,7][i]*k));
+       line(buckets[i],outline?color('#bdccd0','#0c2033'):i===2?color('#ffdc93','#ac8050'):color('#fff','#405d78'),outline?width+2:width)
+     }
+   }
+   if(path.length>1){
+     const q=new Path2D();
+     for(const p of path)q.lineTo(...screen(p));
+     line(q,'#085ab8',full?7:10);line(q,view.r?.held?'#82adcb':'#3ccaff',full?4:6);
+     if(active){
+       const [x,y]=screen(path.at(-1));circle(x,y,9,'white');circle(x,y,6,'#ed4760')
+     }
+   }
+   // At regional zoom the local road cache only covers the car. Annotate
+   // the actual route with spaced manoeuvres instead of extrapolating roads.
+   if(full&&active&&k<.35){
+     const stops=[],labels=new Set();
+     for(const step of active.steps){
+       const name=step.road;
+       if(!name||name.length>14||labels.has(name)||step.at<=active.index)continue;
+       const [x,y]=coords(active.path[step.at]),size=m.measureText(name).width+14;
+       if(size>w-24||Math.hypot(x-u,y-v)<40)continue;
+       const tx=Math.max(size/2+10,Math.min(w-size/2-10,x));
+       const ty=[y-25,y+25].find(t=>t>=Math.min(h*.32,126)&&t<h-92&&
+         !stops.some(p=>Math.abs(p.x-tx)<(p.size+size)*.5+9&&Math.abs(p.y-t)<31));
+       if(ty==null)continue;
+       circle(x,y,4,'#fafdff');circle(x,y,2,'#087beb');
+       stops.push({x:tx,y:ty,size});labels.add(name);
+       m.fillStyle=color('#ffffffec','#0b2136eb');m.fillRect(tx-size/2,ty-12,size,24);
+       m.fillStyle=color('#174264','#d2edff');m.fillText(name,tx,ty);
+       if(stops.length===4)break
+     }
+   }
+   const used=[];
+   for(const p of names.sort((a,b)=>b.rank-a.rank||b.len-a.len)){
+     if(full&&active&&k<.35)break;
+     if(used.length>=9)break;
+     if(used.some(t=>t.name===p.name||Math.hypot(p.a-t.a,p.b-t.b)<85))continue;
+     used.push(p);m.save();m.translate(p.a,p.b);m.rotate(p.ang);
+     m.lineWidth=3;m.strokeStyle=color('#ffffffef','#132b42');m.fillStyle=color('#405467','#e0edf9');
+     m.strokeText(p.name,0,0);m.fillText(p.name,0,0);m.restore()
+   }
+   circle(u,v,Math.max(23,Math.min(55,pos.accuracy*k)),'#4dbeff33');
+   circle(u,v,16,'#fff');circle(u,v,13.5,'#087bea');
+   if(!stopped){m.save();m.translate(u,v);m.rotate(a);m.beginPath();m.moveTo(0,-10);m.lineTo(8,8);m.lineTo(0,4);m.lineTo(-8,8);m.closePath();m.fillStyle='white';m.fill();m.restore()}
+   const scale=[5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000].find(x=>x*k>=42);
+   m.fillStyle=color('#3c5060','#deefff');
+   if(scale&&scale*k<w*.42){
+     m.fillRect(17,h-52,scale*k,2);m.textAlign='left';m.fillText(scale>=1000?scale/1000+' km':scale+' m',17,h-65)
+   }
+   const north=mirror()?w-29:29;
+   circle(north,32,17,'#112339df');m.textAlign='center';m.fillStyle='#f0fbff';m.fillText('N',north,34);
+   m.fillStyle='#fa6774';m.fillRect(north-3,18,6,3)
+ }
+ controls();
+ return {layout,frame,notify}
+})();

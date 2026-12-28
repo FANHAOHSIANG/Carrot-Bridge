@@ -3,7 +3,7 @@ let phase106=0,last106=0,road106=null;
 const unified106=()=>srPrefs.road106!==false&&(!demo||previewCity<0);
 function controls106(){
  el('road106').textContent=srPrefs.road106===false?'路面 · 經典':'路面 · SR';
- el('start106').textContent=using106?'關閉影像辨識':'載入並開啟影像辨識'
+ el('start106').textContent=using106?'關閉本機辨識':'Android 輔助辨識'
 }
 function reset106(){
  seen106=previous106=null;seq106=-1;
@@ -34,7 +34,7 @@ function poll106(){
  const types=pair?.types.map(x=>x==='solid'?'實':x==='dash'?'虛':'?').join(' / ');
  el('info106').textContent+=' · 分割 '+d.lines.length+' · LSTR '+d.curves.length+' · 物件 '+b.length+(types?' · '+types:'');
  const watch=el('watch106'),people=b.filter(o=>o.id===0).length;
- watch.hidden=!people||!showCars;
+ watch.hidden=!people||!showCars||srPrefs.notice116===false;
  if(people)watch.textContent='影像估計 · 行人 '+people
 }
 el('road106').onclick=()=>{

@@ -107,7 +107,7 @@ const sr108=(()=>{
    const s=currentPoint(),r=await rpc('search',{query,start:s?xy(s):null},3500);
    return r.places.filter(p=>valid([p.longitude,p.latitude])).map(p=>({
     name:p.place_name,lat:p.latitude,lon:p.longitude,
-    kind:p.accuracy==='approximate'?'近似位置，請核對':({poi:'地點',address:'門牌',crossing:'路口'})[p.feature_type]||'地點'
+    kind:p.feature_type==='street'?'道路中段，請核對門牌':p.accuracy==='approximate'?'近似位置，請核對':({poi:'地點',address:'門牌',crossing:'路口'})[p.feature_type]||'地點'
    }))
   }catch(_){return null}
  }

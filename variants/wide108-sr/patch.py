@@ -116,7 +116,7 @@ function unpack(buf){""")
   const ts=clock()-f.age;
   if(!Number.isFinite(ts)||f.age<0||f.age>3200||grant107===false||!enabled107)return;""")
     sub('<div id="actions">','<div id="actions"><button id="dest104" aria-label="搜尋目的地"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6.8"/><path d="M15 15L21 21"/></svg><span>搜尋</span></button>')
-    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+'<script>'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116'])+'</script></html>')
+    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','dashboard116'])+'</script></html>')
     sub("const nav=now-autoAt<4500?auto:null,c=", "const external=now-autoAt<4500?auto:null;let nav=external;const c=")
     sub("if(fix){\n    const delta=cell?", """const guide108=sr108.tick(raw113,position107?.q,now,external,fix);
   if(guide108||!nav||!fix)route116.clear();
@@ -152,6 +152,28 @@ function unpack(buf){""")
     sub("Math.min(1.05,Math.max(0,(now-stamp)*.001))","Math.min(1.8,Math.max(0,(now-stamp)*.001))")
     sub("+(fix?source:'等待方向')", "+(fix?source+' ±'+Math.round(fix.accuracy)+' m'+(r?.held?' · 路線暫存':''):'等待方向')")
     sub('speed?.155:.4','speed?.093:.4')
+    # The two views have independent projections. The parked map stays full width.
+    sub('<button id="frontButton116"', '<button id="tray116" aria-expanded="false">版面</button><button id="frontButton116"')
+    sub('<span id="gear">', '<span id="cruise116">定速<b id="set116">—</b></span><span id="gear">')
+    sub('<small>km/h</small></div>', '<small>km/h</small><div id="range116">前車 <b id="lead116">—</b> 跟車 <b id="gap116">—</b></div></div>')
+    sub('<small id="remainTime">','<small>行程時間</small><span id="time116">—</span></div><div><small id="remainTime">')
+    sub('  if(W!==innerWidth||H!==innerHeight', """  if(now-statsAt>200||!atMap){update(now);if(!demo){updatePark107(now);sr108.caption()}atMap=statsAt=now}
+  const driveWidth116=dashboard116.layout();
+  if(W!==driveWidth116||H!==innerHeight""")
+    sub('W=innerWidth;H=innerHeight;', 'W=driveWidth116;H=innerHeight;')
+    sub('  if(now-statsAt>200||!atMap){update(now);if(!demo){updatePark107(now);sr108.caption()}atMap=statsAt=now}\n  const {m,r}=view', '  const {m,r}=view')
+    sub('  if(radar&&showCars){', """  const data116=perception116.read(now),targets116=[];
+  dashboard116.frame(now,data116,radar);
+  perception116.paintSpace(data116,radar);
+  if(radar&&showCars){""")
+    sub('drawn.push(a);car(-a.yRel','drawn.push(a);targets116.push(a);car(-a.yRel')
+    sub('  car(0,0,true);','  perception116.actors(data116,targets116);\n  car(0,0,true);')
+    sub("  ctx.fillStyle=ego?'#ff5250':'#ff8974';","  ctx.fillStyle=ego?'#942c38':'#ff8974';")
+    sub("  polygon([[-.43,.13],[.43,.13],[.37,.21],[-.37,.21]],'#455969');","""  polygon([[-.43,.13],[.43,.13],[.37,.21],[-.37,.21]],'#455969');
+  if(ego)perception116.lights(fresh('carState',420));""")
+    sub(f'SR {VERSION} · ©', 'SR 116 測試 · ©')
+    sub('const guide108=sr108.tick(raw113,position107?.q,now,external,fix);', '''const stopped116=!position107&&Math.abs(fresh('carState',500)?.vEgo)<.7?locations107.choose(now):null;
+  const guide108=sr108.tick(raw113,position107?.q||stopped116,now,external,fix);''')
     Path('/tmp/new.html').write_text(s)
     return s
 if __name__=='__main__':patch()

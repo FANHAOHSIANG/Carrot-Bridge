@@ -29,6 +29,10 @@ function makeLocation107(){
    const resting=q&&!q.last&&q.speed>=0&&q.speed<1.3;
    // A stopped fix from another source must not pin a moving map.
    // Fresh gear and vehicle speed still take priority over GNSS drift.
+   // A red-light stop in a forward gear is still the driving screen.
+   if(['drive','sport','low','brake','eco','manumatic'].includes(car?.gearShifter)){
+     previous=null;return null
+   }
    const use=parked||still||(!driving&&!moving&&(!model||resting));
    if(!use){previous=null;return null}
    if(q&&!q.last&&!driving&&(parked||resting||still)){

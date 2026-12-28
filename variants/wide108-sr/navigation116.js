@@ -8,6 +8,7 @@ const receiver116=(()=>{
  let stream=null,host='',next=0,waiting=0,sent=0,serial=0,latest=null;
  function close(ms=0){
    const old=stream;
+   if(typeof perception116!=='undefined')perception116.clear();
    if(host){
      // A lost pairing must also release the independent parked-map cache.
      // A still-live external receiver can repopulate it on the next update.
@@ -26,8 +27,10 @@ const receiver116=(()=>{
        if(now-sent>1600)close(2500);
        return
      }
+     const options=typeof perception116==='undefined'?{}:perception116.request();
      sent=now;waiting=++serial;
-     try{stream.send(JSON.stringify({id:waiting,op:'gps116'}))}catch{close(2500)}
+     next=now+(options.scene?135:380);
+     try{stream.send(JSON.stringify({id:waiting,op:'gps116',...options}))}catch{close(2500)}
      return
    }
    host=addr;sent=now;
@@ -41,6 +44,7 @@ const receiver116=(()=>{
          const r=JSON.parse(e.data),at=clock();
          if(!waiting||r.id!==waiting||r.error||!('fix' in r))return close(60000);
          waiting=0;
+         if(typeof perception116!=='undefined')perception116.accept(r.display,sent);
          const g=r.fix;
          if(!g||!Number.isFinite(g.ageMs)||g.ageMs<0||g.ageMs>=2000||at-sent>600){latest=null;return}
          if(latest&&g.receiver===latest.receiver&&g.unixTimestampMillis<=latest.unixTimestampMillis)return;
@@ -67,7 +71,7 @@ const receiver116=(()=>{
    }
    return pick
  }
- setInterval(poll,400);
+ setInterval(poll,150);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)close();else poll()});
  return {fix,close}
 })();
