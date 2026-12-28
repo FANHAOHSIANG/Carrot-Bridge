@@ -25,7 +25,7 @@ const sr108=(()=>{
     if(error||host!==ip||demo)fail(Error(error||'連線已變更'));else ok(data)
    };
    const timeout=setTimeout(()=>finish(null,reasons.timeout),limit);
-   ws.onopen=()=>{if(!done)ws.send(JSON.stringify({id,op,...args}))};
+   ws.onopen=()=>{if(!done)ws.send(JSON.stringify({id,op,traffic:true,...args}))};
    ws.onmessage=e=>{
     try{
      if(typeof e.data!=='string'||e.data.length>5000000)throw Error();
@@ -42,6 +42,26 @@ const sr108=(()=>{
   if(window.Bridge111){note('正在搜尋 C4…');Bridge111.retry('')}else note('需要 SR111 App')
  };
  el('export111').onclick=()=>window.Bridge111?.export();
+ const roadStatus=s=>{
+  if(!s)return 'C4 需更新 SR112 · 離線估算';
+  const source=(s.sources||[]).includes('Public')?'高公局公開資料':s.mode==='tdx'?'TDX':'國道';
+  return s.mode==='off'?'已選純離線':source+' · '+({idle:'等待連線',live:'已取得路況，依路段套用',loading:'更新中',stale:'已過期 · 離線估算',unavailable:'暫無路況 · 離線估算'})[s.state]+(s.tdx==='failed'?' · TDX 失敗，請檢查帳號與額度':s.tdx==='partial'?' · TDX 部分可用':'')
+ };
+ const mode112=el('mode112');
+ mode112.onchange=()=>{el('credentials112').hidden=mode112.value!=='tdx'};
+ el('setting112').ontoggle=()=>{if(!el('setting112').open){el('secret112').value='';el('id112').value=''}};
+ el('save112').onclick=async()=>{
+  const mode=mode112.value, client_id=el('id112').value.trim(),client_secret=el('secret112').value.trim();
+  if(mode==='tdx'&&(!client_id||!client_secret)){note('請輸入 TDX Client ID 與 Client Secret');return}
+  if(active){note('請先結束導航再更改設定');return}
+  if(!confirm('儲存新設定並取代 C4 原有的路況金鑰？'))return;
+  el('secret112').value='';el('id112').value='';
+  try{
+   const s=await rpc('traffic_settings',mode==='tdx'?{mode,client_id,client_secret}:{mode});
+   if(!s.roadState)throw Error('請更新 C4');
+   el('setting112').open=false;await refresh()
+  }catch(e){note(e.message)}
+ };
  async function refresh(){
   clearTimeout(poll);
   ui('install').hidden=true;
@@ -50,6 +70,9 @@ const sr108=(()=>{
   try{
    const s=await rpc('status',{},3600);
    if(host!==ip)return;
+   el('trafficStatus112').textContent=roadStatus(s.roadState);
+   if(!el('setting112').open&&s.roadState){mode112.value=s.roadState.mode;mode112.onchange()}
+   if(s.roadState?.state==='loading'&&!el('panel104').hidden)poll=setTimeout(refresh,3500);
    if(['downloading','verifying'].includes(s.stage)){
     note(s.stage==='verifying'?'C4 正在驗證圖資':'C4 下載中 · '+Math.floor(s.received/1e6)+' / '+(Math.ceil(s.total/1e6)||'…')+' MB');
     if(!el('panel104').hidden)poll=setTimeout(refresh,2000);
@@ -90,6 +113,10 @@ const sr108=(()=>{
   }
   rows.forEach((o,i)=>paint(i,'#536d87',6));paint(n,'#46caff',8);
   option=rows[n];const line=option.coordinates;
+  const t=fresh112(option.traffic), m=[0];
+  for(let i=1;i<line.length;i++)m.push(m.at(-1)+lengths(line[i-1],line[i]));
+  paint112(c,line,pos,m,t);
+  el('trafficHint112').textContent=t?'北朝上 · 綠順暢／黃慢／紅堵／深紅嚴重 · 藍無資料':'北朝上 · 此路線為離線估算';
   [line[0],line[line.length-1]].forEach((p,i)=>{
    c.beginPath();c.arc(...pos(p),11,0,2*Math.PI);c.fillStyle=i?'#ff8067':'#47e4b3';c.fill();c.strokeStyle='white';c.lineWidth=3;c.stroke()
   });
@@ -110,12 +137,13 @@ const sr108=(()=>{
    if(serial!==token)return;
    if(!choices?.length||choices.length>3||choices.some(a=>!Object.hasOwn(styles,a.style)||!a.coordinates?.length||a.coordinates.length>1000||!a.coordinates.every(valid)))throw Error('沒有可用路線');
    ui('choices').replaceChildren();
+   const live=compare112(choices);
    choices.forEach((o,i)=>{
     const b=document.createElement('button');
-    b.textContent=[styles[o.style],Math.max(1,Math.ceil(o.duration/60))+' 分',distance(o.distance),o.toll?'含收費路段':'',o.roads?.[0]?.name].filter(Boolean).join(' · ');
+    b.textContent=[live&&i===0?'預估較快':'',o.style==='fast'?'一般':styles[o.style],Math.max(1,Math.ceil(o.seconds112/60))+' 分',time112(o.seconds112)+' 到',o.tag112,distance(o.distance),o.toll?'含收費路段':'',o.roads?.[0]?.name].filter(Boolean).join(' · ');
     b.onclick=()=>drawList(choices,i);ui('choices').appendChild(b)
    });
-   drawList(choices,0);ui('preview').hidden=false;srNotice('確認路線後開始引導');
+   drawList(choices,0);ui('preview').hidden=false;srNotice(live?'已按預估時間排序 · 路況只涵蓋部分道路':'沒有符合的即時路況，採離線估算');
    ui('preview').scrollIntoView({block:'nearest'})
   }catch(e){if(token===serial)srNotice(e.message)}
   finally{if(token===serial)ui('plan').disabled=false}
@@ -202,14 +230,21 @@ const sr108=(()=>{
   let j=1;while(j<a.steps.length-1&&a.m[a.steps[j].at]<h.at+1)j++;
   const s=a.steps[j]||a.steps.at(-1),prev=a.steps[j-1]||s,d=Math.max(0,a.m[s.at]-h.at);
   const icon=({'左轉':2,'右轉':3,'左後轉':6,'右後轉':7,'迴轉':8,'直行':9})[s.action]||0;
-  const seconds=prev.after+prev.seconds*Math.min(1,d/Math.max(1,a.m[s.at]-a.m[prev.at]));
+  const base=prev.after+prev.seconds*Math.min(1,d/Math.max(1,a.m[s.at]-a.m[prev.at]));
+  const t=a.session?.traffic?.get(now);
+  if(a.road112!==t||Math.abs((a.offset112??-100)-h.at)>5){
+   a.road112=t;a.offset112=h.at;a.cost112=delay112(t,h.at);parkCache107=null
+  }
+  const extra=a.cost112.delay+(t?a.session.traffic.near(now,h.at):0);
+  const seconds=base+extra;
+  const info=t&&a.cost112.covered>0?source112(t)+' '+Math.min(100,Math.round(100*a.cost112.covered/Math.max(1,remaining)))+'% · +'+Math.ceil(extra/60)+'分':'離線估算';
   const nav={remaining,seconds,road:prev.road,distance:d,icon,action:s.action,next:s.road||a.dest.name,then:0};
   let line=null;
   if(f&&h.d<=12&&h.dot>=.2){
    const path=[h.point,...a.path.slice(h.i+1,h.i+220)].map(local(f));
    line={path,distance:h.d}
   }
-  return current={nav,line,status:'離線 · '+styles[a.style]+' · '+distance(remaining)+' · '+Math.ceil(seconds/60)+' 分'}
+  return current={nav,line,status:time112(seconds)+' 到 · '+distance(remaining)+' · '+Math.ceil(seconds/60)+' 分 · '+info}
  }
  function caption(){
   if(current){
@@ -221,7 +256,8 @@ const sr108=(()=>{
   if(!active||!current?.nav)return;
   c.save();c.beginPath();c.lineWidth=6;c.lineJoin='round';c.strokeStyle='#1581ef';
   for(let i=active.index;i<Math.min(active.path.length,active.index+650);i++)c.lineTo(...coords(active.path[i]));
-  c.stroke();c.restore()
+  c.stroke();c.restore();
+  paint112(c,active.path,coords,active.m,active.session?.traffic?.get(clock()),active.index,active.index+650)
  }
  window.addEventListener('pagehide',()=>end('closed'));
  return {refresh,search,select,end,tick,caption,parked,get active(){return active},get key(){return current?.nav?active?.key:0}}

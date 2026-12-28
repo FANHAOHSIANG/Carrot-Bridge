@@ -15,7 +15,7 @@ import org.json.JSONObject;
 final class Journal111 {
   static final ExecutorService io=Executors.newSingleThreadExecutor();
   static final Set<String> allowed=new HashSet<>(Arrays.asList((
-    "app_open resume pause sr_open sr_close discover offline multiple pairing denied expired busy verified failed " +
+    "traffic_live traffic_offline app_open resume pause sr_open sr_close discover offline multiple pairing denied expired busy verified failed " +
     "link_lost bad_key connect disconnect search choices route replan end amap arrived waiting off_route replanning active " +
     "checking paired waiting_carrot waiting_gps gps_quality lateral_mismatch progress_mismatch position_jump heading_mismatch " +
     "turn_mismatch external_navigation unsupported_turn command_only unavailable changed js_error rpc_error export crash").split(" ")));
@@ -46,7 +46,7 @@ final class Journal111 {
         for(int i=2;i>=0;i--)if(file(c,i).exists())file(c,i).renameTo(file(c,i+1));
         if(f.length()>524288)f.delete();
       }
-      JSONObject j=new JSONObject().put("time_ms",System.currentTimeMillis()).put("sr",111).put("event",event);
+      JSONObject j=new JSONObject().put("time_ms",System.currentTimeMillis()).put("sr",112).put("event",event);
       if(gap>=0)j.put("gap_m",Math.min(gap,999));
       if(lateral>=0)j.put("lateral_m",Math.min(lateral,999));
       if(accuracy>=0)j.put("gps_accuracy_m",Math.min(accuracy,999));
@@ -58,7 +58,7 @@ final class Journal111 {
     io.execute(()->{
       ContentResolver cr=a.getContentResolver();
       Uri uri=null;
-      String name="Carrot-Bridge-SR111-"+new SimpleDateFormat("yyyyMMdd-HHmmss",Locale.US).format(new Date())+".txt";
+      String name="Carrot-Bridge-SR112-"+new SimpleDateFormat("yyyyMMdd-HHmmss",Locale.US).format(new Date())+".txt";
       try{
         ContentValues values=new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME,name);

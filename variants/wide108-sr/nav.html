@@ -51,6 +51,10 @@ body.park107.free #title{min-width:min(245px,36vw)}
 #panel104 #paneltools108{margin-bottom:4px}
 body.park107 #zoom{display:grid}
 @media(max-width:610px) and (max-height:600px){body.park107 #zoom{right:8px;top:42%;gap:4px}body.park107 #zoom button{min-height:34px;width:38px;padding:3px}}
+#panel104 details{margin:6px 0 12px;padding:9px 10px;background:#122737;border-radius:10px}
+#panel104 summary{cursor:pointer;color:#9ee3dd}
+#panel104 details input,#panel104 details select{width:100%;box-sizing:border-box;margin:5px 0}
+#panel104 #trafficStatus112{margin:5px 0;color:#bcece7}
 </style>
 <span id="watch106" hidden></span>
 <span id="badge105" hidden></span>
@@ -59,13 +63,19 @@ body.park107 #zoom{display:grid}
 <div class="bar"><h3>目的地</h3><button id="lite104"></button><button id="close104">回地圖</button></div>
 <div class="bar"><input id="query104" aria-label="搜尋台灣地點" enterkeyhint="search" placeholder="地名、地址或緯度,經度" maxlength="80" autocomplete="off"><button class="go" id="go104">搜尋</button></div>
 <small id="osm108" role="status">台灣離線搜尋 · 連線 C4 可使用 Valhalla</small>
-<div id="paneltools108" class="bar"><button id="pair108">尋找 C4</button><button id="export111">下載日誌</button><button id="install108" hidden>下載離線圖資</button><button id="end108" hidden>結束離線導航</button></div>
+<div id="paneltools108" class="bar"><button id="pair108">尋找 C4</button><button id="export111">下載日誌</button><button id="install108" hidden>下載離線圖資</button><button id="end108" hidden>結束 Valhalla 導航</button></div>
+<small id="trafficStatus112">無即時資料時使用離線估算</small>
+<details id="setting112"><summary>路況設定</summary>
+<select id="mode112" aria-label="路況來源"><option value="public">高公局公開資料 · 國道</option><option value="tdx">TDX · 國道＋省道</option><option value="off">純離線</option></select>
+<div id="credentials112" hidden><input id="id112" autocomplete="off" placeholder="TDX Client ID" maxlength="256"><input id="secret112" type="password" autocomplete="new-password" placeholder="TDX Client Secret" maxlength="256"></div>
+<small>只傳給配對的 C4。儲存其他模式會移除舊金鑰。TDX 依帳號方案計量。</small>
+<button id="save112" type="button">儲存路況設定</button></details>
 <div id="msg104" role="status"></div>
 <div id="picked104" hidden>
 <h3 id="name104"></h3><small id="addr104"></small>
-<div class="bar"><button id="plan108">離線選路</button><button id="route104">高德選路</button><button id="start104">高德背景導航</button></div>
-<div id="preview108" hidden><small>路線全覽 · 北朝上 · 無即時路況</small><canvas width="720" height="260" id="overview108"></canvas>
-<div id="choices108"></div><div class="bar"><button id="begin108">開始離線導航</button><button id="cancel108">收起</button></div></div>
+<div class="bar"><button id="plan108">Valhalla 選路</button><button id="route104">高德選路</button><button id="start104">高德背景導航</button></div>
+<div id="preview108" hidden><small id="trafficHint112">路線全覽 · 北朝上</small><canvas width="720" height="260" id="overview108"></canvas>
+<div id="choices108"></div><div class="bar"><button id="begin108">開始 Valhalla 導航</button><button id="cancel108">收起</button></div></div>
 <div class="bar"><button id="home104">設為住家</button><button id="work104">設為公司</button></div>
 <small>近似門牌與道路中段可能偏離入口，請先核對。</small><hr>
 </div>

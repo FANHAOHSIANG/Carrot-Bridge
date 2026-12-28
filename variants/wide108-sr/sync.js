@@ -55,20 +55,21 @@ function checkLabel110(check){
 
 // A plan and its progress share one private WebSocket. Never publish vehicle control messages.
 function srSession109(ws,generation){
+ const traffic=typeof trafficSession112==='function'?trafficSession112():null;
  let detail='',lastEvent='',lastLog=-Infinity;
  let boundary=0,expires=-Infinity;
  const leases=new Map();
  let seq=0,acked=0,seen=-Infinity,sent=-Infinity,state='',reply='',closed=false;
  function close(reason){
   if(closed)return;
-  closed=true;journal111(reason||'link_lost');
+  traffic?.reset();closed=true;journal111(reason||'link_lost');
   if(ws.readyState===1&&reason){
    try{ws.send(JSON.stringify({op:'progress',id:++seq,sequence:seq,generation,state:reason}))}catch(_){}
   }
   ws.close()
  }
  ws.onerror=()=>close();
- ws.onclose=()=>{if(!closed)journal111('link_lost');closed=true};
+ ws.onclose=()=>{traffic?.reset();if(!closed)journal111('link_lost');closed=true};
  ws.onmessage=e=>{
   if(closed)return;
   try{
@@ -81,7 +82,7 @@ function srSession109(ws,generation){
    if(r.sequence<=acked)return;
    acked=r.sequence;
    if(acked<boundary)return;
-   seen=clock();expires=until??-Infinity;reply=r.state;detail=checkLabel110(r.check);
+   seen=clock();expires=until??-Infinity;reply=r.state;detail=checkLabel110(r.check);traffic?.receive(r,seen);
    const event=r.check?.status||r.state;
    if(event!==lastEvent||seen-lastLog>=5000){journal111(event,r.check);lastEvent=event;lastLog=seen}
   }catch(_){close()}
@@ -93,7 +94,7 @@ function srSession109(ws,generation){
   if(ws.bufferedAmount>4096||seq-acked>8)return close();
   const msg={op:'progress',id:++seq,sequence:seq,generation,state:mode};
   if(mode==='active')Object.assign(msg,{segment:match.i,fraction:match.t,ageMs:Math.ceil(age)});
-  if(mode!==state){reply='';boundary=seq}
+  if(mode!==state){traffic?.reset();reply='';boundary=seq}
   leases.set(seq,mode==='active'?now+2000-Math.ceil(age):-Infinity);
   state=mode;sent=now;
   try{ws.send(JSON.stringify(msg))}catch(_){close()}
@@ -104,5 +105,5 @@ function srSession109(ws,generation){
   if(state!=='active')return '同步暫停';
   return reply==='active'&&clock()-seen<1400&&clock()<expires?detail:'等待 C4'
  }
- return {update,close,label,generation}
+ return {update,close,label,generation,traffic}
 }

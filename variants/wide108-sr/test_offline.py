@@ -14,6 +14,13 @@ async def test():
   key=rotate(path)
   with patch.object(secure,'KEY_FILE',path):
    register(app,Path('navdata').resolve())
+  from openpilot.selfdrive.carrot.server.features.sr108 import traffic
+  import time
+  service=next(r.handler.__self__ for r in app.router.routes() if r.method=='POST')
+  route=await service.handle({},dict(op='route',start=[120.968,24.804],end=[121.04039,24.80749],style='fast'))
+  grid=traffic.build(json.dumps([dict(SectionID='fixture',Geometry={'type':'LineString','coordinates':route['path']})]).encode())
+  service.traffic.sources=(('Freeway',grid,{'fixture':(12,time.time()-5)}),)
+  service.traffic.version+=1
   await exercise(app,key)
 
 async def exercise(app,key):
@@ -74,6 +81,7 @@ async def exercise(app,key):
    await page.locator('.item').first.click()
    await page.click('#plan108');await page.wait_for_selector('#choices108 button',timeout=20000)
    print('choices',await page.inner_text('#choices108'),await page.inner_text('#msg104'),errors)
+   assert 'TDX' in await page.inner_text('#choices108')
    await page.screenshot(path='/tmp/choices.png')
    assert await page.evaluate("el('overview108').getBoundingClientRect().right<=el('panel104').getBoundingClientRect().right")
    assert await page.locator('#choices108 button').count()>0
@@ -85,6 +93,8 @@ async def exercise(app,key):
    assert 1<len(live['naviV2']['route']['polyline'])<=4096
    await page.wait_for_function("()=>sr108.active.session?.label().startsWith('C4 僅核對')")
    assert abs(live['navInstructionCarrot']['maneuverDistance']-await page.evaluate('view.nav.distance'))<3
+   await page.wait_for_function("()=>!!sr108.active?.session?.traffic?.get(clock())")
+   print('PASS simulated TDX speed overlay on real Hsinchu road',await page.evaluate("el('source').textContent"))
    await page.screenshot(path='/tmp/guidance.png')
    # Withdraw both display fields during a GPS outage, even if the App stays connected.
    await page.evaluate("clearInterval(gpsTimer)")
