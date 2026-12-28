@@ -45,8 +45,6 @@ jobs:
           python - <<'PYTHON'
           from pathlib import Path
           s=Path('/tmp/ui.html').read_text()
-          print(len(s))
-          for line in s.splitlines():
-              if 0<len(line)<680 and ('function ' in line or any(k in line for k in ('source=','fix=','heading','showCars','showPrediction','overhead','zoom','livePose','carState','gpsLocation','stroke(','rainbow','roadInk','m.path','srCamera','save(','conn=','ws://','localStorage','currentModel','lease','atMap','elapsed','setup','radarState'))):
-                  print(line)
+          for start,end in [('function local(fix)','function prediction('),('function update(now)','function polygon('),('function render(now)','</script>'),('let light=true','function direction(')]:
+              print(s[s.index(start):s.index(end,s.index(start))][:6300])
           PYTHON
