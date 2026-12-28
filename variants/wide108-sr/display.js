@@ -53,7 +53,12 @@ document.addEventListener('visibilitychange',poll106);
 function scene106(m,r,camera,filtered,pred,now){
  const seen=!demo&&now-lastSeen106<1200?seen106:null;
  if(demo)camera={x:0,z:0,c:1,s:0};
- const map=r&&(demo||r.distance<10)?r.path:m.align?m.corridor||m.path:[];
+ // Never drag an adjacent parallel road onto the car when the map rules
+ // it out, or when two elevations are plausible and the offset exceeds a lane.
+ const conflict=r&&r.distance>3.5&&(m.reason==='高架／平面不明'||
+   m.align&&Math.abs(m.align.x-r.path[0]?.[0])>3.5||r.distance>view.fix?.accuracy+2);
+ const usable=r&&(demo||(!conflict&&r.distance<10&&view.fix?.accuracy<=15&&now-view.fix.ts<2500));
+ const map=usable?r.path:m.align?m.corridor||m.path:[];
  const road=road106=corridor106(filtered,lane105.info(now),map,camera,pred,seen);
  const car=fresh('carState',650);
  const speed=demo?12:(car?.vEgo??view.fix?.speed??0);
@@ -68,7 +73,7 @@ function scene106(m,r,camera,filtered,pred,now){
    }else paintMap(m)
  }finally{srCamera=null}
  if(!road){
-   if(map.length&&!filtered&&(!r||map===r.path)){
+   if(map.length&&(!r&&!filtered||usable)){
      srCamera=camera;
      try{stroke(map,r?'#37bafa':'#eaa946',3,!r)}finally{srCamera=null}
    }
@@ -117,17 +122,21 @@ function scene106(m,r,camera,filtered,pred,now){
  }else{
    band(left-.22,left-.10,'#c7d4df88');band(right+.10,right+.22,'#c7d4df88')
  }
- const blue=r&&map===r.path&&(demo||view.fix?.accuracy<=15)?underlay114(map,camera,road):null;
+ const blue=usable?underlay114(map,camera,road):null;
+ road.blue=!!blue;road.ribbon=0;
  if(blue)drawBlue114(blue.pts);
  if(showPrediction&&near&&(painted||pred.length>1)){
-   const limit=Math.min(blue?.limit??end,end,painted?end:Math.max(0,pred[pred.length-1][1]),62);
+   // The ribbon shows C4's own corridor even when the route turns away.
+   // Map confidence and map lateral offset do not govern its lifetime.
+   const limit=Math.min(end,painted?end:Math.max(0,pred[pred.length-1][1]),62);
    const pts=nodes.filter(p=>p.d>=0&&p.d<=limit);
    if(pts.length>=3){
+     road.ribbon=pts.at(-1).d;
      const grad=ctx.createLinearGradient(0,point(pts[0],0)[1],0,point(pts[pts.length-1],0)[1]);
      const colors=['#73ffe5ed','#61ed90ef','#fae768ed','#ff8c51ee','#ff509ceb','#a679ffe0','#49ccff00'];
      colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
-     ctx.globalAlpha=.17;band(-1.4,1.4,grad,pts);
-     ctx.globalAlpha=.96;band(-1.04,1.04,grad,pts)
+     ctx.globalAlpha=.17;band(-1.05,1.05,grad,pts);
+     ctx.globalAlpha=.98;band(-.88,.88,grad,pts)
    }
  }
  ctx.restore();

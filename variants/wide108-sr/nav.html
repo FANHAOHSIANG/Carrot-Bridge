@@ -56,7 +56,31 @@ body.park107 #zoom{display:grid}
 #panel104 details input,#panel104 details select{width:100%;box-sizing:border-box;margin:5px 0}
 #panel104 #trafficStatus112{margin:5px 0;color:#bcece7}
 .simple113 #forecast,.simple113 #badge105{display:none!important}
+#front116{position:fixed;top:76px;right:84px;width:clamp(270px,min(27vw,calc(165vh - 443px)),440px);color:#eff8ff;background:#0a1827;box-shadow:0 6px 26px #06142352;border:1px solid #85acbf55;border-radius:16px;overflow:hidden;z-index:12}
+#front116[hidden],#front116 [hidden]{display:none!important}
+#front116 .picture{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:#06111d}
+#frontImg116{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#camWait116{color:#c5dae8;font-size:14px}
+#camCaption116{position:absolute;left:9px;top:9px;background:#071421cf;border-radius:9px;padding:5px 8px;font-weight:600;font-size:12px}
+#camCaption116:before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:#44e1af}
+#front116 nav{display:flex;gap:4px;padding:6px}
+#front116 button{background:transparent;color:#d3e5f6;font:600 14px system-ui;flex:1;min-height:39px;padding:6px 5px;border:0;border-radius:10px}
+#front116 button[aria-pressed=true],#actions #frontButton116[aria-pressed=true]{background:#067d78;color:white}
+#front116 button:last-child{color:white;border-left:1px solid #b2caea42}
+.front116-on #forecast{padding:10px;justify-content:center;width:47px}
+.front116-on #forecast #label{display:none}
+#front116.big{inset:0;border:0;border-radius:0;width:auto;display:flex;flex-direction:column;z-index:15}
+#front116.big .picture{aspect-ratio:auto;min-height:0;flex:1}
+#front116.big nav{width:min(100%,540px);margin:auto}
+@media(max-width:960px),(max-height:420px){#actions #frontButton116{display:none}#front116{top:65px;right:70px;width:264px}}
+@media(max-width:610px){#front116{top:140px;right:10px;width:min(92vw,300px)}}
+@media(max-height:360px){#front116{top:55px;right:10px}.front116-on #forecast,.front116-on #zoom{visibility:hidden}}
+@media(max-width:610px){.front116-on #forecast,.front116-on #zoom{visibility:hidden}}
 </style>
+<section id="front116" aria-label="前鏡頭預覽" hidden>
+<div class="picture"><img hidden id="frontImg116" alt="C4 前鏡頭"><span id="camWait116" role="status">連接前鏡頭</span><span id="camCaption116" hidden></span></div>
+<nav><button data-lens="0" aria-pressed="true">自動</button><button data-lens="1">前方</button><button data-lens="2">廣角</button><button id="camSize116">放大</button><button id="camClose116">關閉</button></nav>
+</section>
 <span id="watch106" hidden></span>
 <span id="badge105" hidden></span>
 <div id="park107"><div id="address107"></div><button id="home107" hidden>回到位置</button><button id="locate107" hidden>定位授權</button></div>
@@ -64,7 +88,7 @@ body.park107 #zoom{display:grid}
 <div class="bar"><h3>目的地</h3><button id="lite104"></button><button id="close104">回地圖</button></div>
 <div class="bar"><input id="query104" aria-label="搜尋台灣地點" enterkeyhint="search" placeholder="地名、地址或緯度,經度" maxlength="80" autocomplete="off"><button class="go" id="go104">搜尋</button></div>
 <small id="osm108" role="status">台灣離線搜尋 · 連線 C4 可使用 Valhalla</small>
-<div id="paneltools108" class="bar"><button id="pair108">授權導航</button><button id="export111">行車日誌</button><button id="install108" hidden>下載離線圖資</button><button id="end108" hidden>結束 Valhalla 導航</button></div>
+<div id="paneltools108" class="bar"><button id="pair108">授權導航</button><button id="frontOpen116">前鏡頭</button><button id="export111">行車日誌</button><button id="install108" hidden>下載離線圖資</button><button id="end108" hidden>結束 Valhalla 導航</button></div>
 <small id="trafficStatus112">無即時資料時使用離線估算</small>
 <details id="setting112"><summary>路況設定</summary>
 <select id="mode112" aria-label="路況來源"><option value="public">高公局公開資料 · 國道</option><option value="tdx">TDX · 國道＋省道</option><option value="off">純離線</option></select>
@@ -86,7 +110,7 @@ body.park107 #zoom{display:grid}
 <hr><div class="bar"><button id="toggle105">車道穩定</button><small id="info105"></small></div>
 <div class="bar"><button id="lanes113">車道線 關</button><button id="road106"></button><button id="start106" class="go"></button></div>
 <small id="info106">辨識已關閉</small>
-<small>內建物件與 LSTR 模型，額外車道分割模型首次連網下載。影像只在本機處理，影像辨識每次進入需手動開啟。彩帶是行駛走廊示意，請以實際路況為準。</small><hr>
+<small>前鏡頭預覽需配對 C4，預覽時會自動選擇可用來源，不錄影。內建物件與 LSTR 模型，額外車道分割模型首次連網下載。影像只在本機處理，影像辨識每次進入需手動開啟。彩帶是行駛走廊示意，請以實際路況為準。</small><hr>
 <small id="fix104"></small>
 <small>輕量模式保留道路和 C4，省略建物。預設只繪製地圖路網，藍線是導航路線，虛線為推估。開啟車道後可切換 SR 或經典模式。經典模式黃色虛線為路網推估。<br>© OpenStreetMap contributors · ODbL 1.0<br>Valhalla · TonyBinheWu/sunnypilot · 台灣離線路網<br>Geofabrik 台灣離線索引 · 2026-12-26</small>
 </section>

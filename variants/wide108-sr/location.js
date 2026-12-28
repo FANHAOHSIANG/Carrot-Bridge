@@ -14,8 +14,9 @@ function makeLocation107(){
    for(const p of candidates.values()){
      let age=now-p.ts;
      if(age< -100||age>86400000)continue;
-     const last=age>5000||!!p.cached;
-     const score=last?1000+age/1000+p.accuracy*.05:p.accuracy+age*.003;
+     const last=age>(p.source==='C4 GPS'&&p.speed>=1.3?2300:5000)||!!p.cached;
+     const primary=p.source==='C4 GPS'&&age<=1600&&p.accuracy<=12;
+     const score=last?1000+age/1000+p.accuracy*.05:p.accuracy+age*.003-(primary?20:0);
      if(score<rank){rank=score;pick={...p,age:Math.max(0,age),last}}
    }
    return pick
@@ -28,7 +29,7 @@ function makeLocation107(){
    const resting=q&&!q.last&&q.speed>=0&&q.speed<1.3;
    // A stopped fix from another source must not pin a moving map.
    // Fresh gear and vehicle speed still take priority over GNSS drift.
-   const use=parked||still||(!moving&&(!model||(!driving&&resting)));
+   const use=parked||still||(!driving&&!moving&&(!model||resting));
    if(!use){previous=null;return null}
    if(q&&!q.last&&!driving&&(parked||resting||still)){
      // Jitter guard for parked GNSS. Preserve the reported accuracy circle.
@@ -71,8 +72,8 @@ document.addEventListener('visibilitychange',heartbeat107);
 function locate107(now,g,fromC4){
  if(phone)locations107.add(phone,'Android GPS');
  if(!g?.hasFix)return;
- const age=Date.now()-g.unixTimestampMillis;
+ const age=now-g.ts;
  if(!Number.isFinite(age)||age< -1000||age>4000)return;
  locations107.add({lat:g.latitude,lon:g.longitude,speed:g.speed,accuracy:g.horizontalAccuracy,
-   ts:Math.min(frames.gpsLocationExternal.ts,clock()-Math.max(0,age)),heading:fromC4?.heading},'C4 GPS')
+   ts:g.ts,heading:fromC4?.heading},'C4 GPS')
 }

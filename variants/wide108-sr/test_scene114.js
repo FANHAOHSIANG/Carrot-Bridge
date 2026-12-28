@@ -21,3 +21,16 @@ assert(turn.pts.every(p=>p.z===25||p.x===0));
 assert.equal(c.underlay114([[1,0],[1,80]],cam,road).limit,56);
 assert.equal(c.underlay114([[10,0],[10,90]],cam,road),null);
 console.log('Side evidence, stationary clutter, identity changes, near ribbon and 90 degree route OK');
+for(const offset of [-8.7,-6.2,-3.6,0,3.4,4.5,8.7]){
+ for(const z of [0,5.5,19,39,60]){
+  const cam={x:0,z,c:1,s:0};
+  const line=c.underlay114([[offset,0],[offset,18],[offset,50],[offset,240]],cam,road);
+  assert.equal(line.limit,56);
+  assert(line.pts.every(p=>Math.abs(p.x)<.0001),'A fixed lateral error must not create a bend');
+  const fork=c.underlay114([[offset,0],[offset,z+28],[offset+28,z+56]],cam,road);
+  assert(fork.limit>22&&fork.limit<34);
+  assert(Math.abs(fork.pts.at(-1).x-28)<.001);
+ }
+}
+assert.equal(c.underlay114([[0,-2],[0,-10]],cam,road),null);
+console.log('PASS fixed bias, multi-vertex motion, true fork and behind-camera rejection');

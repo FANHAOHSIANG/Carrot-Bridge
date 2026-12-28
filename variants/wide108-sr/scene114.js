@@ -68,37 +68,49 @@ function underlay114(path,camera,road){
   if(length>235)break
  }
  if(line.length<2)return null;
- const first=line[0],skip=Math.max(0,Math.min(35,-first.z));
- if(Math.abs(first.x)>8||first.z>7||first.z< -36)return null;
+ // Start at the plane through the car, not at the GPS fix behind it.
+ // Moving 20 m/s between fixes can put a whole segment behind the eye.
+ const first=line[0];
+ if(first.z>7||first.z< -110)return null;
+ let skip=0,leg=1;
+ while(leg<line.length-1&&line[leg].z<0&&line[leg].d<=110)leg++;
+ const u=line[leg-1],v=line[leg];
+ if(v.z<0||v.z<=u.z&&first.z<0)return null;
+ if(u.z<0)skip=u.d+(v.d-u.d)*(-u.z)/(v.z-u.z);
  const pts=[];
- let idx=1,limit=road.end;
- for(const p of line){
-  const a=line[idx-1],b=line[idx];
-  if(!b)break;
-  const n=Math.ceil((b.d-a.d)/1.5);
-  for(let k=0;k<n;k++){
-   const f=k/n,d=a.d+(b.d-a.d)*f-skip;
-   if(d<0||d>190)continue;
-   pts.push({x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,d})
+ for(let i=leg;i<line.length;i++){
+  const a=line[i-1],b=line[i];
+  const begin=Math.max(skip,a.d),stop=Math.min(b.d,skip+190);
+  if(begin>=stop)continue;
+  const n=Math.ceil((stop-begin)/1.5);
+  for(let k=pts.length?1:0;k<=n;k++){
+   const d=begin+(stop-begin)*k/n,t=(d-a.d)/(b.d-a.d);
+   pts.push({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,d:d-skip})
   }
-  idx++
  }
- const last=line.at(-1);
- if(last.d-skip<=190)pts.push({...last,d:last.d-skip});
  if(pts.length<2)return null;
+ const origin=pts[0],dx=origin.x,dz=origin.z;
+ if(Math.abs(dx)>=10||Math.abs(dz)>7)return null;
  const near=road.nodes.filter(p=>p.d>=0);
- let i=1;
- const x0=pts[0].x;
- for(const p of pts){
+ const ahead=pts.find(p=>p.d>=5)||pts.at(-1);
+ const angle=Math.abs(Math.atan2(ahead.x-dx,ahead.z-dz));
+ const aligned=near.length>1&&road.end>=6&&angle<.38;
+ // A constant cross-track bias on parallel geometry is not a fork. Anchor
+ // only when both streams agree on direction. Preserve real turns and exits.
+ let limit=aligned?road.end:0,i=1;
+ if(aligned)for(const p of pts){
   while(i<near.length-1&&near[i].d<p.d)i++;
   const a=near[i-1],b=near[i];
   if(!b||p.d>limit)break;
   const t=(p.d-a.d)/(b.d-a.d);
   const x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
-  if(Math.hypot(p.x-x0-x,p.z-z)>2.1||Math.abs(x0)>3.5){limit=Math.max(0,p.d-3);break}
+  if(Math.hypot(p.x-dx-x,p.z-dz-z)>2.1){limit=Math.max(0,p.d-3);break}
   p.cx=x;p.cz=z
  }
- for(const p of pts){
+ if(aligned)for(const p of pts){
+  // Translation is constant along the visible path. Tapering it off
+  // would invent a bend on a straight road. All segment bearings survive.
+  p.x-=dx;p.z-=dz;
   if(p.cx==null)continue;
   const k=Math.max(0,Math.min(1,(limit-p.d)/8));
   p.x+=(p.cx-p.x)*k;p.z+=(p.cz-p.z)*k
@@ -107,12 +119,12 @@ function underlay114(path,camera,road){
  return {pts,limit}
 }
 function drawBlue114(pts){
- ctx.save();ctx.lineCap='round';
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
  for(let i=1;i<pts.length;i++){
   const a=project(pts[i-1].x,pts[i-1].z),b=project(pts[i].x,pts[i].z);
   if(!Number.isFinite(a[0]+a[1]+b[0]+b[1])||Math.min(a[1],b[1])>H+50)continue;
-  ctx.lineWidth=Math.max(3,Math.min(95,(a[2]+b[2])*1.30));
-  ctx.strokeStyle=light?'#177ee8':'#259eff';
+  ctx.lineWidth=Math.max(3,Math.min(160,(a[2]+b[2])*1.39));
+  ctx.strokeStyle=light?'#096be5':'#1e8aff';
   ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()
  }
  ctx.restore()

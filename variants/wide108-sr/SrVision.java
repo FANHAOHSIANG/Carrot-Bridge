@@ -17,7 +17,6 @@ final class SrVision implements View.OnAttachStateChangeListener {
     "d3761c185daf33897ff3ff5edf28115c5dc829c06c538033accb616d6c67528c",
     "902f0c1f5541d7c41b2528c91038e9ad2188b00eac52e40466148aa06e70344c",
     "3e341083b4af329b07cf94854487280320857510dffc7c592089b118ef9aca5c"};
-  private static final String[] SOURCES={":7000/xiaoge/api/snapshot?stream=wide",":8888/roadrgb.jpg",":7000/xiaoge/api/snapshot?stream=road",":8888/roadgray.jpg"};
   private final File dir;
   private final Context context;
   private volatile String health="";
@@ -42,7 +41,7 @@ final class SrVision implements View.OnAttachStateChangeListener {
     web.addOnAttachStateChangeListener(this);
   }
   public void onViewAttachedToWindow(View v){attached=true;}
-  public void onViewDetachedFromWindow(View v){attached=false;stop();}
+  public synchronized void onViewDetachedFromWindow(View v){attached=false;configure("",-1);stop();}
   private static boolean local(String s){
     if(s==null||s.length()>15)return false;
     String[] a=s.split("\\.",-1);
@@ -61,12 +60,15 @@ final class SrVision implements View.OnAttachStateChangeListener {
   @JavascriptInterface public synchronized void stop(){
     health("vision_stop");enabled=false;generation++;packet="";host="";
     if(worker!=null)worker.interrupt();
+    if(!previewing())configure("",-1);
   }
   @JavascriptInterface public synchronized String poll(String ip){
+    if(enabled&&now()-lease>=6000){stop();start();}
     if(!enabled||!attached)return "{}";
     lease=now();
-    String target=local(ip)?ip:"";
+    String target=trusted(ip)?ip:"";
     if(!host.equals(target)){host=target;packet="";}
+    if(!previewing())configure(target,-1);
     long age=now()-acquired;
     return "{\"status\":"+JSONObject.quote(status+extra)+",\"age\":"+age+",\"data\":"+
       (age<1200&&!packet.isEmpty()?packet:"null")+"}";
@@ -132,29 +134,116 @@ final class SrVision implements View.OnAttachStateChangeListener {
       }finally{if(c!=null)c.disconnect();part.delete();}
     }
   }
-  private Bitmap read(String ip,int i) throws Exception {
-    HttpURLConnection c=(HttpURLConnection)new URL("http://"+ip+SOURCES[i]).openConnection(Proxy.NO_PROXY);
-    c.setInstanceFollowRedirects(false);c.setUseCaches(false);
-    c.setConnectTimeout(450);c.setReadTimeout(800);
+  private String route="",cameraStatus="";
+  private int mode=-1,revision,serial;
+  private long previewLease;
+  private Thread capture;
+  private Snapshot last;
+  private static final class Snapshot {
+    final int seq;final long at;final Camera116.Source source;
+    final byte[] bytes;
+    Snapshot(int seq,long at,Camera116.Source source,byte[] bytes){
+      this.seq=seq;this.at=at;this.source=source;this.bytes=bytes;
+    }
+  }
+  private boolean trusted(String addr){
+    return attached&&local(addr)&&addr.equals(Nearby111.verified)&&"verified".equals(Nearby111.state);
+  }
+  private boolean previewing(){return mode>=0&&now()-previewLease<1500;}
+  private synchronized boolean wanted(){
+    return trusted(route)&&(previewing()||enabled&&now()-lease<1600&&route.equals(host));
+  }
+  private synchronized void configure(String addr,int choice){
+    if(!route.equals(addr)||choice!=mode){
+      route=addr;mode=choice;last=null;packet="";revision++;cameraStatus="連接前鏡頭";
+    }
+    if(capture==null&&wanted()){
+      capture=new Thread(this::captureLoop,"SR-front");
+      capture.start();
+    }
+  }
+  @JavascriptInterface public synchronized String preview116(String addr,int choice,int shown){
+    if(choice<0||choice>2||!trusted(addr)){
+      if(mode>=0)configure(enabled&&trusted(host)?host:"",-1);
+      return "{}";
+    }
+    previewLease=now();
+    configure(addr,choice);
+    Snapshot f=last;
+    long age=f==null?-1:now()-f.at;
+    String label=JSONObject.quote(cameraStatus);
+    if(f==null||age<0||age>=1200)return "{\"status\":"+label+"}";
+    String body=shown==f.seq?"null":"\""+android.util.Base64.encodeToString(f.bytes,android.util.Base64.NO_WRAP)+"\"";
+    return "{\"status\":"+label+",\"seq\":"+f.seq+",\"age\":"+age+",\"jpeg\":"+body+"}";
+  }
+  private static Bitmap decode(byte[] data)throws IOException{
+    BitmapFactory.Options opt=new BitmapFactory.Options();
+    opt.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,opt);
+    if(!"image/jpeg".equals(opt.outMimeType)||opt.outWidth<192||opt.outWidth>2600||opt.outHeight<192||opt.outHeight>1600)throw new IOException();
+    opt.inJustDecodeBounds=false;opt.inSampleSize=opt.outWidth>=1280?2:1;
+    Bitmap img=BitmapFactory.decodeByteArray(data,0,data.length,opt);
+    if(img==null)throw new IOException();
+    return img;
+  }
+  private void captureLoop(){
+    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+    Camera116 selector=null;
+    int previous=-1,hash=0,repeats=0;
     try{
-      if(c.getResponseCode()!=200)throw new IOException();
-      ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-      try(InputStream in=c.getInputStream()){
-        byte[] b=new byte[16384];int n;
-        while((n=in.read(b))!=-1){
-          if(n+bytes.size()>2400000)throw new IOException();
-          bytes.write(b,0,n);
+      for(;;){
+        String addr;int token;boolean visible;
+        synchronized(this){
+          if(!wanted())return;
+          visible=previewing();
+          if(!visible&&mode>=0)configure(route,-1);
+          token=revision;addr=route;
+          if(previous!=token){previous=token;selector=new Camera116(mode);hash=repeats=0;}
         }
+        long start=now(),delay=visible?310:640;
+        Snapshot next=null;
+        Camera116.Source source=selector.source();
+        if(power.isPowerSaveMode()||power.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_SEVERE){
+          selector.status="省電或高溫 · 暫停影像";delay=1800;
+        }else try{
+          byte[] data=Camera116.read(addr,source);
+          Bitmap img=decode(data);
+          try{
+            int lo=255,hi=0;
+            for(int y=4;y<img.getHeight();y+=23)for(int x=5;x<img.getWidth();x+=23){
+              int v=(img.getPixel(x,y)>>8)&255;lo=Math.min(lo,v);hi=Math.max(hi,v);
+            }
+            if(hi-lo<12||now()-start>=1100)throw new IOException();
+            int fingerprint=Arrays.hashCode(data);
+            if(fingerprint==hash){
+              if(++repeats<3){selector.status="等待新影像";}
+              else throw new IOException();
+            }else{
+              if(data.length>280000){
+                ByteArrayOutputStream smaller=new ByteArrayOutputStream();
+                if(!img.compress(Bitmap.CompressFormat.JPEG,76,smaller)||smaller.size()>500000)throw new IOException();
+                data=smaller.toByteArray();
+              }
+              selector.accepted();hash=fingerprint;repeats=0;
+              next=new Snapshot(++serial,start,source,data);
+            }
+          }finally{img.recycle();}
+        }catch(IOException|RuntimeException e){
+          int code=e instanceof Camera116.Unavailable?((Camera116.Unavailable)e).code:0;
+          delay=selector.retry(code);hash=repeats=0;
+        }
+        synchronized(this){
+          if(token!=revision||!wanted())continue;
+          cameraStatus=selector.status;last=next;
+        }
+        // No overlapping requests. Stop promptly even during a slow retry.
+        long until=now()+delay;
+        do{
+          Thread.sleep(Math.min(100,Math.max(1,until-now())));
+          synchronized(this){if(token!=revision||!wanted())break;}
+        }while(now()<until);
       }
-      byte[] data=bytes.toByteArray();
-      BitmapFactory.Options opt=new BitmapFactory.Options();
-      opt.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,opt);
-      if(!"image/jpeg".equals(opt.outMimeType)||opt.outWidth<192||opt.outWidth>2600||opt.outHeight<192||opt.outHeight>1600)throw new IOException();
-      opt.inJustDecodeBounds=false;opt.inSampleSize=opt.outWidth>=1280?2:1;
-      Bitmap img=BitmapFactory.decodeByteArray(data,0,data.length,opt);
-      if(img==null)throw new IOException();
-      return img;
-    }finally{c.disconnect();}
+    }catch(InterruptedException e){Thread.currentThread().interrupt();}
+    finally{synchronized(this){capture=null;last=null;}}
   }
   private void loop(int id){
     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
@@ -170,25 +259,26 @@ final class SrVision implements View.OnAttachStateChangeListener {
         Canvas canvas=new Canvas(scaled);
         Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
         int[] square=new int[416*416],box=new int[416*416];
-        int source=0,miss=0,seq=0,prev=0;
-        String current="";
+        int seq=0,consumed=-1;
         while(alive(id)){
           String ip=host;
           if(ip.isEmpty()){report(id,"模型就緒 · 等待 C4");Thread.sleep(500);continue;}
-          if(!current.equals(ip)){source=miss=prev=0;current=ip;}
           if(power.isPowerSaveMode()||power.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_SEVERE){
             health("vision_heat");report(id,"省電或高溫 · 暫停辨識");Thread.sleep(2000);continue;
           }
-          long start=now();
-          boolean rgb=source<2;
-          Bitmap img;
-          try{img=read(ip,source);}
-          catch(Exception unavailable){
-            source=(source+1)%4;miss++;
-            if(miss>=4)health("vision_none");
-            report(id,miss>=4?"未取得 C4 前鏡頭 · 請確認 Xiaoge 服務":"連接前鏡頭");
-            Thread.sleep(miss%4==0?4000:160);continue;
+          Snapshot snap;int token;String message;
+          synchronized(this){
+            snap=host.equals(route)&&wanted()?last:null;token=revision;message=cameraStatus;
           }
+          if(snap==null||now()-snap.at>1000){
+            health("vision_none");report(id,message);Thread.sleep(220);continue;
+          }
+          if(consumed==snap.seq){Thread.sleep(100);continue;}
+          consumed=snap.seq;
+          long start=snap.at;
+          int source=snap.source.ordinal();
+          boolean rgb=snap.source.rgb;
+          Bitmap img=decode(snap.bytes);
           try{
             canvas.drawBitmap(img,null,new Rect(0,0,416,416),paint);
             scaled.getPixels(square,0,416,0,0,416,416);
@@ -198,19 +288,14 @@ final class SrVision implements View.OnAttachStateChangeListener {
               scaled.getPixels(box,0,416,0,0,416,416);
             }
           }finally{img.recycle();}
-          int lo=255,hi=0;
-          for(int i=0;i<square.length;i+=349){
-            int v=(square[i]>>8)&255;lo=Math.min(lo,v);hi=Math.max(hi,v);
-          }
-          if(hi-lo<12){health("vision_none");report(id,"無有效影像");source=(source+1)%4;Thread.sleep(700);continue;}
-          int fingerprint=Arrays.hashCode(square);
-          if(fingerprint==prev){health("vision_repeat");if(++miss%3==0)source=(source+1)%4;report(id,"影像重複 · 等待更新");Thread.sleep(700);continue;}
-          prev=fingerprint;miss=0;
           JSONObject frame=net.run(square,box,rgb).put("seq",++seq).put("src",source);
           long ms=now()-start;
           health(ms>=1200?"vision_slow":"vision_stream");
-          if(ms>=1200)report(id,"影像逾時 · "+ms+" ms");
-          else emit(id,ip,start,frame.toString(),((rgb?"彩色":"灰階")+" · 物件"+(rgb&&net.lstr()?" + LSTR":"")+(net.segmentation()?" + 分割":""))+" · "+ms+" ms");
+          synchronized(this){
+            if(token!=revision||!trusted(ip))continue;
+            if(ms>=1200)report(id,"影像逾時 · "+ms+" ms");
+            else emit(id,ip,start,frame.toString(),snap.source.label+" · "+((rgb?"彩色":"灰階")+" · 物件"+(rgb&&net.lstr()?" + LSTR":"")+(net.segmentation()?" + 分割":""))+" · "+ms+" ms");
+          }
           Thread.sleep(Math.max(power.getCurrentThermalStatus()>=2?1250:620,ms*2)-ms);
         }
       }
