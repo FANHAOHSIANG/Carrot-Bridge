@@ -1,4 +1,29 @@
 // Display-only navigation. Ask the paired local C4 for geometry; optionally mirror progress for C4 read-only diagnostics.
+// Display-only station on the measured route. Small backwards fixes at a
+// stop cannot switch to a previous segment. Large jumps need two fixes.
+function offlineMark116(a,h,p,now){
+ const old=a.drawn116;
+ const dt=old?(p.ts-old.ts)/1000:Infinity;
+ const current={i:h.i,point:h.point,at:h.at,ts:p.ts};
+ if(old&&dt>=0&&dt<2.3){
+   const delta=h.at-old.at;
+   const limit=8+Math.max(3,p.speed||0)*dt;
+   if((delta<0&&delta>=-4)||(p.speed<.3&&Math.abs(delta)<3)){
+     a.check116=null;
+     return old
+   }
+   if(delta< -4||delta>limit){
+     const check=a.check116;
+     if(!check||now-check.seen>1600||Math.abs(h.at-check.at)>limit){
+       a.check116={...current,seen:now};return null
+     }
+     if(p.ts-check.ts<180)return null
+   }
+ }
+ a.check116=null;
+ return a.drawn116=current
+}
+
 const sr108=(()=>{
  const ui=k=>el(k+'108'), note=s=>ui('osm').textContent=s;
  let seq=0, poll=0, confirmed=0, serial=0, selected=null, active=null, option=null, routeKey=0, current=null, finish='';
@@ -238,6 +263,7 @@ const sr108=(()=>{
   if(external){end('amap');return null}
   const a=active,p=f||q;
   const wait=(status,mode='waiting')=>{
+   a.check116=a.drawn116=null;
    a.session?.update(mode);
    return current={status,line:null,nav:null}
   };
@@ -268,8 +294,11 @@ const sr108=(()=>{
   // A stopped rendering may use the held map bearing. The route session
   // above still receives only the measured point, never the display pose.
   if((f||display?.still116)&&h.d<=12&&h.dot>=.2){
-   const path=[h.point,...a.path.slice(h.i+1,h.i+220)].map(local(display));
-   line={path,distance:h.d}
+   const mark=offlineMark116(a,h,p,now);
+   if(mark){
+    const path=[mark.point,...a.path.slice(mark.i+1,mark.i+220)].map(local(display));
+    line={path,distance:h.d,index:mark.i}
+   }
   }
   return current={nav,line,status:time112(seconds)+' 到 · '+distance(remaining)+' · '+Math.ceil(seconds/60)+' 分 · '+info}
  }

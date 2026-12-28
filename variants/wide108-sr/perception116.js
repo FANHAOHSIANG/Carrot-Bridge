@@ -30,9 +30,10 @@ const perception116=(()=>{
    const valid=(z,x)=>Number.isFinite(z)&&Number.isFinite(x)&&z>=1&&z<=65&&Math.abs(x)<=18;
    const depth=srPrefs.depth116!==false&&fresh('spaceMs',900);
    const objects=fresh('ttl',650)?list('objects',24).filter(([k,z,x])=>Object.hasOwn(labels,k)&&valid(z,x)):[];
-   const lamps=fresh('lampMs',550)?list('lamps',12).filter(a=>a.length>=6&&Object.hasOwn(colors,a[4])):[];
+   const mixed=fresh('mixedMs',350);
+   const lamps=!mixed&&fresh('lampMs',550)?list('lamps',12).filter(a=>a.length>=6&&Object.hasOwn(colors,a[4])):[];
    const points=k=>depth?list(k,96).filter(([z,x])=>valid(z,x)&&z<=46):[];
-   return {meters,status:p.status,objects,lamps,cells:points('cells'),ground:points('ground'),depth,
+   return {meters,status:p.status,objects,lamps,mixed,cells:points('cells'),ground:points('ground'),depth,
      lenses:fresh('ttl',650)&&Array.isArray(p.lenses)?p.lenses.filter(x=>x==='wide'||x==='road'):[]}
  }
  function paintSpace(p,radar){
@@ -149,12 +150,13 @@ const perception116=(()=>{
  }
  function status(data){
    const lamps=el('signals116'),seen=(data.lamps||[]).map(x=>x[4]);
-   const signature=seen.join('/');
-   lamps.hidden=!seen.length;
+   const signature=data.mixed?'mixed':seen.join('/');
+   lamps.hidden=!data.mixed&&!seen.length;
    if(lamps.dataset.state!==signature){
      lamps.dataset.state=signature;
      lamps.replaceChildren();
-     if(seen.length){
+     if(data.mixed)lamps.textContent='紅綠並亮 · 車道未判定';
+     else if(seen.length){
        const caption=document.createElement('small');caption.textContent='號誌';lamps.append(caption);
        for(const color of seen.slice(0,2)){
          const lamp=document.createElement('b');lamp.className=color;

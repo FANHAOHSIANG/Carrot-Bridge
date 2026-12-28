@@ -1,5 +1,5 @@
-// The startup map is only for initial orientation. A stop, a gear change
-// or a reconnect must not take over an established SR layout.
+// Keep the driving layout across stops and disconnects. A fresh, stationary
+// Park reading may temporarily cover it, without changing any saved layout.
 function makeLocation107(){
  const candidates=new Map();
  let previous=null,enteredSR=false,anchor=null;
@@ -26,11 +26,12 @@ function makeLocation107(){
    enteredSR=false;previous=anchor=null
  }
  function mode(now,car,model,moving){
-   if(enteredSR)return null;
-   const q=choose(now);
    const driving=car&&Number.isFinite(car.vEgo)&&Math.abs(car.vEgo)>=1.3;
-   const parked=car?.gearShifter==='park';
    const still=!!(car&&Number.isFinite(car.vEgo)&&Math.abs(car.vEgo)<.7);
+   const parked=car?.gearShifter==='park'&&still;
+   if(enteredSR&&!parked){previous=null;return null}
+   if(parked)anchor=null;
+   const q=choose(now);
    const resting=q&&!q.last&&q.speed>=0&&q.speed<1.3;
    const forward=['drive','sport','low','brake','eco','manumatic'].includes(car?.gearShifter);
    const startup=parked||still||(!driving&&!moving&&(!model||resting));

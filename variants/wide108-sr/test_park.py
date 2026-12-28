@@ -62,11 +62,14 @@ with sync_playwright() as p:
    if(loc.mode(t,null,null,true))return false;
    if(loc.rest(t,null,true))return false;
    const parked={gearShifter:'park',vEgo:0};
-   if(loc.mode(t,parked,null,false)||loc.mode(t,null,null,false))return false;
+   if(!loc.mode(t,parked,null,false)?.parked||loc.mode(t,null,null,false))return false;
+   for(const gearShifter of ['drive','neutral','reverse','unknown'])
+     if(loc.mode(t,{gearShifter,vEgo:0},null,false))return false;
+   if(loc.mode(t,{...parked,vEgo:7},null,true)||loc.mode(t,{gearShifter:'park'},null,false))return false;
    loc.leave();
    return loc.mode(t,parked,null,false).parked
  }''')
- # The startup screen is no longer selected by gear or a temporary loss of both feeds.
+ # The startup screen is not selected by a stop or a temporary loss of both feeds.
  page.evaluate("phoneFix({lat:25.046,lon:121.515,speed:0,accuracy:5,age:0});atMap=0")
  page.wait_for_timeout(320)
  assert page.evaluate("!position107 && view.rest116 && bearing116(view.rest116.point)===30")

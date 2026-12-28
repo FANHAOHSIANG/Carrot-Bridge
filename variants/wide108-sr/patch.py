@@ -9,6 +9,9 @@ def patch():
         s=s.replace(old,new)
     sub("connect-src ws:;", "connect-src ws:; img-src data:;")
     sub('<button id="setup"', '<button id="frontButton116" aria-controls="front116" aria-pressed="false">前鏡頭</button><button id="setup"')
+    # The new projector owns validation and coordinates for both SR and the split map.
+    sub(s[s.index('function route(c,fix,nav){'):s.index('function validIP(s){')], '')
+    sub('const n=text?JSON.parse(text):null;', 'const n=text?JSON.parse(text):null;if(n||auto)autoSeen116=true;')
     sub('function autoLanes(flags){','function autoLanes(flags){received105=clock();')
     sub('function disconnect(){','function disconnect(){lane105.clear();received105=-Infinity;')
     sub("el('leave').onclick=()=>{disconnect();", "el('leave').onclick=()=>{locations107.leave();lastBearing116=null;disconnect();")
@@ -42,7 +45,8 @@ def patch():
 }
 function unpack(buf){""")
     sub('m=match(rows,fix,nav);m.atlas=sceneData(fix,nearby3d)','m=srMatch(fix,nav)')
-    sub('if(!nav)m.path=[];',"""const speed113=fresh('carState',650)?.vEgo;
+    sub('if(!nav)m.path=[];',"""if(nav?.fromC4&&!r)nav=null;
+  const speed113=fresh('carState',650)?.vEgo;
   srMotion.bind(fix&&speed113>=0&&speed113<=65?{...fix,speed:speed113}:fix,source,m,r,now);
   m.corridor=m.path; if(!nav)m.path=[];""")
     sub('function suspendSR(){','function suspendSR(){srMotion.reset();')
@@ -65,9 +69,9 @@ function unpack(buf){""")
   const ts=clock()-f.age;
   if(!phone||ts>phone.ts+8||ts>=phone.ts-8&&goodFix(f)&&!goodFix(phone)){phone={...f,ts};atMap=0}
 }""")
-    sub('const path=forward(hit), visited=', 'const matched=new Set([hit.pts]);const path=forward(hit), visited=')
-    sub('last=choice.e;visited.add', 'last=choice.e;matched.add(last.pts);visited.add')
-    sub('return {edges,labels,path,align:', 'return {edges,labels,path,matched,align:')
+    sub('const path=forward(hit), visited=', 'let turn116=null;const matched=new Set([hit.pts]);const path=forward(hit), visited=')
+    sub('last=choice.e;visited.add', 'if(choice.guided&&turn116==null)turn116=lengthOf(path);last=choice.e;matched.add(last.pts);visited.add')
+    sub('return {edges,labels,path,align:', 'return {edges,labels,path,matched,turn116,align:')
     sub('const scale=zoom;', 'const scale=zoom*(unified106()&&!overhead?1.22:1);')
     sub('H*.030,W*.033','H*(unified106()?.039:.030),W*(unified106()?.041:.033)')
     sub('srCamera=camera;\n  try{if(camera)', """const simple113=!demo&&srPrefs.lanes113!==true;
@@ -137,11 +141,12 @@ function unpack(buf){""")
     sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','dashboard116'])+'</script></html>')
     sub("const nav=now-autoAt<4500?auto:null,c=", "const external=now-autoAt<4500?auto:null;let nav=external;const c=")
     sub("if(fix){\n    const delta=cell?", """const guide108=sr108.tick(raw113,position107?.q||rest116?.point,now,external,fix);
+  if(!guide108&&!nav&&!sr108.active)nav=c4Cue116(c||fresh('carrotNavi',2600));
   if(guide108||!nav||!fix)route116.clear();
   if(guide108){nav=guide108.nav;r=guide108.line}
   if(fix){
     const delta=cell?""")
-    sub("r=route(c,fix,nav);", "if(!guide108)r=route116.read(c,fix,nav,now,frames.carrotNavi?.ts);")
+    sub("r=route(c,fix,nav);", "if(!guide108)r=route116.read(c,fix,nav,now,frames.carrotNavi?.ts,m);")
     sub("showLanes(nav&&now-autoAt", "showLanes(!guide108&&nav&&now-autoAt")
     sub("gauges(nav,fresh('carState',800),c,", "gauges(nav,fresh('carState',800),guide108?null:c,")
     sub("const mode=!nav&&fix?", "const mode=guide108?guide108.status:!nav&&fix?")
@@ -169,13 +174,19 @@ function unpack(buf){""")
     sub("if(!n||!auto||n.gen!==auto.gen||clock()-autoAt>4500){","if(!n||!auto||n.gen!==auto.gen||clock()-autoAt>4500){route116.clear();")
     sub("Math.min(1.05,Math.max(0,(now-stamp)*.001))","Math.min(1.8,Math.max(0,(now-stamp)*.001))")
     sub("+(fix?source:'等待方向')", "+(fix?source+' ±'+Math.round(fix.accuracy)+' m'+(r?.held?' · 路線暫存':''):'等待方向')")
+    sub("'高德 10001　'+(nav?", "'高德 10001　'+(nav?.fromC4?'C4 引導':nav?")
     sub('speed?.155:.4','speed?.093:.4')
     # The two views have independent projections. The parked map stays full width.
     sub('<button id="frontButton116"', '<button id="tray116" aria-expanded="false">版面</button><button id="frontButton116"')
     sub('<span id="gear">', '<span id="cruise116">定速<b id="set116">—</b></span><span id="gear">')
     sub('<small>km/h</small></div>', '<small>km/h</small><div id="range116">前車 <b id="lead116">—</b> 跟車 <b id="gap116">—</b></div></div>')
     sub('<small id="remainTime">','<small>行程時間</small><span id="time116">—</span></div><div><small id="remainTime">')
-    sub('  if(W!==innerWidth||H!==innerHeight', """  if(now-statsAt>200||!atMap){update(now);if(!demo){updatePark107(now);sr108.caption()}atMap=statsAt=now}
+    sub('  if(W!==innerWidth||H!==innerHeight', """  const gearSample116=fresh('carState',800);
+  const toPark116=gearSample116?.gearShifter==='park'&&Math.abs(gearSample116.vEgo)<.7;
+  const s116=frames.carrotNavi?.x;
+  const withdrawn116=view.r&&!sr108.active&&s116&&(!s116.connected||!s116.navigationStatus?.guidanceActive||
+    s116.navigationStatus.offRoute||s116.navigationStatus.routePresent===false);
+  if(now-statsAt>200||!atMap||!demo&&(!!position107?.parked!==toPark116||withdrawn116)){update(now);if(!demo){updatePark107(now);sr108.caption()}atMap=statsAt=now}
   const driveWidth116=dashboard116.layout();
   if(W!==driveWidth116||H!==innerHeight""")
     sub('W=innerWidth;H=innerHeight;', 'W=driveWidth116;H=innerHeight;')

@@ -49,8 +49,25 @@ function diary114(now){
 }
 // The blue route follows real map vertices. Ease out of the measured centre on a
 // straight section and release it immediately at a fork. Never bend the rainbow.
-function underlay114(path,camera,road){
+function underlay114(path,camera,road,joined=false){
  if(!camera||!path?.length)return null;
+ // Round only a verified cartographic corner. The tangent distances
+ // bound the maximum change to 1.5 m and preserve both approach bearings.
+ if(joined){
+  const rounded=[path[0]];
+  for(let i=1;i<path.length-1;i++){
+   const [x,z]=path[i],u=path[i-1][0]-x,v=path[i-1][1]-z;
+   const a=path[i+1][0]-x,b=path[i+1][1]-z,l=Math.hypot(u,v),h=Math.hypot(a,b);
+   const turn=-(u*a+v*b)/(l*h);
+   if(!(l>4&&h>4&&turn>.1&&turn<.995)){rounded.push(path[i]);continue}
+   const d=Math.min(.35*l,.35*h,6,6/Math.hypot(u/l+a/h,v/l+b/h));
+   for(let j=0;j<=6;j++){
+    const t=j/6,r=d*(1-t)**2/l,s=d*t*t/h;
+    rounded.push([x+u*r+a*s,z+v*r+b*s])
+   }
+  }
+  rounded.push(path.at(-1));path=rounded
+ }
  const line=[];
  let length=0;
  for(const [x,z] of path){

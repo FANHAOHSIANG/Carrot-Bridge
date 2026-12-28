@@ -78,7 +78,7 @@ const dashboard116=(()=>{
      body.style.setProperty('--dx',(mirror()?split:0)+'px');
      if(!drive){
        if(demo||innerWidth<820)tray(false);
-       perception116.clear();expires=0;oldHeld=false
+       perception116.clear();perception116.status({});expires=0;oldHeld=false
      }
      if(split){
        const d=srLight()?1:Math.min(2,devicePixelRatio);
@@ -145,7 +145,7 @@ const dashboard116=(()=>{
    m.font='600 13px system-ui';m.textAlign='center';m.textBaseline='middle';
    const f=view.fix;
    const pos=f||view.rest116?.point;
-   const routed=!!(view.nav&&(view.r||(view.rest116&&sr108.key&&sr108.active)));
+   const routed=!!(view.nav&&view.r);
    el('fit116').hidden=!routed;
    const course=bearing116(pos);
    if(!pos||course==null){
@@ -157,8 +157,11 @@ const dashboard116=(()=>{
    const path=[];
    if(routed){
      if(active&&sr108.key){
-       const end=active.path.length-1,step=Math.max(1,Math.ceil((end-active.index)/3000));
-       for(let i=active.index;i<end;i+=step)path.push(metres(active.path[i]));
+       // Begin both maps at the same projected foot, not a vertex behind the vehicle.
+       const start=view.r?.index??active.index;
+       const end=active.path.length-1,step=Math.max(1,Math.ceil((end-start)/3000));
+       if(view.r?.path.length)path.push(view.r.path[0]);
+       for(let i=start+(view.r?1:0);i<end;i+=step)path.push(metres(active.path[i]));
        path.push(metres(active.path[end]))
      }else for(const [x,z] of view.r.path)path.push([x,z]) // already in vehicle coordinates
    }

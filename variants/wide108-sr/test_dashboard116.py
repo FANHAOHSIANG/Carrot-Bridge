@@ -40,6 +40,14 @@ def test():
         assert r[:5]==[True,True,False,'80','93'] and r[5].endswith(' m') and r[6]=='3',r
         assert ':' in r[7] and r[8]=='7 分' and r[9]=='5.1 km' and 'braking116' in r[10] and 'left116' in r[10],r
         assert page.evaluate("perception116.read(clock()).depth&&el('map116').width===448&&W===832")
+        assert page.evaluate("""()=>{
+          const t=clock();
+          perception116.accept({status:'ok',mixedMs:180,lamps:[['image',.4,.1,true,'green',.8]],lampMs:150},t);
+          const data=perception116.read(t+20);
+          perception116.status(data);
+          return data.mixed&&!data.lamps.length&&el('signals116').textContent.includes('車道未判定')
+             &&!perception116.read(t+181).mixed
+        }""")
         assert frame(300,gap116=True)[2]
         assert not page.evaluate("perception116.read(clock()).depth")
         frame(850,gap116=True,absent=True,unset=True)
@@ -47,9 +55,10 @@ def test():
         assert frame(1200,stoplight=True,right=True)[0:3]==[True,True,False]
         assert page.evaluate("el('speedBox').classList.contains('right116')")
         assert frame(1600,park=True)[:3]==[False,True,True]
+        assert page.evaluate("position107?.parked && document.body.classList.contains('park107') && !document.body.classList.contains('drive116') && W===innerWidth && !el('map116').offsetWidth")
         for t,flags in [(1650,dict(gear='neutral')), (1700,dict(gear='reverse')), (1800,dict(noCar=True))]:
-            assert page.evaluate("!position107&&!overhead&&document.body.classList.contains('drive116')&&W===832&&el('map116').width===448")
             assert frame(t,stoplight=True,**flags)[:3]==[False,True,True]
+            assert page.evaluate("!position107&&!overhead&&document.body.classList.contains('drive116')&&W===832&&el('map116').width===448")
         assert page.evaluate("!position107&&!perception116.read(clock()).objects")
         assert frame(2000,off=True)[0] is False
         assert frame(2200,gap116=True)[2]
@@ -58,6 +67,10 @@ def test():
         page.evaluate("el('ratio116').value=45;el('ratio116').dispatchEvent(new Event('input'));el('ratio116').dispatchEvent(new Event('change'))")
         click('done116');frame(2800)
         assert page.evaluate("el('toast116').hidden&&W===704&&el('map116').getBoundingClientRect().x===0&&el('screen').getBoundingClientRect().x===576")
+        frame(2930,park=True)
+        assert page.evaluate("position107?.parked && W===innerWidth && !perception116.request().scene")
+        frame(3070,stoplight=True)
+        assert page.evaluate("!position107 && W===704 && el('screen').getBoundingClientRect().x===576 && !overhead")
         click('hide116');frame(3200)
         assert page.evaluate("W===innerWidth&&!el('map116').offsetWidth")
         click('sense116')
