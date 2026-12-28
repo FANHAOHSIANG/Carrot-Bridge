@@ -49,6 +49,29 @@ function diary114(now){
 }
 // The blue route follows real map vertices. Ease out of the measured centre on a
 // straight section and release it immediately at a fork. Never bend the rainbow.
+// A multi-lane road can have the same lateral offset in both road maps.
+// Only keep this visual underlay when the authenticated offline projection,
+// unambiguous local segment and near model shape agree. Never move a GPS fix.
+function sharedOffset116(r,m,fix,pred){
+ const a=m?.align,foot=r?.path?.[0];
+ if(!r?.paired116||r.held||!a||!foot||m.reason==='高架／平面不明'||
+    !(fix?.accuracy>0&&fix.accuracy<=4&&fix.speed>3&&r.distance<5.5&&
+      Math.abs(a.x-foot[0])<.7&&Math.abs(foot[1])<1.5&&Math.abs(a.angle)<10))return false;
+ function atZ(points,z){
+   for(let i=1;i<(points?.length||0);i++){
+     const [x1,y1]=points[i-1],[x2,y2]=points[i];
+     if(y2<y1-.1)return NaN;
+     if(y2>=z&&y2-y1>.01&&y1<=z)return x1+(x2-x1)*(z-y1)/(y2-y1)
+   }
+   return NaN
+ }
+ for(const z of [6,12,18]){
+   const dx=atZ(r.path,z)-foot[0],modelX=atZ(pred,z);
+   if(!(Math.abs(dx-modelX)<1.25&&Math.abs(dx)<2.6))return false
+ }
+ return true
+}
+
 function underlay114(path,camera,road,joined=false){
  if(!camera||!path?.length)return null;
  // Round only a verified cartographic corner. The tangent distances

@@ -56,7 +56,7 @@ function scene106(m,r,camera,filtered,pred,now){
  // Never drag an adjacent parallel road onto the car when the map rules
  // it out, or when two elevations are plausible and the offset exceeds a lane.
  const conflict=r&&r.distance>3.5&&(m.reason==='高架／平面不明'||
-   m.align&&Math.abs(m.align.x-r.path[0]?.[0])>3.5||!r.matched116&&r.distance>view.fix?.accuracy+2);
+   m.align&&Math.abs(m.align.x-r.path[0]?.[0])>3.5||!r.matched116&&r.distance>view.fix?.accuracy+2&&!sharedOffset116(r,m,view.fix,pred));
  const usable=r&&(demo||(!conflict&&r.distance<10&&view.fix?.accuracy<=15&&now-view.fix.ts<2500));
  const map=usable?r.path:m.align?m.corridor||m.path:[];
  const road=road106=corridor106(filtered,lane105.info(now),map,camera,pred,seen);

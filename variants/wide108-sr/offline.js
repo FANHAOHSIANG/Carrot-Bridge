@@ -24,6 +24,60 @@ function offlineMark116(a,h,p,now){
  return a.drawn116=current
 }
 
+// A pending mark can span two fixes near a sharp bend. Keep the preceding
+// geometry dimmed only while a new fix still lies near that same route.
+// Nothing returned here advances guidance, speed estimates or N16 inputs.
+function recentMark116(a,p,now){
+ const old=a.drawn116;
+ if(!old||!p||p.last||p.cached||p.accuracy>12||!(p.accuracy>0)||
+    p.ts<old.ts||!(now>=p.ts&&now-old.ts<=650)||!Number.isFinite(p.speed))return null;
+ const d=Math.hypot((p.lon-old.point[0])*111320*Math.cos(p.lat*Math.PI/180),(p.lat-old.point[1])*110900);
+ if(!(d<=Math.min(12,5+Math.max(0,p.speed)*(p.ts-old.ts)/1000)))return null;
+ return {...old,held:true}
+}
+
+// Score the measured fix against the selected route. Return a segment and
+// fraction only after motion, direction and competing legs have been checked.
+function matchOffline116(a,p,now){
+ const rad=Math.PI/180, xScale=111320*Math.cos(p.lat*rad);
+ const age=now-p.ts;
+ if(!Number.isFinite(age)||age<0||age>=1500||!(p.accuracy>0&&p.accuracy<=25))return null;
+ const prev=a.match116, speed=Number.isFinite(p.speed)?Math.max(0,p.speed):0;
+ if(prev&&p.ts<prev.ts)return null;
+ if(prev&&p.ts===prev.ts)return prev.hit;
+ const dt=prev?(p.ts-prev.ts)*.001:0;
+ const horizon=prev?Math.min(1200,100+Math.max(speed,prev.speed)*dt*1.5):160;
+ const course=speed>=2&&Number.isFinite(p.heading)?p.heading*rad:null;
+ const maxDist=Math.min(22,Math.max(12,p.accuracy*1.55));
+ const candidates=[];
+ const from=Math.max(0,(prev?.hit.i||0)-36);
+ for(let i=from;i<a.path.length-1&&a.m[i]<a.progress+horizon;i++){
+   const A=a.path[i],B=a.path[i+1],x=(A[0]-p.lon)*xScale,y=(A[1]-p.lat)*110900;
+   const dx=(B[0]-A[0])*xScale,dy=(B[1]-A[1])*110900,l=Math.hypot(dx,dy);
+   if(l<.1)continue;
+   const t=Math.max(0,Math.min(1,-(x*dx+y*dy)/(l*l))),d=Math.hypot(x+t*dx,y+t*dy);
+   const dot=course==null?1:(dx*Math.sin(course)+dy*Math.cos(course))/l;
+   const at=a.m[i]+t*(a.m[i+1]-a.m[i]);
+   if(d>maxDist||dot<.2)continue;
+   const travel=prev?dt*(prev.speed+speed)*.5:0,delta=at-a.progress;
+   const error=Math.abs(delta-travel);
+   if(prev&&(delta< -Math.max(5,p.accuracy)||delta>travel*1.45+Math.min(19,14+p.accuracy+2*dt)))continue;
+   if(!prev&&at>60)continue;
+   const score=d+Math.min(22,error*(prev ? .44 : .19))+14*(1-dot);
+   candidates.push({i,t,at,d,dot,score,point:[A[0]+dx*t/xScale,A[1]+dy*t/110900]})
+ }
+ candidates.sort((a,b)=>a.score-b.score);
+ const h=candidates[0];
+ if(!h||candidates.some(k=>Math.abs(k.at-h.at)>32&&k.score-h.score<Math.max(2.5,.5*p.accuracy)))return null;
+ // Retain a stationary mark, but do not mistake a new sample for a new leg.
+ const last=prev?.hit;
+ const shift=last?Math.hypot((p.lon-last.point[0])*xScale,(p.lat-last.point[1])*110900):Infinity;
+ const frozen=last&&speed<.45&&prev.speed<.45&&shift<=maxDist;
+ const hit=frozen?{...last,d:shift}:h;
+ a.match116={hit,ts:p.ts,speed};
+ return hit
+}
+
 const sr108=(()=>{
  const ui=k=>el(k+'108'), note=s=>ui('osm').textContent=s;
  let seq=0, poll=0, confirmed=0, serial=0, selected=null, active=null, option=null, routeKey=0, current=null, finish='';
@@ -118,6 +172,9 @@ const sr108=(()=>{
    if(['downloading','verifying'].includes(s.stage)){
     note(s.stage==='verifying'?'C4 正在驗證圖資':'C4 下載中 · '+Math.floor(s.received/1e6)+' / '+(Math.ceil(s.total/1e6)||'…')+' MB');
     if(!el('panel104').hidden)poll=setTimeout(refresh,2000);
+   }else if(s.ready&&['failed','space','unavailable'].includes(s.stage)){
+    const message=(s.stage==='space'?'空間不足':'下載或驗證失敗')+'，繼續使用原圖資 '+(s.built||'');
+    note(message);el('updateNote116').textContent=message
    }else if(s.ready)note('已配對 · 離線導航已就緒 · 台灣 '+(s.built||'')+' · Valhalla');
    else{
     ui('install').hidden=false;ui('install').textContent='下載到 C4 · 約 202 MB';
@@ -135,7 +192,7 @@ const sr108=(()=>{
    const s=currentPoint(),r=await rpc('search',{query,start:s?xy(s):null},3500);
    return r.places.filter(p=>valid([p.longitude,p.latitude])).map(p=>({
     name:p.place_name,lat:p.latitude,lon:p.longitude,
-    kind:p.feature_type==='street'?'道路中段，請核對門牌':p.accuracy==='approximate'?'近似位置，請核對':({poi:'地點',address:'門牌',crossing:'路口'})[p.feature_type]||'地點'
+    kind:p.match_confidence==='spelling'?'近似路名，請核對街道與門牌':p.feature_type==='street'?'道路中段，請核對門牌':p.accuracy==='approximate'?'近似位置，請核對':({poi:'地點',address:'門牌',crossing:'路口'})[p.feature_type]||'地點'
    }))
   }catch(_){return null}
  }
@@ -237,26 +294,6 @@ const sr108=(()=>{
   }catch(_){/* Keep the destination but withdraw stale instructions. */}
   finally{a.recalculating=false;atMap=0;parkCache107=null}
  }
- function projectOn(a,f){
-  const p=xy(f),cx=111320*Math.cos(p[1]*rad);
-  let best=null;
-  // Restrict the scan to this part of the route. Avoid jumping to distant return legs.
-  for(let i=Math.max(0,a.index-40);i<a.path.length-1&&a.m[i]<a.progress+Math.max(1200,Math.min(12000,60*(clock()-(a.lastAt||clock()))/1000));i++){
-   const A=a.path[i],B=a.path[i+1],x=(A[0]-p[0])*cx,y=(A[1]-p[1])*110900;
-   const dx=(B[0]-A[0])*cx,dy=(B[1]-A[1])*110900,l=Math.hypot(dx,dy);
-   if(l<.1)continue;
-   const t=Math.max(0,Math.min(1,-(x*dx+y*dy)/(l*l))),d=Math.hypot(x+t*dx,y+t*dy);
-   const h=heading(f),dot=h==null?1:(dx*Math.sin(h*rad)+dy*Math.cos(h*rad))/l;
-   const at=a.m[i]+t*l;
-   const dt=a.lastAt?Math.max(0,(clock()-a.lastAt)/1000):Infinity;
-   const jump=Math.abs(at-a.progress);
-   // Penalize the return leg of a divided road before the U-turn.
-   const excess=dt<3?Math.max(0,jump-12-Math.max(5,f.speed||0)*dt):0;
-   const score=d+Math.min(26,jump*.025)+Math.min(28,excess*.85)+10*(1-dot);
-   if(!best||score<best.score)best={i,t,at,d,score,dot,point:[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]}
-  }
-  return best
- }
  function tick(f,q,now,external,display=f){
   current=null;
   if(!active)return null;
@@ -267,9 +304,9 @@ const sr108=(()=>{
    a.session?.update(mode);
    return current={status,line:null,nav:null}
   };
-  if(!freshPoint(p))return wait('離線導航 · 等待精確定位');
-  const h=projectOn(a,p);
-  if(!h||h.d>Math.max(27,Math.min(50,p.accuracy*1.5))||h.dot<-.55&&p.speed>4){
+  if(!freshPoint(p)||now-p.ts>=1500)return wait('離線導航 · 等待精確定位');
+  const h=matchOffline116(a,p,now);
+  if(!h){
    if(!a.bad)a.bad=now;
    if(now-a.bad>=2500&&f)reroute(a,f,now);
    return wait(a.recalculating?'偏航 · 重新算路中':'離線導航 · 正在確認位置',a.recalculating?'replanning':'off_route')
@@ -294,15 +331,22 @@ const sr108=(()=>{
   // A stopped rendering may use the held map bearing. The route session
   // above still receives only the measured point, never the display pose.
   if((f||display?.still116)&&h.d<=12&&h.dot>=.2){
-   const mark=offlineMark116(a,h,p,now);
+   const mark=offlineMark116(a,h,p,now)||recentMark116(a,p,now);
    if(mark){
     const path=[mark.point,...a.path.slice(mark.i+1,mark.i+220)].map(local(display));
-    line={path,distance:h.d,index:mark.i}
+    line={path,distance:h.d,index:mark.i,held:!!mark.held,paired116:a.session?.review?.()?.status==='paired'}
    }
   }
-  return current={nav,line,status:time112(seconds)+' 到 · '+distance(remaining)+' · '+Math.ceil(seconds/60)+' 分 · '+info}
+  return current={nav,line,status:(line?.held?'核對路線中 · ':'')+time112(seconds)+' 到 · '+distance(remaining)+' · '+Math.ceil(seconds/60)+' 分 · '+info}
  }
  function caption(){
+  const status=el('readout116');
+  if(status){
+    const stats=current?.nav&&srPrefs.review116?active?.session?.review?.():null;
+    status.hidden=!stats?.shadow;
+    el('sync').classList.toggle('reviewing116',!status.hidden);
+    status.textContent=stats?.shadow?reviewLabel116(stats):''
+  }
   if(current){
    el('source').textContent=current.status+' · '+(active?.session?.label()||'僅本機');
    if(!current.nav){el('next').textContent=current.status;el('maneuver').textContent='離線導航'}

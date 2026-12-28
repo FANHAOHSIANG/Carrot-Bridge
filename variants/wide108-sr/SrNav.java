@@ -12,13 +12,16 @@ import java.util.Locale;
 
 public final class SrNav {
   private final Activity host;
+  private final Update116 updates;
+  @JavascriptInterface public void update116(int version){updates.start(version);}
+  @JavascriptInterface public void install116(){updates.install();}
   private final WebView web;
   private final SharedPreferences prefs;
   private volatile int active;
   private static final Object lock=new Object();
   private static final String AMAP="com.autonavi.amapauto";
   private SrNav(Activity a,WebView w){
-    host=a;web=w;prefs=a.getSharedPreferences("nav104",0);
+    host=a;web=w;updates=new Update116(a,w);prefs=a.getSharedPreferences("nav104",0);
   }
   public static void bind(Activity a,WebView w){w.addJavascriptInterface(new Nearby111(a),"Bridge111");w.addJavascriptInterface(new SrNav(a,w),"Places");w.addJavascriptInterface(new SrVision(w),"Vision");w.addJavascriptInterface(new Position107(a,w),"Position107");}
   @JavascriptInterface public String load(){return prefs.getString("prefs","{}");}

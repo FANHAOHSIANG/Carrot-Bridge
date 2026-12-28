@@ -34,3 +34,16 @@ for(const offset of [-8.7,-6.2,-3.6,0,3.4,4.5,8.7]){
 }
 assert.equal(c.underlay114([[0,-2],[0,-10]],cam,road),null);
 console.log('PASS fixed bias, multi-vertex motion, true fork and behind-camera rejection');
+{
+ const r={paired116:true,path:[[-4.9,.05],[-4.8,30]],distance:4.9};
+ const m={align:{angle:2,x:-4.95}},fix={accuracy:2.4,speed:25},pred=[[0,0],[0,30]];
+ assert(c.sharedOffset116(r,m,fix,pred));
+ const deny=(q=r,road=m,p=fix,mdl=pred)=>assert(!c.sharedOffset116(q,road,p,mdl));
+ deny({...r,held:true});deny({...r,paired116:false});deny({...r,distance:6});
+ deny(r,{...m,reason:'高架／平面不明'});
+ deny(r,{align:{angle:2,x:-1.5}});
+ deny(r,m,{...fix,accuracy:8});
+ deny(r,m,fix,[[0,0],[0,9],[4,18]]);
+ deny(r,m,fix,[]);
+ deny({...r,path:[[-4.9,0],[-4.8,7],[-8,19]]});
+}

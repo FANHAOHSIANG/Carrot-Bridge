@@ -32,3 +32,10 @@ assert.equal(clean('300-123 台灣新竹市東區光復路二段１０１號３�
 assert.equal(clean('臺灣台北市信義區市府路一號'),'台北市信義區市府路1號');
 assert.equal(clean('新竹市公道五路二段二百一十二巷'),'新竹市公道五路二段212巷');
 console.log('PASS destination pins, Google URLs, map-centre rejection, Taiwanese addresses')
+assert.equal(c.index116('新竹市東區光復路2段101號'),'新竹市東區光復路二段101');
+assert.equal(clean('臺北市信義區西村里12鄰市府路1號2樓'),'臺北市信義區市府路1號');
+const homes=['光復路二段6號','光復路二段60號','光復路二段6之1號','光復路二段61號'].map(addr=>({addr:'新竹市東區'+addr}));
+assert.equal(c.candidates116('光復路2段6號',homes).length,1);
+assert.equal(c.candidates116('光復路二段6之1號',homes)[0].addr,homes[2].addr);
+assert.equal(c.candidates116('光復路二段6號',homes)[0].addr,homes[0].addr);
+assert.equal(c.candidates116('光復路二段601號',homes).length,0);

@@ -96,3 +96,28 @@ assert.equal(pos(100,500,4),null);assert.equal(pos(100,500,4),null);
 assert.equal(pos(33,690,4).at,33);
 assert.equal(pos(70,800,4),null);assert.equal(pos(71,1050,4).at,71);
 console.log('PASS receiver expiry, session reset, projection, gaps, parallel jumps, crossings, GCJ-02, offline position');
+{
+ const project=vm.runInNewContext(fs.readFileSync('offline.js','utf8').split('const sr108=')[0]+';matchOffline116');
+ const coord=(x,y)=>[121+x/(111320*Math.cos(25*Math.PI/180)),25+y/110900];
+ const route={path:[coord(0,0),coord(30,0),coord(30,5),coord(0,5)],m:[0,30,35,65],progress:0};
+ const gps=(x,y,ts,speed=10,heading=90,accuracy=3)=>({lon:coord(x,y)[0],lat:coord(x,y)[1],ts,speed,heading,accuracy});
+ const match=(...args)=>project(route,gps(...args),args[2]);
+ assert(!match(8,0,0,10,270,50));
+ assert(!project(route,gps(8,0,0),1500));
+ const first=match(8,0,1000);
+ assert.equal(first.i,0);route.progress=first.at;
+ assert(!match(19,0,900));
+ assert(!match(19,5,2100,10,270));
+ const along=match(19,3.8,2100);assert.equal(along.i,0);route.progress=along.at;
+ const stopped=match(21,0,2600,0);route.progress=stopped.at;
+ assert.equal(match(22,0,3100,0).at,stopped.at);
+ assert(!match(22,60,3450,0));
+}
+{
+ const recent=vm.runInNewContext(fs.readFileSync('offline.js','utf8').split('const sr108=')[0]+';recentMark116');
+ const a={drawn116:{i:1,at:11,ts:1000,point:[121,25]}},p={ts:1300,speed:6,lat:25,lon:121.000025,accuracy:3};
+ assert(recent(a,p,1500).held);
+ assert(!a.drawn116.held);
+ for(const change of [{accuracy:30},{last:true},{ts:950},{lon:121.00021}])assert.equal(recent(a,{...p,...change},1500),null);
+ assert.equal(recent(a,p,1700),null);
+}

@@ -44,7 +44,7 @@ with TemporaryDirectory() as tmp:
     w=Path(tmp);classes=w/'classes';dex=w/'dex';dex.mkdir()
     journal=Path("Journal111.java").read_text().replace("@SR_VERSION@",str(VERSION))
     (w/"Journal111.java").write_text(journal)
-    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
+    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','Update116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
     run(bt/'d8','--min-api','31','--lib',lib,'--output',dex,'/tmp/classes.jar',*classes.rglob('*.class'))
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble',primary,w/'bridge.dex')
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble','/tmp/dex',w/'sr.dex')
@@ -60,6 +60,8 @@ with TemporaryDirectory() as tmp:
         replace(perm.encode('utf-16le'),perm.replace('srtw103x0','srtw096x0').encode('utf-16le'))
         replace('sr103.0'.encode('utf-16le'),f'sr{VERSION}.0'.encode('utf-16le'))
         replace(struct.pack('<I',26122705),struct.pack('<I',CODE))
+        from manifest116 import with_install_permission
+        m=with_install_permission(m)
         def rename(data):
             for enc in ['utf-16le','utf-8']:
                 data=data.replace('CarrotSR103.0'.encode(enc),f'CarrotSR{VERSION}.0'.encode(enc)).replace(pkg.encode(enc),alt.encode(enc))
@@ -109,6 +111,7 @@ with TemporaryDirectory() as tmp:
     assert f"application-label:'CarrotSR{VERSION}.0'" in info
     manifest=output(bt/'aapt','dump','xmltree',apk,'AndroidManifest.xml')
     assert perm not in manifest and 'srtw096x0' in manifest and pkg not in manifest and alt+'.fileprovider' in manifest
+    assert 'android.permission.REQUEST_INSTALL_PACKAGES' in manifest
     with ZipFile(apk) as z,ZipFile(base) as original:
         assert z.testzip() is None
         for n in ('lstr.onnx','vehicle.onnx'):

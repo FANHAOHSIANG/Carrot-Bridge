@@ -64,6 +64,7 @@ function address116(value){
  return value.normalize('NFKC').trim().replace(/^(?:台灣|臺灣|Taiwan)[ ,，]*/i,'')
    .replace(/^\d{3}(?:-?\d{2,3})?\s*(?=(?:台灣|臺灣)?[^\d]{2}[縣市])/,'')
    .replace(/^[台臺]灣(?=.{2}[縣市])/,'').replace(/[‐‑–—－]/g,'-')
+   .replace(/^(?=[^\d]{2}[縣市])([^\d]{2}[縣市][^\d路街]{1,4}[區鄉鎮市])[^\d路街]{1,4}[里村](?:\d+鄰)?(?=.+[街路])/,'$1')
    .replace(/(\d)号/g,'$1號').replace(/(號(?:之\d+)?)\s*[,，]?\s*[0-9一二三四五六七八九十地下]+(?:樓|F).*$/i,'$1')
    .replace(/([路街道段巷弄])([〇零一二三四五六七八九十百]+)(?=[巷弄號])/g,(_,prefix,word)=>{
      let acc=0,v=0;
@@ -73,4 +74,21 @@ function address116(value){
      }
      return prefix+(acc+v)
    })
+}
+
+// The Android index stores the final house number without 號, while C4 takes
+// the full address. Keep them separate so 6 cannot silently match 60 or 61.
+function index116(query){
+ return query.replace(/([路街道])(\d{1,2})段/g,(_,way,digits)=>{
+   const nums='〇一二三四五六七八九',n=+digits;
+   if(!n)return way+digits+'段';
+   return way+(n>9?((n>=20?nums[Math.floor(n/10)]:'')+'十'):'')+(n%10?nums[n%10]:'')+'段'
+ }).replace(/(\d+)號$/,'$1')
+}
+function candidates116(query,places){
+ const home=query.match(/[路街道段巷弄](\d+(?:之\d+)?)號?$/);
+ if(!home)return places;
+ const normal=s=>String(s||'').normalize('NFKC').replace(/臺/g,'台').replace(/[\s，,]/g,'').replace(/號$/,'').replace(/-/g,'之');
+ const target=normal(index116(query));
+ return places.filter(p=>normal(p.addr).endsWith(target)).map(p=>({...p,kind:'門牌相符 · 請核對入口'}))
 }

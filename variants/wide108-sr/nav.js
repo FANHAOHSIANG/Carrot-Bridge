@@ -5,7 +5,7 @@ const srLight=()=>!demo&&srPrefs.lite;
 (()=>{
 const node=k=>document.getElementById(k+'104'),show=msg=>node('msg').textContent=msg;
 window.srNotice=show;
-let token=0,picked=null,googleName=-1;
+let token=0,picked=null,googleName=-1,fallback116=null;
 function commit(){if(window.Places)Places.save(JSON.stringify(srPrefs))}
 function describe(p){
  let f=!demo&&(view.rest116?.point||view.fix);
@@ -44,6 +44,11 @@ node('lite').onclick=()=>{srPrefs.lite=!srPrefs.lite;label();commit();atMap=0;W=
  show(demo?'設定將套用於實際行駛':srPrefs.lite?'已關閉建物圖層':'已開啟建物圖層')};
 window.srFound=(id,list)=>{
  if(token!==id)return;
+ if(fallback116?.id===id){
+   const {q,other}=fallback116;fallback116=null;
+   if(list)list=candidates116(q,list);
+   if(other?.length)list=[...(list||[]),...other]
+ }
  show(!list?'無法開啟離線索引，請檢查可用空間':list.length?(id===googleName?'依地名搜尋，請核對地址 · ':'找到 ')+list.length+' 筆候選地點':'找不到地點，請縮短關鍵字或輸入座標');
  if(list)for(let p of list)item(p)
 };
@@ -64,14 +69,22 @@ async function search(){
  q=address116(q);
  if(!q||q.length>80)return show('請輸入 80 字以內的地點或地址');
  const id=token;
+ fallback116=null;
+ let other=null;
  if(!demo&&validIP(ip)&&q.length>=2){
    show('搜尋 C4 台灣地址與地點…');
    const list=await sr108.search(q);
    if(token!==id)return;
-   if(list?.length){window.srFound(id,list);return}
+   if(list?.length){
+     if(!list.every(p=>p.kind.includes('近似')||p.kind.includes('道路中段'))||!window.Places?.find){
+       window.srFound(id,list);return
+     }
+     other=list
+   }
  }
  if(!window.Places)return show('搜尋服務未啟動');
- show('搜尋台灣離線圖資中…');Places.find(token,q,f?f.lat:23.7,f?f.lon:120.9)
+ fallback116={id,q,other};
+ show('搜尋台灣離線圖資中…');Places.find(token,index116(q),f?f.lat:23.7,f?f.lon:120.9)
 }
 window.srResolved116=(id,link)=>{
  if(id!==token||node('panel').hidden)return;
