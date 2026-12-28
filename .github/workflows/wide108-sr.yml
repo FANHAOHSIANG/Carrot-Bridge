@@ -2,7 +2,7 @@ name: Carrot Bridge SR fixed package · prepare
 on:
   push:
     branches: [release/sr-tw]
-    paths: ['variants/wide108-sr/**','!variants/wide108-sr/approved.json','!variants/wide108-sr/SIGNING.md','.github/workflows/wide108-sr.yml']
+    paths: ['variants/wide108-sr/**','!variants/wide108-sr/approved.json','!variants/wide108-sr/SIGNING.md','!variants/wide108-sr/upgrade.sh','.github/workflows/wide108-sr.yml']
 permissions:
   contents: read
 jobs:
