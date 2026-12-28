@@ -55,6 +55,7 @@ body.park107 #zoom{display:grid}
 #panel104 summary{cursor:pointer;color:#9ee3dd}
 #panel104 details input,#panel104 details select{width:100%;box-sizing:border-box;margin:5px 0}
 #panel104 #trafficStatus112{margin:5px 0;color:#bcece7}
+.simple113 #forecast,.simple113 #badge105{display:none!important}
 </style>
 <span id="watch106" hidden></span>
 <span id="badge105" hidden></span>
@@ -63,11 +64,12 @@ body.park107 #zoom{display:grid}
 <div class="bar"><h3>目的地</h3><button id="lite104"></button><button id="close104">回地圖</button></div>
 <div class="bar"><input id="query104" aria-label="搜尋台灣地點" enterkeyhint="search" placeholder="地名、地址或緯度,經度" maxlength="80" autocomplete="off"><button class="go" id="go104">搜尋</button></div>
 <small id="osm108" role="status">台灣離線搜尋 · 連線 C4 可使用 Valhalla</small>
-<div id="paneltools108" class="bar"><button id="pair108">尋找 C4</button><button id="export111">下載日誌</button><button id="install108" hidden>下載離線圖資</button><button id="end108" hidden>結束 Valhalla 導航</button></div>
+<div id="paneltools108" class="bar"><button id="pair108">授權導航</button><button id="export111">下載日誌</button><button id="install108" hidden>下載離線圖資</button><button id="end108" hidden>結束 Valhalla 導航</button></div>
 <small id="trafficStatus112">無即時資料時使用離線估算</small>
 <details id="setting112"><summary>路況設定</summary>
 <select id="mode112" aria-label="路況來源"><option value="public">高公局公開資料 · 國道</option><option value="tdx">TDX · 國道＋省道</option><option value="off">純離線</option></select>
-<div id="credentials112" hidden><input id="id112" autocomplete="off" placeholder="TDX Client ID" maxlength="256"><input id="secret112" type="password" autocomplete="new-password" placeholder="TDX Client Secret" maxlength="256"></div>
+<div id="credentials112" hidden>
+<select id="cadence113" aria-label="TDX 更新間隔"><option value="120">省額 · 每 2 分鐘</option><option value="60">每 1 分鐘</option></select><small id="stored113"></small><input id="id112" autocomplete="off" placeholder="TDX Client ID" maxlength="256"><input id="secret112" type="password" autocomplete="new-password" placeholder="TDX Client Secret" maxlength="256"></div>
 <small>只傳給配對的 C4。儲存其他模式會移除舊金鑰。TDX 依帳號方案計量。</small>
 <button id="save112" type="button">儲存路況設定</button></details>
 <div id="msg104" role="status"></div>
@@ -82,9 +84,9 @@ body.park107 #zoom{display:grid}
 <div class="bar"><button id="saved104">常用與最近</button><button id="stop104">結束高德導航</button></div>
 <div id="list104"></div>
 <hr><div class="bar"><button id="toggle105">車道穩定</button><small id="info105"></small></div>
-<div class="bar"><button id="road106"></button><button id="start106" class="go"></button></div>
+<div class="bar"><button id="lanes113">車道線 關</button><button id="road106"></button><button id="start106" class="go"></button></div>
 <small id="info106">辨識已關閉</small>
-<small>首次開啟從 GitHub 下載約 27 MB。影像只在本機處理，退出 SR 後需重新開啟。彩帶是行駛走廊示意，請以實際路況為準。</small><hr>
+<small>首次開啟從 GitHub 下載約 27 MB。影像只在本機處理，影像辨識每次進入需手動開啟。彩帶是行駛走廊示意，請以實際路況為準。</small><hr>
 <small id="fix104"></small>
-<small>輕量模式保留道路和 C4，省略建物。SR 路面以 C4 為主，遠處接續道路為估計。經典模式黃色虛線為路網推估。<br>© OpenStreetMap contributors · ODbL 1.0<br>Valhalla · TonyBinheWu/sunnypilot · 台灣離線路網<br>Geofabrik 台灣離線索引 · 2026-12-26</small>
+<small>輕量模式保留道路和 C4，省略建物。預設只繪製地圖路網，藍線是導航路線，虛線為推估。開啟車道後可切換 SR 或經典模式。經典模式黃色虛線為路網推估。<br>© OpenStreetMap contributors · ODbL 1.0<br>Valhalla · TonyBinheWu/sunnypilot · 台灣離線路網<br>Geofabrik 台灣離線索引 · 2026-12-26</small>
 </section>

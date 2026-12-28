@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const events=[],ctx={rad:Math.PI/180,goodFix:p=>!!p,journal111:k=>events.push(k)};
+vm.runInNewContext(fs.readFileSync('fusion113.js','utf8'),ctx);
+const t=ctx.tracker113();
+let p={ts:1000,lat:25,lon:121,speed:12,heading:359,accuracy:5};
+const car={vEgo:12},pose={inputsOK:true,sensorsOK:true,angularVelocityDevice:{valid:true,z:.2,zStd:.05}};
+const gps={...p,accuracy:6};
+assert.equal(t.choose(p,gps,1000,car,pose).source,'C4 GPS');
+const a=t.choose(p,gps,1200,car,pose);
+assert(a.displayHeading>1&&a.displayHeading<2);
+assert.equal(a.fix.heading,359);
+assert.equal(t.choose({...p,ts:1210,accuracy:4},gps,1210,car,pose).source,'C4 GPS');
+assert.equal(t.choose({...p,ts:1400,lat:25.01},null,1400,car,null).fix.lat,25);
+assert(events.includes('gps_outlier'));
+assert.equal(t.choose(null,gps,3600,car,pose),null);
+assert.equal(t.choose({...p,ts:4000},null,4000,car,null).source,'Android GPS');
+let seen=[],map=0;
+Object.assign(ctx,{view:{nav:{},fix:p},el:()=>({}),H:500,light:true,hypot:Math.hypot,paintMap(){map++},
+ project:(x,z)=>[x,z,4],ctx:{save(){},restore(){},beginPath(){},moveTo(){},lineTo(x,z){seen.push([x,z])},stroke(){}}});
+ctx.mapOnly113({},{distance:2,path:[[0,0],[0,35],[25,35]]},{});
+assert.equal(map,1);assert.equal(ctx.srCamera,null);
+assert.deepEqual(seen.at(-1),[25,35]);
+assert(seen.every(([x,z])=>x===0||z===35));
+ctx.view.fix={...p,accuracy:18};seen=[];
+ctx.mapOnly113({},{distance:3,path:[[0,0],[0,20]]},{});
+assert.equal(map,2);assert.equal(seen.length,0);
+console.log('PASS same-camera turn, weak fix, no second road, GNSS handoff, jump, yaw and expiry');

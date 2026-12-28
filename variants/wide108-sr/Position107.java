@@ -53,7 +53,7 @@ final class Position107 implements View.OnAttachStateChangeListener, LocationLis
             if(last!=null)emit(last,true);
             // The base activity already requests GPS. Re-register this listener only
             // for network fixes and as backup when permission was granted after boot.
-            system.requestLocationUpdates(provider,2000L,0f,this,Looper.getMainLooper());
+            system.requestLocationUpdates(provider,LocationManager.GPS_PROVIDER.equals(provider)?500L:3000L,0f,this,Looper.getMainLooper());
             watching=true;
           }catch(RuntimeException unavailable){}
         }

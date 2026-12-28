@@ -13,11 +13,26 @@ def patch():
     sub('return;frameAt=now;', 'return;frameAt=now;srCount(now);')
     sub('return {edges,labels,path,distance:hit.distance','return {edges,labels,path,align:srMotion.alignment(hit,candidates,nav,fix),distance:hit.distance')
     sub('const fromC4=c4fix(g,Date.now());',"""const fromC4=c4fix(g,Date.now());
-  if(fromC4)fromC4.ts=frames.gpsLocationExternal.ts;
+  if(fromC4){
+   const stamp=g.unixTimestampMillis;
+   if(!gpsStamp113||gpsStamp113.time!==stamp)gpsStamp113={time:stamp,ts:Math.min(frames.gpsLocationExternal.ts,now-Math.max(0,Date.now()-stamp))};
+   fromC4.ts=gpsStamp113.ts
+  }
   """)
-    sub('if(!goodFix(f)&&goodFix(fromC4))','if(goodFix(fromC4)&&(!goodFix(f)||now-f.ts>1500||fromC4.accuracy+6<f.accuracy))')
+    sub("if(!goodFix(f)&&goodFix(fromC4)){f=fromC4;source='C4 GPS'}", """const selection113=tracker.choose(f,fromC4,now,fresh('carState',650),fresh('livePose',300));
+  if(selection113){f=selection113.fix;source=selection113.source}
+  else if(goodFix(f))f=null;""")
+    sub('function update(now){','let gpsStamp113=null;function update(now){')
+    sub("gpsLocationExternal,carState'", "gpsLocationExternal,carState,livePose'")
+    sub("function unpack(buf){", """{
+  const xyz=['struct',['x','y','z','xStd','yStd','zStd','valid'].map(k=>[k,k==='valid'?'bool':'f32'])];
+  schema[20]=['livePose',[...['orientationNED','velocityDevice','accelerationDevice','angularVelocityDevice'].map(k=>[k,xyz]),
+    ['inputsOK','bool'],['posenetOK','bool'],['sensorsOK','bool'],['timestamp','u64']]];
+}
+function unpack(buf){""")
     sub('m=match(rows,fix,nav);m.atlas=sceneData(fix,nearby3d)','m=srMatch(fix,nav)')
-    sub('if(!nav)m.path=[];',"""srMotion.bind(fix,source,m,r,now);
+    sub('if(!nav)m.path=[];',"""const speed113=fresh('carState',650)?.vEgo;
+  srMotion.bind(fix&&speed113>=0&&speed113<=65?{...fix,speed:speed113}:fix,source,m,r,now);
   m.corridor=m.path; if(!nav)m.path=[];""")
     sub('function suspendSR(){','function suspendSR(){srMotion.reset();')
     sub('function setDemo(on){','function setDemo(on){srMotion.reset();')
@@ -37,17 +52,19 @@ def patch():
     sub('if(W!==innerWidth||H!==innerHeight){','if(W!==innerWidth||H!==innerHeight||cv.dataset.lite!==String(srLight())){cv.dataset.lite=String(srLight());')
     sub('function phoneFix(f){phone={...f,ts:clock()-f.age}}',"""function phoneFix(f){
   const ts=clock()-f.age;
-  if(!phone||ts>phone.ts){phone={...f,ts};atMap=0}
+  if(!phone||ts>phone.ts+8||ts>=phone.ts-8&&goodFix(f)&&!goodFix(phone)){phone={...f,ts};atMap=0}
 }""")
     sub('const path=forward(hit), visited=', 'const matched=new Set([hit.pts]);const path=forward(hit), visited=')
     sub('last=choice.e;visited.add', 'last=choice.e;matched.add(last.pts);visited.add')
     sub('return {edges,labels,path,align:', 'return {edges,labels,path,matched,align:')
     sub('const scale=zoom;', 'const scale=zoom*(unified106()&&!overhead?1.22:1);')
     sub('H*.030,W*.033','H*(unified106()?.039:.030),W*(unified106()?.041:.033)')
-    sub('srCamera=camera;\n  try{if(camera)', """const folded=unified106();
-  const filtered=filtered105(model,radar,now);
-  const p106=showPrediction?prediction(model,demo?null:fresh('carState',800)):[];
-  if(folded)scene106(m,r,camera,filtered,p106,now);
+    sub('srCamera=camera;\n  try{if(camera)', """const simple113=!demo&&srPrefs.lanes113!==true;
+  document.body.classList.toggle('simple113',simple113);
+  const folded=simple113||unified106();
+  const filtered=simple113?null:filtered105(model,radar,now);
+  const p106=!simple113&&showPrediction?prediction(model,demo?null:fresh('carState',800)):[];
+  if(simple113)mapOnly113(m,r,camera);else if(folded)scene106(m,r,camera,filtered,p106,now);
   else{
   srCamera=camera;
   try{if(camera)""")
@@ -61,9 +78,9 @@ def patch():
     sub("const state=!showPrediction?'off':!predicted.length?'none':demo?'demo':'live';","const state=!showPrediction?'off':folded&&road106?.painted?(demo?'demo':'lane'):!predicted.length?'none':demo?'demo':'live';")
     sub("live:'C4 預測'", "lane:'車道示意',live:'C4 預測'")
     sub('function suspendSR(){srMotion.reset();','function suspendSR(){stop106();srMotion.reset();')
-    sub('function disconnect(){lane105.clear();','function disconnect(){locations107.removeC4();reset106();lane105.clear();')
+    sub('function disconnect(){lane105.clear();','function disconnect(){tracker.reset();gpsStamp113=null;locations107.removeC4();reset106();lane105.clear();')
     sub('if(socket===ws){\n    socket=null;frames={};','if(socket===ws){\n    locations107.removeC4();socket=null;frames={};')
-    s=s.replace('SR 103','SR 112').replace('SR103.0','SR112.0')
+    s=s.replace('SR 103','SR 113').replace('SR103.0','SR113.0')
     sub("function boot(saved){if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}else el('settings').hidden=false}", """function boot(saved){
       if(window.Bridge111){watch111()}else if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}
       heartbeat107()
@@ -73,7 +90,8 @@ def patch():
     sub('const fix=goodFix(f)?f:null;',"""locate107(now,g,fromC4);
   const live107=goodFix(f)&&f.speed>=1.3;
   position107=locations107.mode(now,fresh('carState',800),currentModel(),live107);
-  const fix=!position107&&goodFix(f)?f:null;""")
+  const raw113=!position107&&goodFix(f)?f:null;
+  const fix=raw113&&selection113?{...raw113,heading:selection113.displayHeading}:raw113;""")
     sub("if(demo&&previewCity>=0){cityPreview(now);return}", """if(demo){position107=null;document.body.classList.remove('park107');parkCache107=null}
   if(demo&&previewCity>=0){cityPreview(now);return}""")
     sub("update(now);atMap=statsAt=now", "update(now);if(!demo)updatePark107(now);atMap=statsAt=now")
@@ -87,9 +105,9 @@ def patch():
   const ts=clock()-f.age;
   if(!Number.isFinite(ts)||f.age<0||f.age>3200||grant107===false||!enabled107)return;""")
     sub('<div id="actions">','<div id="actions"><button id="dest104" aria-label="搜尋目的地"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6.8"/><path d="M15 15L21 21"/></svg><span>搜尋</span></button>')
-    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+'<script>'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['evidence','corridor','display','location','park','traffic','sync','offline'])+'</script></html>')
+    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+'<script>'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113'])+'</script></html>')
     sub("const nav=now-autoAt<4500?auto:null,c=", "const external=now-autoAt<4500?auto:null;let nav=external;const c=")
-    sub("if(fix){\n    const delta=cell?", """const guide108=sr108.tick(fix,position107?.q,now,external);
+    sub("if(fix){\n    const delta=cell?", """const guide108=sr108.tick(raw113,position107?.q,now,external,fix);
   if(guide108){nav=guide108.nav;r=guide108.line}
   if(fix){
     const delta=cell?""")
@@ -103,6 +121,13 @@ def patch():
     sub("el('disconnect').onclick=()=>{ip=", "el('disconnect').onclick=()=>{window.Bridge111?.stop();sr108.end();ip=")
     sub("ip=a;Local.save(ip);", "if(ip!==a)sr108.end();ip=a;Local.save(ip);window.Bridge111?.retry(a);")
     sub("srCamera=null;} const predicted=p106;", "srCamera=null;} const predicted=p106;")
+    sub("const target=socket?.readyState===1&&validIP(ip)?ip:'';", "const target=socket?.readyState===1&&validIP(ip)&&(!window.Bridge111||Bridge111.status()==='verified')?ip:'';")
+    sub("offset=lastMatch?lastMatch.x:0;", """const routeFoot=r?.path?.[0];
+   const supported=routeFoot&&r.distance<=8&&f.accuracy<=15&&Math.abs(routeFoot[1])<3&&
+     (lastMatch?Math.abs(lastMatch.x-routeFoot[0])<3:Math.abs(routeFoot[0])<=3);
+   const target=supported?routeFoot[0]:lastMatch?lastMatch.x:0;
+   offset=target;""")
+    sub("aim=lastMatch?lastMatch.angle*.32:0;", "aim=lastMatch&&Math.abs(lastMatch.angle)<16?lastMatch.angle*.18:0;")
     Path('/tmp/new.html').write_text(s)
     return s
 if __name__=='__main__':patch()

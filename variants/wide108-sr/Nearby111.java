@@ -19,7 +19,7 @@ import org.json.JSONObject;
 public final class Nearby111 {
   static final ExecutorService net=Executors.newSingleThreadExecutor();
   static final AtomicBoolean busy=new AtomicBoolean();
-  static volatile String verified="",state="offline";
+  static volatile String verified="",preview="",state="offline";
   static volatile boolean suspended=false;
   static volatile long checked;
   static Activity current;
@@ -31,7 +31,7 @@ public final class Nearby111 {
     if(a==null)return;
     a.runOnUiThread(()->{
       if(current==a)return;
-      current=a;Journal111.init(a);
+      current=a;suspended=false;checked=0;Journal111.init(a);
       Application.ActivityLifecycleCallbacks lifecycle=new Application.ActivityLifecycleCallbacks(){
         public void onActivityCreated(Activity b,Bundle saved){}
         public void onActivityStarted(Activity b){}
@@ -41,7 +41,7 @@ public final class Nearby111 {
           if(b==a){current=a;Journal111.log(a,"resume");start(a);}
         }
         public void onActivityPaused(Activity b){
-          if(b==a){Journal111.log(a,"pause");main.removeCallbacks(tick);verified="";checked=0;}
+          if(b==a){Journal111.log(a,"pause");main.removeCallbacks(tick);checked=0;}
         }
         public void onActivityDestroyed(Activity b){
           if(b==a){
@@ -61,9 +61,9 @@ public final class Nearby111 {
     public void run(){
       Activity a=current;
       if(a==null||a.isFinishing()||a.isDestroyed())return;
-      if(!suspended&&a.hasWindowFocus()&&SystemClock.elapsedRealtime()-checked>=(verified.isEmpty()?7000:20000))
+      if(!suspended&&SystemClock.elapsedRealtime()-checked>=(verified.isEmpty()&&preview.isEmpty()?5000:20000))
         scan(a,false,"");
-      else if(checked==0&&!suspended&&a.hasWindowFocus())scan(a,false,"");
+      else if(checked==0&&!suspended)scan(a,false,"");
       main.postDelayed(this,3000);
     }
   };
@@ -75,7 +75,7 @@ public final class Nearby111 {
       return addr instanceof Inet4Address && (addr.isSiteLocalAddress()||addr.isLinkLocalAddress());
     }catch(Exception ignored){return false;}
   }
-  static Set<String> discover()throws Exception{
+  static Set<String> discover(String last)throws Exception{
     String nonce=Pair111.nonce();
     byte[] msg=("BridgeSR111?"+nonce).getBytes("US-ASCII");
     Set<String> found=new LinkedHashSet<>();
@@ -83,6 +83,7 @@ public final class Nearby111 {
       udp.setBroadcast(true);udp.setSoTimeout(220);
       Set<InetAddress> targets=new HashSet<>();
       targets.add(InetAddress.getByName("255.255.255.255"));
+      if(local(last))targets.add(InetAddress.getByName(last));
       try{
         for(NetworkInterface n:Collections.list(NetworkInterface.getNetworkInterfaces())){
           if(!n.isUp()||n.isLoopback()||n.isPointToPoint())continue;
@@ -135,24 +136,37 @@ public final class Nearby111 {
   static void success(Activity a,String ip){
     if(suspended)return;
     prefs(a).edit().putString("last",ip).apply();
-    verified=ip;event(a,"verified");
+    preview="";verified=ip;event(a,"verified");
   }
   static void scan(Activity a,boolean explicit,String manual){
     if(!busy.compareAndSet(false,true))return;
     net.execute(()->{
       try{
-        if(verified.isEmpty())event(a,"discover");
+        if(verified.isEmpty()&&preview.isEmpty())event(a,"discover");
         String last=prefs(a).getString("last","");
         Key key=SrNav.store().getKey(SrNav.KEY,null);
-        if(!explicit&&key!=null&&local(last)&&known(last,key)){success(a,last);return;}
+        if((!explicit||manual.isEmpty())&&key!=null&&local(last)&&known(last,key)){success(a,last);return;}
         Set<String> ips=new LinkedHashSet<>();
         if(local(manual))ips.add(manual);
-        else ips.addAll(discover());
+        else ips.addAll(discover(last));
         if(key!=null)
           for(String ip:ips)if(known(ip,key)){success(a,ip);return;}
         verified="";
-        if(ips.isEmpty()){event(a,"offline");return;}
-        if(!explicit&&(key!=null||prefs(a).getBoolean("asked",false))){event(a,"bad_key");return;}
+        if(ips.isEmpty()){preview="";event(a,"offline");return;}
+        // Automatic discovery can only select the existing read-only telemetry stream.
+        // Never pair, send destinations, request camera frames or replace keys here.
+        if(!explicit){
+          preview="";
+          if(key!=null){event(a,"bad_key");return;}
+          if(ips.size()>1){event(a,"multiple");return;}
+          String ip=ips.iterator().next();
+          if(!suspended){
+            preview=ip;
+            if(!ip.equals(last))prefs(a).edit().putString("last",ip).apply();
+            event(a,"preview");
+          }
+          return;
+        }
         if(a.isFinishing()||a.isDestroyed()||suspended)return;
         if(ips.size()>1){
           event(a,"multiple");
@@ -209,10 +223,10 @@ public final class Nearby111 {
       });
     }
   }
-  @JavascriptInterface public String address(){return verified;}
+  @JavascriptInterface public String address(){return suspended?"":verified.isEmpty()?preview:verified;}
   @JavascriptInterface public String status(){return state;}
   @JavascriptInterface public void retry(String ip){suspended=false;scan(host,true,ip);}
-  @JavascriptInterface public void stop(){suspended=true;verified="";event(host,"disconnect");}
+  @JavascriptInterface public void stop(){suspended=true;verified=preview="";event(host,"disconnect");}
   @JavascriptInterface public void export(){host.runOnUiThread(()->new AlertDialog.Builder(host).setTitle("下載運作日誌")
     .setMessage("將時間、連線與導航狀態、概略誤差匯出到下載資料夾。請自行保管檔案。")
     .setPositiveButton("下載",(d,i)->Journal111.export(host)).setNegativeButton("取消",null).show());}

@@ -49,7 +49,7 @@ el('locate107').onclick=()=>{
 let rotation108=0,return108=0;
 const pointers108=new Map();
 function recenter108(){
- clearTimeout(return108);pan107=[0,0];rotation108=0;zoom=1;
+ clearTimeout(return108);pan107=[0,0];rotation108=0;zoom=srPrefs.driveZoom||1;
  drag107=null;pointers108.clear();parkCache107=null
 }
 function later108(){

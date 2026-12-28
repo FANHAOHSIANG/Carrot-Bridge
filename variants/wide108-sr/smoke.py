@@ -33,6 +33,8 @@ with sync_playwright() as p:
  assert 'OSM' in page.inner_text('#source')
  page.set_default_timeout(4000)
  page.click('#dest104')
+ assert page.evaluate("!srPrefs.lanes113&&!road106&&document.body.classList.contains('simple113')")
+ page.click('#lanes113')
  page.click('#road106')
  assert page.evaluate('!unified106()')
  page.wait_for_timeout(130)
@@ -97,5 +99,22 @@ with sync_playwright() as p:
  assert page.evaluate('unified106()&&road106?.painted')
  print("demo",page.evaluate("({active:unified106(),road:!!road106})"),errors)
  assert not errors,errors
+ page.evaluate('''()=>{
+   setDemo(false);
+   window.testLinks=[];
+   window.WebSocket=class {
+     constructor(url){testLinks.push(url);this.readyState=1}
+     close(){this.readyState=3}
+   };
+   window.Bridge111={status:()=>'preview',address:()=>'192.168.1.90',log(){},retry(){throw Error('unexpected pairing')}};
+   window.Local.save=()=>{};boot('');
+ }''')
+ page.wait_for_timeout(150)
+ assert page.evaluate("testLinks.length===1&&testLinks[0].includes('compact_state')&&testLinks[0].includes('livePose')&&ip==='192.168.1.90'")
+ page.evaluate("Bridge111.address=()=>'192.168.1.91'")
+ page.wait_for_timeout(1200)
+ assert page.evaluate("ip==='192.168.1.91'&&testLinks.length===2")
+ assert not errors,errors
+ print('PASS unattended map discovery and IP change')
  print('SR108 smoke OK: road lock, expiry, two viewports, search, intent dispatch mocks, favorites & layers')
  b.close()

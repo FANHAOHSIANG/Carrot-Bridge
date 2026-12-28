@@ -15,7 +15,7 @@ import org.json.JSONObject;
 final class Journal111 {
   static final ExecutorService io=Executors.newSingleThreadExecutor();
   static final Set<String> allowed=new HashSet<>(Arrays.asList((
-    "traffic_live traffic_offline app_open resume pause sr_open sr_close discover offline multiple pairing denied expired busy verified failed " +
+    "preview gps_switch gps_outlier gps_weak gps_ok traffic_live traffic_offline app_open resume pause sr_open sr_close discover offline multiple pairing denied expired busy verified failed " +
     "link_lost bad_key connect disconnect search choices route replan end amap arrived waiting off_route replanning active " +
     "checking paired waiting_carrot waiting_gps gps_quality lateral_mismatch progress_mismatch position_jump heading_mismatch " +
     "turn_mismatch external_navigation unsupported_turn command_only unavailable changed js_error rpc_error export crash").split(" ")));

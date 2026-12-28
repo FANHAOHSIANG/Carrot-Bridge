@@ -68,6 +68,19 @@ async def exercise(app,key):
     window.gpsTimer=setInterval(()=>phoneFix(loc),300)
    }""",[runner.addresses[0][1],roads,key])
    await page.wait_for_timeout(650)
+   await page.evaluate("""async()=>{
+    if(!sr108.rpc)throw Error("missing secure settings interface");
+    el("traffic").click();
+    await syncDisplay113(ip);
+    const reply=await sr108.rpc("display113");
+    if(reply.prefs.showCars!==false)throw Error("display save");
+    el("traffic").click();
+    dirty113=false;delete srPrefs.display113;loaded113="";
+    await syncDisplay113(ip);
+    if(showCars!==false)throw Error("display restore");
+    el("traffic").click();
+   }""")
+   print("PASS authenticated display backup and restore")
    c=await page.context.new_cdp_session(page)
    for t,pts in [('touchStart',[(420,230),(620,230)]),('touchMove',[(360,205),(680,265)]),('touchEnd',[])]:
     await c.send('Input.dispatchTouchEvent',dict(type=t,touchPoints=[dict(x=x,y=y,id=i) for i,(x,y) in enumerate(pts)]))
