@@ -1,0 +1,83 @@
+name: Carrot Bridge SR upgrade and release
+on:
+  push:
+    branches: [release/sr-tw]
+    paths: ['variants/wide108-sr/approved.json', '.github/workflows/sr-tw-release.yml','variants/wide108-sr/upgrade.sh']
+permissions:
+  contents: read
+  actions: read
+concurrency: carrot-sr-release
+jobs:
+  verify:
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    defaults:
+      run:
+        working-directory: variants/wide108-sr
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout: variants/wide108-sr
+      - name: Verify source and unsigned files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id=$(jq -er '.run|numbers' approved.json)
+          sha=$(jq -er '.source' approved.json)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$sha" '
+            .head_sha==$sha and .head_branch=="release/sr-tw" and .event=="push" and
+            .conclusion=="success" and .path==".github/workflows/wide108-sr.yml"'
+          git merge-base --is-ancestor "$sha" HEAD
+          git diff --exit-code "$sha" HEAD -- . ':!approved.json' ':!SIGNING.md' ':!upgrade.sh'
+          gh run download "$id" -n sr-unsigned -D out
+          (cd out && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Verify signatures with Android apksig
+        run: |
+          python3 external.py complete
+          v=$(jq -er '.version|numbers' approved.json)
+          cp "notes$v.md" release/notes.md
+          echo "$v" > release/version.txt
+      - name: Test Android 12 installation and data retention
+        run: bash upgrade.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-sr
+          path: variants/wide108-sr/release
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-sr
+      - name: Publish fixed-signer APK to Carrot Bridge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: FANHAOHSIANG/Carrot-Bridge
+        run: |
+          set -euo pipefail
+          v=$(cat version.txt)
+          [[ "$v" =~ ^[1-9][0-9]{2}$ && "$v" -ge 115 ]]
+          apk="Carrot-Bridge-wide$v-SR-TW.apk"
+          tag="carrot-bridge-sr-tw-v$v"
+          sha256sum -c SHA256SUMS.txt
+          test "$(cat SIGNER.sha256)" = '185631bbd55754c7448c5bb748d4a4ba0d1170cc556ff3d7b0e730696638e929'
+          test "$(gh api repos/$GH_REPO/commits/$GITHUB_REF_NAME --jq .sha)" = "$GITHUB_SHA"
+          if ((v>115)); then
+            gh release download "carrot-bridge-sr-tw-v$((v-1))" -p SIGNER.sha256 -D previous
+            cmp previous/SIGNER.sha256 SIGNER.sha256
+          fi
+          gh release create "$tag" "$apk" SHA256SUMS.txt SIGNER.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title "Carrot Bridge SR $v · 固定簽章更新版" --notes-file notes.md
+          test "$(gh release view "$tag" --json assets --jq '.assets[]|select(.name|endswith(".apk"))|.digest')" = "sha256:$(sha256sum "$apk" | cut -d' ' -f1)"
