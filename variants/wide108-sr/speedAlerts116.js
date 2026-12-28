@@ -30,6 +30,13 @@ function speedTrack116(){
  }
  return {update,reset}
 }
+function rampLabel116(r,selected,details){
+ const status=selected==='pre'?'PRE 已選用':selected?'PRE 未選用':'PRE 待確認';
+ if(!Number.isInteger(r?.entryM)||r.entryM<=0||r.entryM>800||!Number.isFinite(r.cap)||
+    !(r.cap>=5&&r.cap<=130&&Number.isInteger(r.limit)&&r.limit>=10&&r.limit<=130))return '';
+ const message=details?(r.wideGap?'試算速差過大':'試算 '+r.cap.toFixed(1)+' km/h'):status;
+ return '入口 '+r.entryM+' m　'+message
+}
 const speedAlerts116=(()=>{
  const track=speedTrack116(),box=el('speedAlert116'),glow=el('speedGlow116'),info=el('cameraState116');
  let next=0,last=null;
@@ -57,8 +64,10 @@ const speedAlerts116=(()=>{
    info.textContent=state+(a?.label==='C4 測速'?'　·　C4 備援中':'')+(voice?'　·　'+(sound||'語音未就緒'):'')+
       '。若神盾已自行播報，請關閉補播以免重複。';
    const x=p?.meters?.exitM,selected=p?.meters?.selected;
+   const review=srPrefs.review116===true;
    const pre=drive&&Number.isInteger(x)&&x>0&&x<=800?
-     '出口 '+x+' m　'+(selected==='pre'?'PRE 已選用':selected?'PRE 未選用':'PRE 待確認'):'';
+     rampLabel116(p.meters.rampPreview,selected,review)||
+     '引導點 '+x+' m　'+(selected==='pre'?'PRE 已選用':selected?'PRE 未選用':'PRE 待確認'):'';
    box.hidden=!a&&!pre;glow.hidden=!a||a.m>500;
    box.classList.toggle('cam',!!a);
    box.textContent=a?a.label+'　'+a.m+' m　限 '+a.v:pre

@@ -31,3 +31,10 @@ assert.equal(run(16000,null,'mobile,250,50,90').m,250);
 assert.equal(run(21500,null,'mobile,171,50,50').m,171);
 assert.deepEqual(events,[[890,110],[500,110],[250,50]]);
 console.log('PASS alert source priority, freshness, new sessions, rejection and shared speech thresholds');
+
+const r={entryM:170,limit:50,cap:74.7};
+assert.equal(ctx.rampLabel116(r,'road',true),'入口 170 m　試算 74.7 km/h');
+assert.equal(ctx.rampLabel116(r,'road',false),'入口 170 m　PRE 未選用');
+assert.equal(ctx.rampLabel116({...r,wideGap:true},'road',true),'入口 170 m　試算速差過大');
+assert.equal(ctx.rampLabel116({...r,entryM:-1},'road',true),'');
+assert.equal(ctx.rampLabel116({...r,cap:NaN},'atc',true),'');

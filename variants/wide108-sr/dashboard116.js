@@ -3,7 +3,7 @@
 const dashboard116=(()=>{
  const body=document.body,bird=el('map116'),panel=el('drivePanel116'),divider=el('divider116');
  let whole=false,shape='',nextMap=0,nextStatus=0,oldRoute,oldHeld=false,expires=0,flash='',split=0;
- let turn='',lastDistance=null,lastSource;
+ let turn='',lastDistance=null,lastSource,lastRamp;
  const ratio=()=>Math.max(25,Math.min(50,Number(srPrefs.split116)||35));
  const text=(name,s)=>{const v=el(name);if(v.textContent!==String(s))v.textContent=s};
  const prefs=()=>{write113();shape='';nextMap=nextStatus=atMap=0};
@@ -81,8 +81,10 @@ const dashboard116=(()=>{
  function layout(){
    blindEdges();
    const selected=srPrefs.review116&&perception116.selected(clock());
-   if(selected!==lastSource){
-     lastSource=selected;
+   const ramp=srPrefs.review116&&(sr108.active?sr108.active.session?.review?.()?.shadow?.rampPreview:
+     perception116.ramp(clock()));
+   if(selected!==lastSource||lastRamp!==ramp){
+     lastSource=selected;lastRamp=ramp;
      sr108.caption()
    }
    const drive=!demo&&!position107;

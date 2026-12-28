@@ -5,6 +5,11 @@ function reviewLabel116(check,selected){
  if(!check?.shadow)return actual;
  const val=v=>Number.isFinite(v)?Math.round(v):'—';
  const s=check.shadow;
+ const r=s.rampPreview;
+ if(r&&Number.isFinite(r.cap)&&Number.isFinite(r.entryM)){
+   const test=r.wideGap?'速差過大':r.cap.toFixed(1);
+   return actual+'　唯讀 km/h　入口 '+r.entryM+' m　PRE 試算 '+test+'　匝道 '+val(r.limit)+'　彎心 '+val(r.curveKph)
+ }
  const pre=Number.isFinite(s.preApproach)&&Number.isFinite(s.pre)?'試算 '+val(s.preApproach)+' → '+val(s.pre):'匝道 '+val(s.pre);
  return actual+'　唯讀 km/h　PRE '+pre+'　ATC '+val(s.atc)+'　彎道 '+val(s.curve)+'　N16 代碼 '+val(check.n16_command)
 }

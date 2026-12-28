@@ -355,9 +355,10 @@ const sr108=(()=>{
   if(status){
     const stats=current?.nav&&srPrefs.review116?active?.session?.review?.():null;
     const source=srPrefs.review116&&perception116.selected(clock());
-    status.hidden=!stats?.shadow&&!source;
+    const ramp=srPrefs.review116&&!active&&perception116.ramp(clock());
+    status.hidden=!stats?.shadow&&!source&&!ramp;
     el('sync').classList.toggle('reviewing116',!status.hidden);
-    status.textContent=status.hidden?'':reviewLabel116(stats,source)
+    status.textContent=status.hidden?'':reviewLabel116(ramp?{shadow:{rampPreview:ramp}}:stats,source)
   }
   if(current){
    el('source').textContent=current.status+' · '+(active?.session?.label()||'僅本機');
