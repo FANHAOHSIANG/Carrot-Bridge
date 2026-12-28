@@ -68,6 +68,15 @@ jobs:
           python3 -m pip install -q playwright
           python3 smoke.py
           python3 test_park.py
+      - name: Read the pinned HUD 1221 release candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: FANHAOHSIANG/openpilot-carrot
+          ref: f3eebe8d49ee9a0f9cedd297aeb42c8b61def0ac
+          path: c4-check
+          persist-credentials: false
+          sparse-checkout: |
+            openpilot/selfdrive/carrot/server/features/sr108
       - name: Exercise HUD 1221 service and App together with Taiwan routes
         run: |
           set -euo pipefail
@@ -76,10 +85,8 @@ jobs:
           python -m pip install -q pycryptodome playwright aiohttp zstandard pyvalhalla==3.9.3
           feature=openpilot/selfdrive/carrot/server/features/sr108
           mkdir -p "$feature" navdata
-          curl --retry 3 -fsSL "https://raw.githubusercontent.com/FANHAOHSIANG/openpilot-carrot/f3eebe8d49ee9a0f9cedd297aeb42c8b61def0ac/openpilot/selfdrive/carrot/sr_pair.py" -o openpilot/selfdrive/carrot/sr_pair.py
-          for f in __init__.py data.py offline_route.py places.py guidance.py secure.py automatic.py traffic.py discover.py test_service.py; do
-            curl --retry 3 -fsSL "https://raw.githubusercontent.com/FANHAOHSIANG/openpilot-carrot/f3eebe8d49ee9a0f9cedd297aeb42c8b61def0ac/$feature/$f" -o "$feature/$f"
-          done
+          cp "$GITHUB_WORKSPACE/c4-check/openpilot/selfdrive/carrot/sr_pair.py" openpilot/selfdrive/carrot/
+          cp "$GITHUB_WORKSPACE/c4-check/$feature/"*.py "$feature/"
           javac --release 8 -d /tmp/tests Pair111.java PairTest111.java
           python test_pair111.py
           python prepare_test.py
