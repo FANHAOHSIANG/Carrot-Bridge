@@ -144,10 +144,8 @@ const dashboard116=(()=>{
    m.fillStyle=color('#e3e9eb','#152c42');m.fillRect(0,0,w,h);
    m.font='600 13px system-ui';m.textAlign='center';m.textBaseline='middle';
    const f=view.fix;
-   const rest=!f&&Math.abs(fresh('carState',500)?.vEgo)<.7?locations107.choose(clock()):null;
-   const stopped=!!(rest&&!rest.last&&rest.accuracy<=25);
-   const pos=stopped?rest:f;
-   const routed=!!(view.nav&&(view.r||(stopped&&sr108.key&&sr108.active)));
+   const pos=f||view.rest116?.point;
+   const routed=!!(view.nav&&(view.r||(view.rest116&&sr108.key&&sr108.active)));
    el('fit116').hidden=!routed;
    const course=bearing116(pos);
    if(!pos||course==null){

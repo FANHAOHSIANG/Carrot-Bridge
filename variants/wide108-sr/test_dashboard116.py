@@ -10,7 +10,9 @@ SENSORS = """()=>{
      const car=frames.carState.x;
      frames.deviceState={x:{started:!opt.off},ts:now};
      Object.assign(car,{vCruiseCluster:opt.unset?255:93,brakeLights:!!opt.brake,leftBlinker:!!opt.left,rightBlinker:!!opt.right});
-     if(opt.stoplight)car.vEgo=0;
+     if(opt.stoplight||opt.park)car.vEgo=0;
+     if(opt.gear)car.gearShifter=opt.gear;
+     if(opt.noCar)delete frames.carState;
      if(opt.absent)delete frames.radarState;
      if(!opt.gap116)perception116.accept({status:'ok',meters:{set:opt.unset?255:93,limit:80,active:true,gap:3},
          ttl:520,lenses:['road','wide'],objects:[['person',12,-3],['car',48,0]],lamps:[['image',.5,.13,true,'red',.17]],
@@ -44,9 +46,14 @@ def test():
         assert page.evaluate("!perception116.read(clock()).objects && el('lead116').textContent==='—' && el('set116').textContent==='—'")
         assert frame(1200,stoplight=True,right=True)[0:3]==[True,True,False]
         assert page.evaluate("el('speedBox').classList.contains('right116')")
-        assert frame(1600,park=True)[:2]==[False,True]
+        assert frame(1600,park=True)[:3]==[False,True,True]
+        for t,flags in [(1650,dict(gear='neutral')), (1700,dict(gear='reverse')), (1800,dict(noCar=True))]:
+            assert page.evaluate("!position107&&!overhead&&document.body.classList.contains('drive116')&&W===832&&el('map116').width===448")
+            assert frame(t,stoplight=True,**flags)[:3]==[False,True,True]
+        assert page.evaluate("!position107&&!perception116.read(clock()).objects")
         assert frame(2000,off=True)[0] is False
-        frame(2400)
+        assert frame(2200,gap116=True)[2]
+        assert frame(2400)[:3]==[True,True,False]
         click('tray116');click('notify116');click('mirror116')
         page.evaluate("el('ratio116').value=45;el('ratio116').dispatchEvent(new Event('input'));el('ratio116').dispatchEvent(new Event('change'))")
         click('done116');frame(2800)

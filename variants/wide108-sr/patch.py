@@ -11,6 +11,7 @@ def patch():
     sub('<button id="setup"', '<button id="frontButton116" aria-controls="front116" aria-pressed="false">前鏡頭</button><button id="setup"')
     sub('function autoLanes(flags){','function autoLanes(flags){received105=clock();')
     sub('function disconnect(){','function disconnect(){lane105.clear();received105=-Infinity;')
+    sub("el('leave').onclick=()=>{disconnect();", "el('leave').onclick=()=>{locations107.leave();lastBearing116=null;disconnect();")
     sub('const roadInk=new Path2D();','if((srLight()||unified106()&&demo)&&srCamera){srInk(m)}else{const roadInk=new Path2D();')
     sub('ctx.fill(roadInk);','ctx.fill(roadInk);}')
     sub('return;frameAt=now;', 'return;frameAt=now;srCount(now);')
@@ -95,6 +96,9 @@ function unpack(buf){""")
     const visible114=demo?leads:sides114.select(leads,radar.leadOne,labels106,frames.radarState?.ts,fresh('carState',650)?.vEgo);
     const drawn=[];for(const a of visible114){""")
     sub('drawn.push(a);car(-a.yRel,a.dRel,false,a===radar.leadOne)','drawn.push(a);car(-a.yRel,a.dRel,false,a===radar.leadOne);label106(a,labels106.get(a))')
+    # Leave room between bumper-referenced range and the ego body at a stop.
+    sub('ctx.translate(cx,cy);ctx.scale(w,h);', '''const bodyOffset=ego&&!overhead&&unified106()?Math.max(0,Math.min(h*.58,H-38-cy-h*.29)):0;
+  ctx.translate(cx,cy+bodyOffset);ctx.scale(w,h);''')
     sub('k*(ego?2.58:2.18)','k*(unified106()?(ego?1.97:1.84):(ego?2.58:2.18))')
     sub("const state=!showPrediction?'off':!predicted.length?'none':demo?'demo':'live';","const state=!showPrediction?'off':folded&&road106?.painted?(demo?'demo':'lane'):!predicted.length?'none':demo?'demo':'live';")
     sub("live:'C4 預測'", "lane:'車道示意',live:'C4 預測'")
@@ -110,9 +114,13 @@ function unpack(buf){""")
     sub('function resumeSR(){paused=false;', 'function resumeSR(){paused=false;journal111("sr_open");heartbeat107();')
     sub('const fix=goodFix(f)?f:null;',"""locate107(now,g,fromC4);
   const live107=goodFix(f)&&f.speed>=1.3;
-  position107=locations107.mode(now,fresh('carState',800),currentModel(),live107);
-  const raw113=!position107&&goodFix(f)?f:null;
-  const fix=raw113&&selection113?{...raw113,heading:selection113.displayHeading}:raw113;""")
+  const vehicle116=fresh('carState',800);
+  position107=locations107.mode(now,vehicle116,currentModel(),live107);
+  const rest116=position107?null:locations107.rest(now,vehicle116,live107);
+  const stopped116=Math.abs(vehicle116?.vEgo)<.2;
+  const raw113=!position107&&!stopped116&&!rest116&&goodFix(f)?f:null;
+  const fix=raw113&&selection113?{...raw113,heading:selection113.displayHeading}:raw113||rest116?.plot||null;
+  if(rest116)source=rest116.point.source;""")
     sub("if(demo&&previewCity>=0){cityPreview(now);return}", """if(demo){position107=null;document.body.classList.remove('park107');parkCache107=null}
   if(demo&&previewCity>=0){cityPreview(now);return}""")
     sub("update(now);atMap=statsAt=now", "update(now);if(!demo)updatePark107(now);atMap=statsAt=now")
@@ -128,7 +136,7 @@ function unpack(buf){""")
     sub('<div id="actions">','<div id="actions"><button id="dest104" aria-label="搜尋目的地"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6.8"/><path d="M15 15L21 21"/></svg><span>搜尋</span></button>')
     sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','dashboard116'])+'</script></html>')
     sub("const nav=now-autoAt<4500?auto:null,c=", "const external=now-autoAt<4500?auto:null;let nav=external;const c=")
-    sub("if(fix){\n    const delta=cell?", """const guide108=sr108.tick(raw113,position107?.q,now,external,fix);
+    sub("if(fix){\n    const delta=cell?", """const guide108=sr108.tick(raw113,position107?.q||rest116?.point,now,external,fix);
   if(guide108||!nav||!fix)route116.clear();
   if(guide108){nav=guide108.nav;r=guide108.line}
   if(fix){
@@ -182,8 +190,7 @@ function unpack(buf){""")
     sub("  polygon([[-.43,.13],[.43,.13],[.37,.21],[-.37,.21]],'#455969');","""  polygon([[-.43,.13],[.43,.13],[.37,.21],[-.37,.21]],'#455969');
   if(ego)perception116.lights(fresh('carState',420));""")
     sub(f'SR {VERSION} · ©', 'SR 116 測試 · ©')
-    sub('const guide108=sr108.tick(raw113,position107?.q,now,external,fix);', '''const stopped116=!position107&&Math.abs(fresh('carState',500)?.vEgo)<.7?locations107.choose(now):null;
-  const guide108=sr108.tick(raw113,position107?.q||stopped116,now,external,fix);''')
+    sub('view={fix,m,r,nav};','view={fix,m,r,nav,rest116};')
     Path('/tmp/new.html').write_text(s)
     return s
 if __name__=='__main__':patch()

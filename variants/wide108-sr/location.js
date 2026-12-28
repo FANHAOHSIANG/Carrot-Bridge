@@ -1,7 +1,8 @@
-// Stationary locations never enter the heading-dependent route matcher.
+// The startup map is only for initial orientation. A stop, a gear change
+// or a reconnect must not take over an established SR layout.
 function makeLocation107(){
  const candidates=new Map();
- let previous=null;
+ let previous=null,enteredSR=false,anchor=null;
  const valid=p=>p&&p.lat>=21&&p.lat<=27&&p.lon>=118&&p.lon<=123&&
    Number.isFinite(p.lat+p.lon+p.ts+p.accuracy)&&p.accuracy>0&&p.accuracy<=250;
  function add(p,source){
@@ -21,20 +22,19 @@ function makeLocation107(){
    }
    return pick
  }
+ function leave(){
+   enteredSR=false;previous=anchor=null
+ }
  function mode(now,car,model,moving){
-   let q=choose(now);
+   if(enteredSR)return null;
+   const q=choose(now);
    const driving=car&&Number.isFinite(car.vEgo)&&Math.abs(car.vEgo)>=1.3;
    const parked=car?.gearShifter==='park';
    const still=!!(car&&Number.isFinite(car.vEgo)&&Math.abs(car.vEgo)<.7);
    const resting=q&&!q.last&&q.speed>=0&&q.speed<1.3;
-   // A stopped fix from another source must not pin a moving map.
-   // Fresh gear and vehicle speed still take priority over GNSS drift.
-   // A red-light stop in a forward gear is still the driving screen.
-   if(['drive','sport','low','brake','eco','manumatic'].includes(car?.gearShifter)){
-     previous=null;return null
-   }
-   const use=parked||still||(!driving&&!moving&&(!model||resting));
-   if(!use){previous=null;return null}
+   const forward=['drive','sport','low','brake','eco','manumatic'].includes(car?.gearShifter);
+   const startup=parked||still||(!driving&&!moving&&(!model||resting));
+   if(forward||!startup){enteredSR=true;previous=null;return null}
    if(q&&!q.last&&!driving&&(parked||resting||still)){
      // Jitter guard for parked GNSS. Preserve the reported accuracy circle.
      if(previous&&q.source===previous.source&&q.ts-previous.ts<12000){
@@ -47,12 +47,34 @@ function makeLocation107(){
    }else previous=null;
    return {q,parked,still}
  }
- function removeDevice(){candidates.delete('Android GPS');candidates.delete('Android 網路');previous=null}
+ // Return the real sample separately. Only the renderer may pin nearby
+ // GNSS jitter while the vehicle reports a stop, never the navigation feed.
+ function rest(now,car,moving){
+   const q=choose(now),v=Math.abs(car?.vEgo);
+   // Wheel and GPS speeds cross the low-speed cutoff at different times.
+   // Bridge only this walking-speed band with fresh fixes and no live course.
+   const slow=!moving&&v<2&&q?.speed>=0&&q.speed<2;
+   // Another provider reporting zero must not mask a live course in motion.
+   if(!enteredSR||(moving&&!(v<.2))||!q||q.last||q.age>2300||q.accuracy>25||car?.gearShifter==='reverse'||
+      (!slow&&(v>=1.3||!(q.speed>=0&&q.speed<1.3)))){
+     anchor=null;return null
+   }
+   if(v<.2){
+     if(!anchor||anchor.source!==q.source||q.ts<anchor.ts||
+        Math.hypot((q.lon-anchor.lon)*101000,(q.lat-anchor.lat)*110900)>Math.min(5,Math.max(1.5,q.accuracy))||
+        q.accuracy<anchor.accuracy*.6)anchor=q
+   }else anchor=null;
+   const course=bearing116(q);
+   const plot=course==null?null:{...q,lon:anchor?.lon??q.lon,lat:anchor?.lat??q.lat,heading:course,still116:true};
+   return {point:q,plot}
+ }
+ function removeDevice(){candidates.delete('Android GPS');candidates.delete('Android 網路');previous=anchor=null}
  function removeC4(){
    candidates.delete('C4 GPS');
-   if(previous?.source==='C4 GPS')previous=null
+   if(previous?.source==='C4 GPS')previous=null;
+   if(anchor?.source==='C4 GPS')anchor=null
  }
- return {add,choose,mode,removeDevice,removeC4}
+ return {add,choose,mode,rest,leave,removeDevice,removeC4}
 }
 const locations107=makeLocation107();
 let grant107=null,fine107=false,enabled107=true,position107=null;

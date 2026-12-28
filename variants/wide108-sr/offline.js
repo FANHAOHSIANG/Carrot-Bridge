@@ -6,7 +6,10 @@ const sr108=(()=>{
  const lengths=(a,b)=>Math.hypot((a[0]-b[0])*111320*Math.cos(b[1]*rad),(a[1]-b[1])*110900);
  const styles={fast:'最快',free:'少走國道',short:'最短'};
  const freshPoint=p=>p&&!p.last&&!p.cached&&p.accuracy>0&&p.accuracy<=45&&valid(xy(p))&&clock()-p.ts<4500;
- const currentPoint=()=>freshPoint(view.fix)?view.fix:null;
+ const currentPoint=()=>{
+  const p=view.rest116?.point||view.fix;
+  return freshPoint(p)?p:null
+ };
  const heading=p=>p.speed>=1.3&&Number.isFinite(p.heading)?p.heading%360:null;
  const params=(p,d)=>({start:xy(p),end:xy(d),heading:heading(p)});
  const reasons={busy:'C4 忙碌或下載中，請稍後再試',missing:'請先下載台灣離線圖資',no_route:'找不到通行路線，請確認出入口',failed:'無法計算，請核對圖資與道路位置',timeout:'C4 暫時沒有回應，請重試'};
@@ -262,7 +265,9 @@ const sr108=(()=>{
   const info=t&&a.cost112.covered>0?source112(t)+' '+Math.min(100,Math.round(100*a.cost112.covered/Math.max(1,remaining)))+'% · +'+Math.ceil(extra/60)+'分':'離線估算';
   const nav={remaining,seconds,road:prev.road,distance:d,icon,action:s.action,next:s.road||a.dest.name,then:0};
   let line=null;
-  if(f&&h.d<=12&&h.dot>=.2){
+  // A stopped rendering may use the held map bearing. The route session
+  // above still receives only the measured point, never the display pose.
+  if((f||display?.still116)&&h.d<=12&&h.dot>=.2){
    const path=[h.point,...a.path.slice(h.i+1,h.i+220)].map(local(display));
    line={path,distance:h.d}
   }

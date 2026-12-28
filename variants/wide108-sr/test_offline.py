@@ -154,8 +154,11 @@ async def exercise(app,key):
    assert await page.locator('#plus').is_visible()
    await page.tap('#plus');await page.wait_for_timeout(250)
    assert await page.evaluate('zoom>1')
-   await page.tap('#home107');await page.wait_for_timeout(250)
-   assert await page.evaluate('zoom===1 && Number.isFinite(courseBeforeStop) && bearing116(position107.q)===courseBeforeStop')
+   assert await page.evaluate("!position107 && view.rest116 && Number.isFinite(courseBeforeStop) && bearing116(view.rest116.point)===courseBeforeStop")
+   assert not await page.locator('#home107').is_visible()
+   assert await page.evaluate("document.body.classList.contains('drive116') && !overhead")
+   await page.tap('#minus');await page.wait_for_timeout(250)
+   assert await page.evaluate('Math.abs(zoom-1)<.001')
    print('PASS Amap takeover and compact zoom',errors)
    assert not errors,errors
    await b.close()

@@ -59,8 +59,20 @@ with sync_playwright() as p:
  assert page.evaluate('''()=>{
    const loc=makeLocation107(),t=clock();
    loc.add({lat:25,lon:121,speed:0,accuracy:3,ts:t},'Android 網路');
-   return !loc.mode(t,null,null,true) && loc.mode(t,{gearShifter:'park',vEgo:0},null,true).parked
+   if(loc.mode(t,null,null,true))return false;
+   if(loc.rest(t,null,true))return false;
+   const parked={gearShifter:'park',vEgo:0};
+   if(loc.mode(t,parked,null,false)||loc.mode(t,null,null,false))return false;
+   loc.leave();
+   return loc.mode(t,parked,null,false).parked
  }''')
+ # The startup screen is no longer selected by gear or a temporary loss of both feeds.
+ page.evaluate("phoneFix({lat:25.046,lon:121.515,speed:0,accuracy:5,age:0});atMap=0")
+ page.wait_for_timeout(320)
+ assert page.evaluate("!position107 && view.rest116 && bearing116(view.rest116.point)===30")
+ page.evaluate("disconnect();permit107(false,false,false);atMap=0")
+ page.wait_for_timeout(310)
+ assert page.evaluate("!position107 && !view.fix && !view.rest116 && !view.r && !perception116.request().scene && document.body.classList.contains('drive116')")
  assert not errors,errors
  print("Stationary map, toolbar, lost signal, location permission, parked C4 fix and moving resume OK")
  b.close()

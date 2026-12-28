@@ -8,7 +8,7 @@ window.srNotice=show;
 let token=0,picked=null,googleName=-1;
 function commit(){if(window.Places)Places.save(JSON.stringify(srPrefs))}
 function describe(p){
- let f=!demo&&view.fix;
+ let f=!demo&&(view.rest116?.point||view.fix);
  const distance=f?Math.hypot((f.lat-p.lat)*110.9,(f.lon-p.lon)*101):null;
  return [p.kind,p.addr,distance==null?'':distance.toFixed(1)+' km',p.lat.toFixed(5)+', '+p.lon.toFixed(5)].filter(Boolean).join(' · ')
 }
@@ -49,7 +49,7 @@ window.srFound=(id,list)=>{
 };
 async function search(){
  sr108.select(null);
- let q=node('query').value.trim(),f=!demo&&view.fix;token++;
+ let q=node('query').value.trim(),f=!demo&&(view.rest116?.point||view.fix);token++;
  node('query').blur();node('picked').hidden=true;node('list').textContent='';
  if(!q)return saved();
  const map=maps116(q);

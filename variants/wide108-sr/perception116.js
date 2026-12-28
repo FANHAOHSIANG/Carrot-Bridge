@@ -4,9 +4,11 @@ const perception116=(()=>{
  const labels={person:'行人',bicycle:'單車',motorcycle:'機車',truck:'貨車',bus:'巴士',car:'汽車',van:'廂型車'};
  const colors={red:'紅',yellow:'黃',green:'綠',unknown:'?'};
  let packet=null,stamp=-Infinity,blink='',phase=0;
- const forward=()=>!demo&&!paused&&!document.hidden&&!position107&&
-   !['park','reverse','neutral'].includes(fresh('carState',650)?.gearShifter)&&
-   (fresh('deviceState',3000)?.started??!!fresh('carState',650));
+ const forward=()=>{
+   const car=fresh('carState',650);
+   return !!car&&!demo&&!paused&&!document.hidden&&!position107&&
+     !['park','reverse','neutral'].includes(car.gearShifter)&&fresh('deviceState',3000)?.started!==false
+ };
  function request(){
    const scene=forward()&&srPrefs.vision116!==false;
    return {instruments:true,scene,space:scene&&srPrefs.depth116!==false}
@@ -18,7 +20,8 @@ const perception116=(()=>{
    stamp=t;packet=p
  }
  function read(now){
-   if(!packet||now<stamp||now-stamp>=800||!forward())return {};
+   if(!forward()){packet=null;stamp=now;return {}}
+   if(!packet||now<stamp||now-stamp>=800)return {};
    const p=packet,age=now-stamp;
    const meters=age<500?p.meters:null;
    if(srPrefs.vision116===false||p.status!=='ok')return {meters,status:p.status};
@@ -167,7 +170,10 @@ const perception116=(()=>{
      }
    }
    const lenses=data.lenses||[];
-   const sensor=srPrefs.vision116===false?'辨識已關':data.status==='disabled'?'C4 視覺未開':data.status==='unavailable'?'辨識暫停':
+   const car=fresh('carState',650);
+   const pause=({park:'P 檔',reverse:'R 檔',neutral:'N 檔'})[car?.gearShifter];
+   const sensor=srPrefs.vision116===false?'辨識已關':pause?pause+' · 前方辨識暫停':
+     !car?'等待車訊':fresh('deviceState',3000)?.started===false?'辨識暫停':data.status==='disabled'?'C4 視覺未開':data.status==='unavailable'?'辨識暫停':
      lenses.includes('road')&&lenses.includes('wide')?'雙鏡頭':lenses.includes('road')?'前鏡頭':lenses.includes('wide')?'廣角鏡頭':'等待辨識';
    const text=sensor+(lenses.length?' · '+data.objects.length+' 個物件':'')+
       ((data.ground?.length||data.cells?.length)?' · 路面取樣':'');
