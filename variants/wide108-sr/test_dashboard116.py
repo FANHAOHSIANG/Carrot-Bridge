@@ -41,6 +41,36 @@ def test():
         assert ':' in r[7] and r[8]=='7 分' and r[9]=='5.1 km' and 'braking116' in r[10] and 'left116' in r[10],r
         assert page.evaluate("perception116.read(clock()).depth&&el('map116').width===448&&W===832")
         assert page.evaluate("""()=>{
+          const t=clock(),saved=frames.modelV2;
+          frames.modelV2={ts:t,x:{roadEdges:[-5,5].map(y=>({x:[0,6,12,18],y:[y,y,y,y]})),roadEdgeStds:[.4,.6]}};
+          const p={status:'ok',ttl:500,lenses:['road','wide'],wideMs:160,wideGround:[[9,3],[8,-3],[9,5],[19,2]],
+            wideCells:[[8,-2]],objects:[['motorcycle',11,1]],bikes:[[0,1.4,[[11,-.2],[11,.2],[11,.6],[11,1]]]],
+            bikeMs:190,lamps:[['bearing',.1,.2,true,'green',.83]],lampMs:280,trackMs:155,lampTrack:'paired'};
+          perception116.accept(p,t);
+          const data=perception116.read(t+10);
+          perception116.status(data);
+          const labels=[],original=label106;
+          label106=(a,b)=>labels.push(b);
+          try{perception116.actors(data,[]);perception116.paintSpace(data,{leadOne:{status:true,dRel:5,yRel:-1.6}})}
+          finally{label106=original}
+          if(data.side.length!==2||data.sideCells.length!==1||data.bikes.size!==1||!labels.includes('機車 右移')||
+             !el('signals116').textContent.includes('雙鏡追蹤')||!el('vision116').textContent.includes('廣角取樣'))return false;
+          frames.modelV2.x.roadEdgeStds[0]=3;
+          if(perception116.read(t+20).side.length)return false;
+          frames.modelV2=saved;
+          const expired=perception116.read(t+195);
+          if(expired.depth||expired.track||expired.bikes.size||expired.side.length||expired.objects.length!==1)return false;
+          perception116.accept({...p,lampTrack:'handoff',lenses:['wide'],bikes:[[0,1.4,[[8,1],[8,2],[8,3],[8,4]]]]},t);
+          const hand=perception116.read(t+5);
+          perception116.status(hand);
+          if(hand.bikes.size||!el('signals116').textContent.includes('號誌接續'))return false;
+          perception116.accept({...p,lampTrack:'conflict'},t);
+          const conflict=perception116.read(t+5);
+          perception116.status(conflict);
+          return !conflict.lamps.length&&!el('signals116').querySelector('.lit')&&
+             el('signals116').textContent==='雙鏡燈色不一致'
+        }""")
+        assert page.evaluate("""()=>{
           const t=clock();
           perception116.accept({status:'ok',mixedMs:180,lamps:[['image',.4,.1,true,'green',.8]],lampMs:150},t);
           const data=perception116.read(t+20);

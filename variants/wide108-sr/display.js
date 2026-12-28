@@ -149,6 +149,7 @@ function label106(a,label){
  if(!label||a.dRel>36||label==='汽車')return;
  const [x,y,k]=project(-a.yRel,a.dRel);
  ctx.save();ctx.font='600 12px sans-serif';ctx.textAlign='center';
- ctx.fillStyle='#0b2238dc';ctx.fillRect(x-18,y-3*k-16,36,19);
+ const width=Math.max(36,Math.ceil(ctx.measureText(label).width)+12);
+ ctx.fillStyle='#0b2238dc';ctx.fillRect(x-width/2,y-3*k-16,width,19);
  ctx.fillStyle='#bdf9ff';ctx.fillText(label,x,y-3*k-2);ctx.restore()
 }

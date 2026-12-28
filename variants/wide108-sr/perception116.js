@@ -19,6 +19,26 @@ const perception116=(()=>{
    if(t<stamp)return;
    stamp=t;packet=p
  }
+ // N16 and the other driving models already supply modelV2 in car coordinates.
+ // A low return alone may be a pavement. Never extend a boundary past its samples.
+ function insideRoad(model,z,x){
+   function edge(i){
+     const line=model?.roadEdges?.[i],sigma=model?.roadEdgeStds?.[i];
+     if(!line?.x||!line?.y||!Number.isFinite(sigma)||sigma<0||sigma>=1.5)return NaN;
+     for(let j=1;j<Math.min(line.x.length,line.y.length,64);j++){
+       const a=line.x[j-1],b=line.x[j],u=line.y[j-1],v=line.y[j];
+       if(![a,b,u,v].every(Number.isFinite)||b<=a||b-a>8||Math.max(Math.abs(u),Math.abs(v))>24)return NaN;
+       if(z>=a&&z<=b)return u+(v-u)*(z-a)/(b-a)+(i===0?1:-1)*(.25+sigma*.5)
+     }
+     return NaN
+   }
+   return x>edge(0)&&x<edge(1)
+ }
+ function sideSamples(pts){
+   if(!pts.length)return [];
+   const model=fresh('modelV2',260);
+   return pts.filter(([z,x])=>z<=22&&Math.abs(x)<=8&&insideRoad(model,z,x))
+ }
  function read(now){
    if(!forward()){packet=null;stamp=now;return {}}
    if(!packet||now<stamp||now-stamp>=800)return {};
@@ -28,28 +48,49 @@ const perception116=(()=>{
    const fresh=(key,limit)=>Number.isFinite(p[key])&&age<Math.min(limit,p[key]);
    const list=(k,n)=>Array.isArray(p[k])?p[k].slice(0,n).filter(Array.isArray):[];
    const valid=(z,x)=>Number.isFinite(z)&&Number.isFinite(x)&&z>=1&&z<=65&&Math.abs(x)<=18;
-   const depth=srPrefs.depth116!==false&&fresh('spaceMs',900);
-   const objects=fresh('ttl',650)?list('objects',24).filter(([k,z,x])=>Object.hasOwn(labels,k)&&valid(z,x)):[];
+   const front=srPrefs.depth116!==false&&fresh('spaceMs',900);
+   const wide=srPrefs.depth116!==false&&fresh('wideMs',600);
+   const rows=fresh('ttl',650)&&Array.isArray(p.objects)?p.objects.slice(0,24):[];
+   const objects=rows.filter(r=>Array.isArray(r)&&Object.hasOwn(labels,r[0])&&valid(r[1],r[2]));
+   const bikes=new Map();
+   if(fresh('bikeMs',450))for(const [i,velocity,trail] of list('bikes',8)){
+     const row=rows[i];
+     if(!Number.isInteger(i)||!objects.includes(row)||row[0]!=='motorcycle'||!Number.isFinite(velocity)||
+        Math.abs(velocity)<.5||Math.abs(velocity)>12||!Array.isArray(trail)||trail.length<4||trail.length>5||
+        !trail.every(pt=>Array.isArray(pt)&&valid(pt[0],pt[1])))continue;
+     const [z,x]=trail.at(-1);
+     if(Math.abs(z-row[1])>.08||Math.abs(x-row[2])>.08||(x-trail[0][1])*velocity<=0)continue;
+     bikes.set(row,{velocity,trail})
+   }
    const mixed=fresh('mixedMs',350);
-   const lamps=!mixed&&fresh('lampMs',550)?list('lamps',12).filter(a=>a.length>=6&&Object.hasOwn(colors,a[4])):[];
-   const points=k=>depth?list(k,96).filter(([z,x])=>valid(z,x)&&z<=46):[];
-   return {meters,status:p.status,objects,lamps,mixed,cells:points('cells'),ground:points('ground'),depth,
+   const track=fresh('trackMs',350)&&['paired','handoff','conflict'].includes(p.lampTrack)?p.lampTrack:'';
+   const lamps=!mixed&&track!=='conflict'&&fresh('lampMs',550)?list('lamps',12).filter(a=>a.length>=6&&Object.hasOwn(colors,a[4])):[];
+   const points=(k,on)=>on?list(k,96).filter(([z,x])=>valid(z,x)&&z<=46):[];
+   const side=sideSamples(points('wideGround',wide));
+   const sideCells=points('wideCells',wide);
+   return {meters,status:p.status,objects,lamps,mixed,track,bikes,side,sideCells,depth:front||wide,
+     cells:points('cells',front),ground:points('ground',front),
      lenses:fresh('ttl',650)&&Array.isArray(p.lenses)?p.lenses.filter(x=>x==='wide'||x==='road'):[]}
  }
  function paintSpace(p,radar){
    if(!p.depth||overhead&&srPrefs.lanes113!==true)return;
-   const barriers=[...p.cells,...p.objects.map(a=>[a[1],a[2]])];
+   const cells=[...p.cells,...p.sideCells];
+   const barriers=[...cells,...p.objects.map(a=>[a[1],a[2]])];
    if(radar?.leadOne?.status)barriers.push([radar.leadOne.dRel,-radar.leadOne.yRel]);
+   if(radar?.leadTwo?.status)barriers.push([radar.leadTwo.dRel,-radar.leadTwo.yRel]);
    ctx.save();
    const dot=(z,x,r,fill)=>{
      const [u,v,k]=project(x,z);
      ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(u,v,Math.max(1,r*k),Math.max(1,r*.47*k),0,0,2*Math.PI);ctx.fill()
    };
-   for(const [z,x] of p.ground){
-     if(Math.abs(x)>8||barriers.some(([d,y])=>d<=z+1.7&&Math.abs(y-x*d/z)<1.05))continue;
-     dot(z,x,.17,light?'#007a78bd':'#62efdcbe')
+   const occupied=new Set();
+   for(const [samples,side] of [[p.ground,false],[p.side,true]])for(const [z,x] of samples){
+     const key=Math.floor(z)+','+Math.floor(x);
+     if(occupied.has(key)||Math.abs(x)>8||barriers.some(([d,y])=>d<=z+1.7&&Math.abs(y-x*d/z)<1.05))continue;
+     occupied.add(key);
+     dot(z,x,.17,side?(light?'#5e43adcf':'#b9a3ffdf'):(light?'#007a78bd':'#62efdcbe'))
    }
-   for(const [z,x] of p.cells){
+   for(const [z,x] of cells){
      const [u,v,k]=project(x,z);
      ctx.fillStyle='#ffad4536';ctx.strokeStyle='#fcb762';ctx.lineWidth=1.2;
      ctx.fillRect(u-.43*k,v-.89*k,.86*k,.89*k);ctx.strokeRect(u-.43*k,v-.89*k,.86*k,.89*k)
@@ -94,7 +135,18 @@ const perception116=(()=>{
    const matches=associate(p.objects,drawn);
    for(const row of [...p.objects].sort((a,b)=>b[1]-a[1])){
      const [kind,z,x]=row;
-     const label=labels[kind],small=['person','bicycle','motorcycle'].includes(kind);
+     const motion=p.bikes?.get(row);
+     const label=motion?(motion.velocity>0?'機車 右移':'機車 左移'):labels[kind],small=['person','bicycle','motorcycle'].includes(kind);
+     if(motion){
+       // Observed contacts in the current car frame. Never extend the line ahead.
+       ctx.save();ctx.strokeStyle=light?'#b14e00':'#ffbf5c';ctx.lineWidth=2.4;ctx.lineCap='round';
+       for(let j=1;j<motion.trail.length;j++){
+         const [a,b]=motion.trail[j-1],[c,d]=motion.trail[j];
+         const [u,v]=project(b,a),[s,t]=project(d,c);
+         ctx.globalAlpha=j/motion.trail.length;ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(s,t);ctx.stroke()
+       }
+       ctx.restore()
+     }
      const match=matches.get(row);
      if(match){label106(match,label);continue}
      if(!small)car(x,z,false);
@@ -150,14 +202,17 @@ const perception116=(()=>{
  }
  function status(data){
    const lamps=el('signals116'),seen=(data.lamps||[]).map(x=>x[4]);
-   const signature=data.mixed?'mixed':seen.join('/');
-   lamps.hidden=!data.mixed&&!seen.length;
+   const conflict=data.track==='conflict';
+   const signature=data.mixed?'mixed':(data.track||'')+'|'+seen.join('/');
+   lamps.hidden=!data.mixed&&!conflict&&!seen.length;
    if(lamps.dataset.state!==signature){
      lamps.dataset.state=signature;
      lamps.replaceChildren();
      if(data.mixed)lamps.textContent='紅綠並亮 · 車道未判定';
+     else if(conflict)lamps.textContent='雙鏡燈色不一致';
      else if(seen.length){
-       const caption=document.createElement('small');caption.textContent='號誌';lamps.append(caption);
+       const caption=document.createElement('small');
+       caption.textContent=data.track==='paired'?'雙鏡追蹤':data.track==='handoff'?'號誌接續':'號誌';lamps.append(caption);
        for(const color of seen.slice(0,2)){
          const lamp=document.createElement('b');lamp.className=color;
          for(const bulb of ['red','yellow','green']){
@@ -178,7 +233,7 @@ const perception116=(()=>{
      !car?'等待車訊':fresh('deviceState',3000)?.started===false?'辨識暫停':data.status==='disabled'?'C4 視覺未開':data.status==='unavailable'?'辨識暫停':
      lenses.includes('road')&&lenses.includes('wide')?'雙鏡頭':lenses.includes('road')?'前鏡頭':lenses.includes('wide')?'廣角鏡頭':'等待辨識';
    const text=sensor+(lenses.length?' · '+data.objects.length+' 個物件':'')+
-      ((data.ground?.length||data.cells?.length)?' · 路面取樣':'');
+     ((data.side?.length||data.sideCells?.length)?' · 廣角取樣':(data.ground?.length||data.cells?.length)?' · 路面取樣':'');
    const badge=el('vision116');
    if(badge.textContent!==text)badge.textContent=text;
    badge.dataset.live=lenses.length?'1':'0'
