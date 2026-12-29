@@ -9,7 +9,8 @@ function reviewLabel116(check,selected){
  if(r&&Number.isFinite(r.cap)&&Number.isFinite(r.entryM)){
    if(r.decision){
      const lead=r.provider==='native'?'高德':r.provider==='amap'?'高德＋圖資':'離線';
-     const test=r.decision==='session_latched'?'已鎖定':r.wideGap?'速差保護':
+     const test=r.decision==='checking_exit'?'新出口核對中':r.decision==='exit_latched'?'本出口已鎖定':
+       r.decision==='session_latched'?'已鎖定':r.wideGap?'速差保護':
        r.decision==='lower'&&Number.isFinite(r.preKph)?r.preKph.toFixed(1):'未介入';
      return actual+'　'+lead+' PRE 試算 '+test+'　入口 '+r.entryM+' m　匝道 '+val(r.limit)+'　彎心 '+val(r.curveKph)+' km/h'
    }

@@ -45,3 +45,10 @@ assert.match(ctx.rampLabel116({...lower,decision:'session_latched'},'road',true)
 assert.doesNotMatch(ctx.rampLabel116({...lower,decision:'session_latched'},'road',true),/70.6/);
 assert.match(ctx.rampLabel116({...lower,provider:'native'},'road',true),/高德 PRE 試算/);
 assert.match(ctx.rampLabel116({...lower,provider:'offline',decision:'inactive'},'road',true),/離線 PRE 試算 未介入/);
+
+for(const [decision,title] of [['checking_exit','新出口核對中'],['exit_latched','本出口已鎖定']]){
+ const v={...lower,wideGap:true,decision};
+ assert(ctx.rampLabel116(v,'road',true).includes(title));
+ assert(!ctx.rampLabel116(v,'road',true).includes('70.6'));
+ assert(!ctx.rampLabel116(v,'road',false).includes(title));
+}

@@ -33,6 +33,10 @@ vm.runInNewContext(fs.readFileSync('updates116.js','utf8'),ctx);
  assert.match(label({rampPreview,selected:'vturn'}),/C4 選用 vturn　離線 PRE 試算 70.6/);
  assert.match(label({rampPreview:{...rampPreview,wideGap:true,decision:'gap_over_20pct'}}),/速差保護/);
  assert.doesNotMatch(label({rampPreview:{...rampPreview,decision:'session_latched'}}),/70.6/);
+ for(const [decision,title] of [['checking_exit','新出口核對中'],['exit_latched','本出口已鎖定']]){
+   const line=label({rampPreview:{...rampPreview,decision,wideGap:true},selected:'road'});
+   assert(line.includes(title)&&!line.includes('70.6')&&line.includes('C4 選用 road'));
+ }
  assert(label({selected:'pre'}).includes('C4 選用 PRE'));
  assert(label({pre:40}).includes('C4 選用 —'));
  console.log('PASS park-only update, confirmed map, app target, loss of car signal, review settings')
