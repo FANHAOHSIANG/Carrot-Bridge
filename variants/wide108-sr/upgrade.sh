@@ -41,7 +41,17 @@ old_uid=$(adb shell stat -c %u "$old_dir")
 sentinel=$(openssl rand -hex 16)
 adb shell "echo $sentinel > $old_dir/sr115-marker"
 check_old
-adb install upgrade-test.apk
+if [[ $(python3 -c 'from version import VERSION; print(VERSION)') == 117 ]]; then
+  # Prove migration from the exact SR116 that users already have.
+  curl -fsSL --retry 4 'https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v116/Carrot-Bridge-wide116-SR-TW.apk' -o /tmp/sr116.apk
+  echo '4a0a0da90fd8a1d9205a1c0cd186130cab37f50fc8823870ffa208924811d272  /tmp/sr116.apk' | sha256sum -c -
+  "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --min-sdk-version 31 --print-certs /tmp/sr116.apk > /tmp/sr116.cert
+  grep -F "Signer #1 certificate SHA-256 digest: $(python3 -c 'from version import CERT; print(CERT)')" /tmp/sr116.cert
+  adb install /tmp/sr116.apk
+  echo 'Installed published SR116 for the SR117 in-place upgrade check'
+else
+  adb install upgrade-test.apk
+fi
 adb shell pm list packages --show-versioncode "$pkg" | grep -F "package:$pkg versionCode:$((code-1))"
 uid_before=$(adb shell stat -c %u "$dir")
 test "$old_uid" != "$uid_before"
