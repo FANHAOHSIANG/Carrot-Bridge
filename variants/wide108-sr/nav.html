@@ -145,9 +145,13 @@ body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-wid
 <section id="panel104" aria-label="搜尋目的地" hidden>
 <div class="bar"><h3>目的地</h3><button id="close104">回地圖</button></div>
 <div class="bar"><input id="query104" aria-label="搜尋台灣地點" enterkeyhint="search" placeholder="地址、座標或 Google 地圖連結" maxlength="4096" autocomplete="off"><button class="go" id="go104">搜尋</button></div>
-<div class="bar shortcuts117"><button id="google116">Google 地圖 ↗</button><button id="paste116">貼上地點</button><button id="saved104">常用與最近</button></div>
+<div class="bar shortcuts117"><button id="google116">另開 Google ↗</button><button id="paste116">貼上地點</button><button id="saved104">常用與最近</button></div>
 <button id="original116" hidden>開啟原地點 ↗</button>
 <div id="msg104" role="status"></div>
+<div id="routeOptions121" hidden>
+<button id="routeMaps121">另開 Google 地圖選路 ↗</button>
+<small id="jumpNote121">會切換 App，將目的地座標交給 Google。SR 在背景會暫停同步 C4 路線進度。</small>
+</div>
 <div id="picked104" hidden>
 <h3 id="name104"></h3><small id="addr104"></small>
 <div class="bar"><button id="plan108">Valhalla 選路</button><button id="route104">高德選路</button><button id="start104">高德背景導航</button></div>
@@ -183,7 +187,7 @@ body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-wid
 <small id="osm108" role="status">台灣離線搜尋 · 連線 C4 可使用 Valhalla</small>
 <label><input type="checkbox" id="review116"> 顯示導航核對數值（唯讀）</label>
 
-<div class="bar"><button id="voice120">導航語音</button><small id="guide120" role="status">開始 SR 導航後可切換 App</small></div>
+<small>背景導航與語音可繼續，切換 App 會暫停 SR 路線同步，請勿依賴 SR 預減速。</small><div class="bar"><button id="voice120">導航語音</button><small id="guide120" role="status">開始 SR 導航後可切換 App</small></div>
 <details id="setting112"><summary>路況設定</summary>
 <select id="mode112" aria-label="路況來源"><option value="public">高公局公開資料 · 國道</option><option value="tdx">TDX · 國道＋省道</option><option value="off">純離線</option></select>
 <div id="credentials112" hidden>

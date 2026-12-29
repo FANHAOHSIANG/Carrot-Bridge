@@ -160,7 +160,7 @@ public final class Guidance120 extends Service implements LocationListener {
     Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_map)
       .setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE)
       .setCategory(Notification.CATEGORY_NAVIGATION).setShowWhen(false)
-      .setContentTitle("SR 導航"+(!t.voice?" · 靜音":t.failed?" · 中文語音不可用":""))
+      .setContentTitle("SR 導航"+(now()-t.visible>=1800?" · C4 路線同步暫停":"")+(!t.voice?" · 靜音":t.failed?" · 中文語音不可用":""))
       .setContentText(t.info).addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,
           "結束導航",PendingIntent.getService(this,ID,end,opts)).build());
     if(back!=null)b.setContentIntent(PendingIntent.getActivity(this,ID,back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),opts));
@@ -172,7 +172,7 @@ public final class Guidance120 extends Service implements LocationListener {
       if(t.g.stale(now()))t.info="等待精確定位";
       if(!t.voice&&!muted&&tts!=null){tts.stop();release.run();}
       muted=!t.voice;
-      String msg=t.info+t.voice+t.failed;
+      String msg=t.info+t.voice+t.failed+(now()-t.visible>=1800);
       if(now()-notified>=1200&&!lastNotice.equals(msg)){
         try{getSystemService(NotificationManager.class).notify(ID,notice(t));}catch(RuntimeException ignored){}
         notified=now();lastNotice=msg;

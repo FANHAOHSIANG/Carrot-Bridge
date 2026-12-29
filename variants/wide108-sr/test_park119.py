@@ -51,7 +51,9 @@ with sync_playwright() as pw:
             boot('');permit107(true,true,true);
             window.parkFix=()=>{
               frames.carState={ts:clock(),x:{vEgo:0,gearShifter:'park'}};
-              phoneFix({lat:25.046,lon:121.515,speed:0,accuracy:9,age:0})
+              if(window.network121){
+                loc107({lat:25.046,lon:121.515,speed:0,accuracy:100,network:true,age:0,cached:network121===2})
+              }else phoneFix({lat:25.046,lon:121.515,speed:0,accuracy:9,age:0})
             };parkFix();setInterval(parkFix,350)
         }""",roads)
         until(p,'position107?.q&&!position107.q.last&&painted107>5')
@@ -84,15 +86,22 @@ with sync_playwright() as pw:
     assert js("el('providerNote116').dataset.tone==='idle'")
     click('#embedded116')
     wait("mapFrames.length>0")
-    assert js("""()=>{const {x,y,w,h,park}=mapFrames.at(-1);
-        return park&&w>.51&&y*innerHeight>=el('actions').getBoundingClientRect().bottom&&
-            (y+h)*innerHeight<el('park107').getBoundingClientRect().top&&
-            (x*innerWidth>el('zoom').getBoundingClientRect().right||
-             (x+w)*innerWidth<el('zoom').getBoundingClientRect().left)}""")
+    assert js("""()=>{const {x,y,w,h,park,controls,inset}=mapFrames.at(-1);
+        return park&&x===0&&y===0&&w===1&&h===1&&inset>0&&
+          ['source116','dest104','address107','home107','plus','minus','title'].every(id=>{
+            const b=el(id).getBoundingClientRect(),u=(b.left+b.right)/2/innerWidth,v=(b.top+b.bottom)/2/innerHeight;
+            return controls.some(([l,t,r,d])=>l<u&&r>u&&t<v&&d>v)
+          })}""")
     js("mapState='active';srMapLoaded119()")
     assert js("getComputedStyle(el('screen')).visibility==='hidden'")
-    js("()=>{position107.q.last=true;position107.q.accuracy=97}")
-    page.wait_for_timeout(420)
+    js("permit107(false,false,true);permit107(true,true,true);window.network121=1;parkFix()")
+    wait("mapFrames.at(-1).accuracy===100&&!mapFrames.at(-1).lastFix&&mapFrames.at(-1).uncertain")
+    assert js("el('maneuver').textContent==='概略位置'&&!phone")
+    js("network121=2;parkFix()")
+    wait("mapFrames.at(-1).lastFix&&mapFrames.at(-1).accuracy===100&&mapFrames.at(-1).h===1")
+    assert js("el('maneuver').textContent==='上次位置'&&!phone")
+    js("network121=0;parkFix()")
+    wait("!mapFrames.at(-1).uncertain&&mapFrames.at(-1).accuracy===9")
     assert js("document.body.classList.contains('nativeReady120')&&srPrefs.googleMap116")
     click('#source116')
     assert js("el('googleState119').dataset.tone==='ok'&&el('providerNote116').textContent.includes('載入成功')")

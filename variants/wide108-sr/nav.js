@@ -82,9 +82,24 @@ function describe(p){
  const distance=f?Math.hypot((f.lat-p.lat)*110.9,(f.lon-p.lon)*101):null;
  return [p.kind,p.addr===p.name?'':p.addr,distance==null?'':distance.toFixed(1)+' km',p.lat.toFixed(5)+', '+p.lon.toFixed(5)].filter(Boolean).join(' · ')
 }
+// This never starts Google Maps as a side effect of selecting an SR result.
+function routeOptions121(){
+ const button=el('routeMaps121'),active=sr108.active?.dest;
+ const block=el('routeOptions121');
+ if(picked)el('plan108').parentNode.after(block);
+ else node('picked').before(block);
+ block.hidden=demo||!(picked||active)||!window.Places?.openMapLink116;
+ button.textContent=picked?'另開 Google 地圖規劃此地 ↗':'另開 Google 地圖規劃目前終點 ↗'
+}
+el('routeMaps121').onclick=()=>{
+ const p=picked||sr108.active?.dest;
+ if(demo||!p||!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||p.lat<21||p.lat>27||p.lon<118||p.lon>123)return;
+ const ll=p.lat.toFixed(6)+'%2C'+p.lon.toFixed(6);
+ Places.openMapLink116('https://www.google.com/maps/dir/?api=1&destination='+ll+'&travelmode=driving')
+};
 function choose(p){
  hideEditor();el('count119').textContent=quick.length+' / 5';
- sr108.select(p);picked=p;node('picked').hidden=false;node('name').textContent=p.name;
+ sr108.select(p);picked=p;routeOptions121();node('picked').hidden=false;node('name').textContent=p.name;
  node('addr').textContent=describe(p);node('panel').scrollTop=0;show('');
 }
 function item(p,prefix='',index=-1){
@@ -95,7 +110,7 @@ function item(p,prefix='',index=-1){
  if(index<0){node('list').appendChild(b);return}
  const row=document.createElement('div'),edit=document.createElement('button');
  row.className='quick119';edit.textContent='編輯';edit.setAttribute('aria-label','編輯'+quick[index].label);
- edit.onclick=()=>{node('picked').hidden=true;picked=null;sr108.select(null);editPlace(p,index)};
+ edit.onclick=()=>{node('picked').hidden=true;picked=null;sr108.select(null);el('routeOptions121').hidden=true;editPlace(p,index)};
  row.append(b,edit);node('list').appendChild(row)
 }
 function top117(){
@@ -103,7 +118,7 @@ function top117(){
  node('panel').scrollTop=0;node('list').scrollTop=0
 }
 function saved(){
- top117();picked=null;
+ top117();picked=null;routeOptions121();
  mapLink();sr108.select(null);token++;node('list').textContent='';node('picked').hidden=true;show('');
  quick.forEach((v,i)=>item(v.place,v.label+' · ',i));
  for(let p of srPrefs.recent)item(p,'最近 · ');
@@ -116,6 +131,7 @@ function saved(){
 }
 node('saved').onclick=()=>{node('query').value='';saved()};
 node('dest').onclick=()=>{
+  node('panel').classList.remove('side121');
   node('panel').hidden=false;saved();sr108.refresh();
   node('fix').textContent=demo?'模擬預覽中，請退出模擬再導航':srMotion.status();
 };
@@ -135,7 +151,7 @@ window.srFound=(id,list)=>{
  if(list)for(let p of list)item(p)
 };
 async function search(){
- picked=null;sr108.select(null);
+ picked=null;sr108.select(null);el('routeOptions121').hidden=true;
  let q=node('query').value.trim(),f=!demo&&(view.rest116?.point||view.fix);token++;
  node('query').blur();top117();node('picked').hidden=true;node('list').textContent='';
  if(!q)return saved();
@@ -177,12 +193,12 @@ window.srResolved116=(id,link)=>{
  show(m?.error||'短連結無法展開，請檢查網路，或開啟原地點後複製座標。')
 };
 node('query').addEventListener('input',()=>{
- hideEditor();mapLink();token++;picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();show('')
+ hideEditor();mapLink();token++;picked=null;sr108.select(null);el('routeOptions121').hidden=true;node('picked').hidden=true;node('list').replaceChildren();show('')
 });
 el('paste116').onclick=()=>{
  top117();
  if(!window.Places?.paste116){node('query').focus();return show('請長按搜尋欄貼上連結或座標')}
- mapLink();picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();
+ mapLink();picked=null;sr108.select(null);el('routeOptions121').hidden=true;node('picked').hidden=true;node('list').replaceChildren();
  Places.paste116(++token)
 };
 window.srPaste116=(id,value)=>{

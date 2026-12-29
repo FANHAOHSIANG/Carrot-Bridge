@@ -84,7 +84,7 @@ def test():
         assert frame(300,gap116=True)[2]
         assert not page.evaluate("perception116.read(clock()).depth")
         frame(850,gap116=True,absent=True,unset=True)
-        assert page.evaluate("!perception116.read(clock()).objects && el('lead116').textContent==='—' && el('set116').textContent==='—'")
+        assert page.evaluate("!perception116.read(clock()).objects && el('lead116').textContent==='—' && el('leadSpeed121').textContent==='—' && el('set116').textContent==='—'")
         assert frame(1200,stoplight=True,right=True)[0:3]==[True,True,False]
         assert page.evaluate("el('speedBox').classList.contains('right116')")
         assert frame(1600,park=True)[:3]==[False,True,True]

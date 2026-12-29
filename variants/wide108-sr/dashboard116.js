@@ -1,6 +1,15 @@
 // Independent heading-up map. Render the current route only, never a guessed
 // continuation or a global fit of a short C4 navigation fragment.
 const dashboard116=(()=>{
+ // vLead is the estimated absolute lead speed in m/s. Never show a closing rate as speed.
+ function leadReadout121(lead,car){
+   if(!lead?.status||!Number.isFinite(lead.dRel)||lead.dRel<=0||lead.dRel>=250)return ['—','—'];
+   const validCar=car&&car.canValid!==false&&!car.canTimeout&&Number.isFinite(car.vEgo)&&car.vEgo>=0;
+   const speed=Number.isFinite(lead.vLead)?lead.vLead:
+     validCar&&Number.isFinite(lead.vRel)?car.vEgo+lead.vRel:NaN;
+   return [speed>=-.5&&speed<=90?Math.round(Math.max(0,speed)*3.6)+' km/h':'—',
+     (lead.dRel<1?lead.dRel.toFixed(1):Math.round(lead.dRel))+' m']
+ }
  const body=document.body,bird=el('map116'),panel=el('drivePanel116'),divider=el('divider116');
  let whole=false,shape='',nextMap=0,nextStatus=0,oldRoute,oldHeld=false,expires=0,flash='',split=0;
  let turn='',lastDistance=null,lastSource,lastRamp;
@@ -113,6 +122,11 @@ const dashboard116=(()=>{
    if(position107)parkNotice119('Google 地圖未載入，已切回離線圖');
    notify(keyState()==='restart'?'金鑰已更換，請完整關閉 App 再開啟':'Google 地圖無法載入，已切回離線圖',clock())
  };
+ el('birdFind121').onclick=()=>{
+   hideNative();el('dest104').click();
+   el('panel104').classList.toggle('side121',!mirror());
+   el('query104').focus();el('query104').select()
+ };
  el('source116').onclick=()=>chooseSource();
  el('embedded116').onclick=()=>{if(available())provider(true)};
  el('localMap116').onclick=()=>provider(false);
@@ -129,7 +143,15 @@ const dashboard116=(()=>{
  function sendNative119(data){
    if(!nativeOn){loadingMap=true;mapFault=false;mapReport()}
    body.classList.add('native116');nativeOn=true;nativeNext=clock()+300;
-   GooglePanel116.update(JSON.stringify({...data,dark:!light}))
+   // Normalized visible controls: route map gestures only outside these rectangles.
+   const controls=[];
+   for(const node of document.querySelectorAll('button,#title,#divider116,#after,footer,#copied119')){
+     const b=node.getBoundingClientRect();
+     if(!b.width||!b.height||b.right<0||b.left>=innerWidth||b.top>=innerHeight||b.bottom<0)continue;
+     controls.push([b.left/innerWidth,b.top/innerHeight,b.right/innerWidth,b.bottom/innerHeight].map(v=>+v.toFixed(5)))
+   }
+   const dock=el(data.park?'park107':'navControls116').getBoundingClientRect();
+   GooglePanel116.update(JSON.stringify({...data,controls,inset:Math.min(.31,1-(dock.top-6)/innerHeight),dark:!light}))
  }
  function parkMap119(){
    const q=position107?.q;
@@ -137,33 +159,27 @@ const dashboard116=(()=>{
       !el('appNotice116').hidden||!picker.hidden||!panel.hidden||!el('panel104').hidden||
       document.hidden||demo||paused||!available())return hideNative();
    if(nativeOn&&clock()<nativeNext&&clock()>=nativeNext-300)return;
-   const top=Math.max(...['title','actions'].map(k=>el(k).getBoundingClientRect().bottom))+5;
-   const h=el('park107').getBoundingClientRect().top-6-top,z=el('zoom').getBoundingClientRect();
-   const left=z.left<innerWidth/2?z.right+6:5;
-   const w=(z.left<innerWidth/2?innerWidth-5:z.left-6)-left;
-   if(w<155||h<96)return hideNative();
    const path=[],start=sr108.active?.index||0;
    if(parkRoute119)for(let i=start;i<parkRoute119.length&&path.length<100;i++){
      const p=parkRoute119[i];path.push([p[1],p[0]])
    }
-   sendNative119({park:true,uncertain:!!q.last||q.accuracy>25,center:center119,zoom,x:left/innerWidth,y:top/innerHeight,w:w/innerWidth,
-       h:h/innerHeight,lat:q.lat,lon:q.lon,bearing:bearing116(q)??0,path})
+   sendNative119({park:true,uncertain:!!q.last||q.accuracy>25,lastFix:!!q.last,accuracy:q.accuracy,
+      center:center119,zoom,x:0,y:0,w:1,h:1,lat:q.lat,lon:q.lon,bearing:bearing116(q)??0,path})
  }
  function nativeMap(pos,course,path,full,c,s){
    if(srPrefs.googleMap116!==true||!el('front116').hidden||!el('appNotice116').hidden||!el('settings').hidden||full||!picker.hidden||!panel.hidden||!el('panel104').hidden||
      !available()||document.hidden||demo||paused||!pos||course==null)return hideNative();
    const now=clock();
    if(nativeOn&&now>=nativeNext-300&&now<nativeNext)return;
-   const b=bird.getBoundingClientRect(),y=Math.max(8,el('title').getBoundingClientRect().bottom+4);
-   const h=el('navControls116').getBoundingClientRect().top-y-6;
-   if(h<106||b.width<176)return hideNative();
+   const b=bird.getBoundingClientRect();
+   if(b.width<176)return hideNative();
    const line=[],mx=111320*Math.cos(pos.lat*rad);
    for(const [x,z] of path){
      if(line.length>=100||Math.hypot(x,z)>1800)break;
      line.push([pos.lat+(z*c-x*s)/110900,pos.lon+(x*c+z*s)/mx])
    }
-   sendNative119({x:(b.x+8)/innerWidth,y:y/innerHeight,w:(b.width-16)/innerWidth,
-     h:h/innerHeight,lat:pos.lat,lon:pos.lon,bearing:course,path:line})
+   sendNative119({x:b.left/innerWidth,y:0,w:b.width/innerWidth,h:1,
+     lat:pos.lat,lon:pos.lon,bearing:course,path:line})
  }
  el('hide116').onclick=()=>el('toggleMap116').click();
  el('fit116').onclick=()=>{
@@ -238,6 +254,10 @@ const dashboard116=(()=>{
        bird.getContext('2d').setTransform(d,0,0,d,0,0)
      }
    }
+   if(split){
+     const top=Math.round(el('title').getBoundingClientRect().bottom)+8;
+     if(el('birdFind121').style.top!==top+'px')el('birdFind121').style.top=top+'px'
+   }
    if(position107)parkMap119();
    return width
  }
@@ -257,8 +277,10 @@ const dashboard116=(()=>{
    const good=car&&setting>0&&setting<255;
    text('set116',good?Math.round(setting):'—');
    el('cruise116').classList.toggle('active',!!good&&p.meters?.active===true);
-   const lead=radar?.leadOne;
-   text('lead116',lead?.status&&Number.isFinite(lead.dRel)&&lead.dRel>0&&lead.dRel<250?Math.round(lead.dRel)+' m':'—');
+   const values=leadReadout121(radar?.leadOne,car);
+   ['leadSpeed121','lead116'].forEach((id,i)=>{
+     text(id,values[i]);el(id).toggleAttribute('data-empty',values[i]==='—')
+   });
    text('gap116',car&&[1,2,3,4].includes(p.meters?.gap)?p.meters.gap:'—');
    const nav=view.nav;
    if(!nav)return;
@@ -428,5 +450,5 @@ const dashboard116=(()=>{
    circle(north-14*s,32-14*c,3,'#fa6774')
  }
  controls();
- return {layout,frame,notify}
+ return {leadReadout121,layout,frame,notify}
 })();

@@ -60,7 +60,7 @@ function updatePark107(now){
    park.hasArea=delta<220;
    if(!q.last)view.fix=q
  }
- const mode=!q?'等待定位':q.last?'上次位置':q.accuracy>60?'概略位置':'目前位置';
+ const mode=!q?'等待定位':q.last?'上次位置':q.accuracy>25?'概略位置':'目前位置';
  const detail=!q?(grant107===false?'請允許 Android 精確定位':!enabled107?'請開啟 Android 定位服務':'正在取得 Android 或 C4 座標'):
     q.source+' · ±'+Math.round(q.accuracy)+' m'+(q.last?' · '+since107(q.age):'');
  park.detail=detail;
