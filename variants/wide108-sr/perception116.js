@@ -2,6 +2,7 @@
 // not receipt. Never hold a green lamp, clone a radar car or fill unseen ground.
 const perception116=(()=>{
  const labels={person:'行人',bicycle:'單車',motorcycle:'機車',truck:'貨車',bus:'巴士',car:'汽車',van:'廂型車'};
+ const kinds=new Map(Object.entries(labels).map(([k,v])=>[v,k]));
  const colors={red:'紅',yellow:'黃',green:'綠',unknown:'?'};
  let packet=null,stamp=-Infinity,blink='',phase=0;
  const forward=()=>{
@@ -140,14 +141,19 @@ const perception116=(()=>{
    }
    return matches
  }
- function actors(p,drawn){
-   if(!showCars||!p.objects?.length)return;
+ function actors(p,drawn,lead,hints){
+   if(!showCars||(!p.objects?.length&&!drawn.length))return;
+   // Keep radar coordinates and lead identity. The camera may only refine
+   // the visual type. Draw each matched vehicle exactly once, back to front.
+   const rows=p.objects||[],matches=associate(rows,drawn),types=new Map();
+   for(const [row,a] of matches)types.set(a,row[0]);
+   const queue=drawn.map(a=>[types.get(a)||kinds.get(hints?.get(a))||'car',a.dRel,-a.yRel,a]);
+   for(const row of rows)if(!matches.has(row))queue.push(row);
    ctx.save();
-   const matches=associate(p.objects,drawn);
-   for(const row of [...p.objects].sort((a,b)=>b[1]-a[1])){
-     const [kind,z,x]=row;
+   for(const row of queue.sort((a,b)=>b[1]-a[1])){
+     const [kind,z,x,track]=row;
      const motion=p.bikes?.get(row);
-     const label=motion?(motion.velocity>0?'機車 右移':'機車 左移'):labels[kind],small=['person','bicycle','motorcycle'].includes(kind);
+     const label=motion?(motion.velocity>0?'機車 右移':'機車 左移'):labels[kind];
      if(motion){
        // Observed contacts in the current car frame. Never extend the line ahead.
        ctx.save();ctx.strokeStyle=light?'#b14e00':'#ffbf5c';ctx.lineWidth=2.4;ctx.lineCap='round';
@@ -158,28 +164,8 @@ const perception116=(()=>{
        }
        ctx.restore()
      }
-     const match=matches.get(row);
-     if(match){label106(match,label);continue}
-     if(!small)car(x,z,false);
-     else{
-       const [u,v,k]=project(x,z),scale=Math.max(6,k);
-       ctx.save();ctx.translate(u,v);ctx.scale(scale,scale);
-       ctx.fillStyle='#081a30a0';ctx.beginPath();ctx.ellipse(0,.06,.42,.11,0,0,2*Math.PI);ctx.fill();
-       ctx.lineWidth=.14;ctx.lineCap='round';ctx.strokeStyle='#ffce82';ctx.fillStyle='#ffce82';
-       if(kind==='person'){
-         ctx.beginPath();ctx.arc(0,-1.52,.176,0,2*Math.PI);ctx.fill();
-         ctx.beginPath();ctx.moveTo(-.3,-.78);ctx.lineTo(0,-1.22);ctx.lineTo(.29,-.8);
-         ctx.moveTo(0,-1.18);ctx.lineTo(0,-.66);ctx.lineTo(.21,0);ctx.moveTo(0,-.66);ctx.lineTo(-.21,0);ctx.stroke()
-       }else{
-         ctx.strokeStyle='#091622';ctx.lineWidth=.25;ctx.beginPath();ctx.moveTo(0,-.43);ctx.lineTo(0,-.06);ctx.stroke();
-         ctx.fillStyle=kind==='bicycle'?'#75ffdc':'#ffc674';
-         ctx.beginPath();ctx.arc(0,-1.28,.22,0,2*Math.PI);ctx.fill();
-         ctx.fillRect(-.23,-.99,.46,.62);ctx.fillStyle='#19314b';ctx.fillRect(-.15,-.91,.3,.39);
-         ctx.fillStyle='#ff644c';ctx.fillRect(-.19,-.38,.38,.14)
-       }
-       ctx.restore()
-     }
-     label106({dRel:z,yRel:-x},label)
+     const roof=models123.draw(kind,x,z,!!lead&&track===lead);
+     label106({dRel:z,yRel:-x},label,roof)
    }
    ctx.restore()
  }

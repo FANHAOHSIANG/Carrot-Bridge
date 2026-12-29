@@ -99,11 +99,10 @@ function unpack(buf){""")
     sub('const drawn=[];for(const a of leads){',"""const labels106=classify106(leads,folded&&now-lastSeen106<1200?seen106:null);
     const visible114=demo?leads:sides114.select(leads,radar.leadOne,labels106,frames.radarState?.ts,fresh('carState',650)?.vEgo);
     const drawn=[];for(const a of visible114){""")
-    sub('drawn.push(a);car(-a.yRel,a.dRel,false,a===radar.leadOne)','drawn.push(a);car(-a.yRel,a.dRel,false,a===radar.leadOne);label106(a,labels106.get(a))')
-    # Leave room between bumper-referenced range and the ego body at a stop.
-    sub('ctx.translate(cx,cy);ctx.scale(w,h);', '''const bodyOffset=ego&&!overhead&&unified106()?Math.max(0,Math.min(h*.58,H-38-cy-h*.29)):0;
-  ctx.translate(cx,cy+bodyOffset);ctx.scale(w,h);''')
-    sub('k*(ego?2.58:2.18)','k*(unified106()?(ego?1.97:1.84):(ego?2.58:2.18))')
+    sub('drawn.push(a);car(-a.yRel,a.dRel,false,a===radar.leadOne)',
+        'drawn.push(a);targets116.push(a);if(labels106.has(a))types123.set(a,labels106.get(a))')
+    sub(s[s.index('function car(x,z,ego,lead=false){'):s.index('function paintMap(m){')],
+        Path('models123.js').read_text()+'\n')
     sub("const state=!showPrediction?'off':!predicted.length?'none':demo?'demo':'live';","const state=!showPrediction?'off':folded&&road106?.painted?(demo?'demo':'lane'):!predicted.length?'none':demo?'demo':'live';")
     sub("live:'C4 預測'", "lane:'車道示意',live:'C4 預測'")
     sub('function suspendSR(){srMotion.reset();','function suspendSR(){stop106();srMotion.reset();')
@@ -209,9 +208,6 @@ function unpack(buf){""")
     # The two views have independent projections. The parked map stays full width.
     sub('<button id="frontButton116"', '<button id="tray116" aria-expanded="false">版面</button><button id="frontButton116"')
     sub('<span id="gear">', '<span id="cruise116">定速<b id="set116">—</b></span><span id="gapLabel121">跟車<b id="gap116">—</b></span><span id="mode116" title="C4 橫向控制來源" hidden></span><span id="gear">')
-    # Highlight only the existing radarState.leadOne model, not other vehicles or the ego.
-    for before,after in [('028960','b44304'),('45f4b0','ffac44'),('17d19c','ff7600'),('01be88','ff9122')]:
-        sub("lead?'#"+before+"'", "lead?'#"+after+"'")
     sub('<small>km/h</small></div>', '<small>km/h</small><div id="range116">前車 <b id="leadSpeed121">—</b><b id="lead116">—</b></div></div>')
     sub('<small id="remainTime">','<small>行程時間</small><span id="time116">—</span></div><div><small id="remainTime">')
     sub('  if(W!==innerWidth||H!==innerHeight', """  const gearSample116=fresh('carState',800);
@@ -233,15 +229,14 @@ function unpack(buf){""")
     sub('auto=n;autoAt=clock()-age;', 'auto=n;autoAt=clock()-age;autoWall119=Date.now()-age;')
     sub('paused=false;journal111("sr_open");','paused=false;if(auto&&(clock()-autoAt>=4500||Date.now()-autoWall119>=4500||Date.now()<autoWall119))auto=null;journal111("sr_open");')
     sub('function suspendSR(){','function suspendSR(){speedAlerts116.stop();')
-    sub('  if(radar&&showCars){', """  const data116=perception116.read(now),targets116=[];
+    sub('  if(radar&&showCars){', """  const data116=perception116.read(now),targets116=[],types123=new Map();
   dashboard116.frame(now,data116,radar);
   perception116.paintSpace(data116,radar);
   if(radar&&showCars){""")
-    sub('drawn.push(a);car(-a.yRel','drawn.push(a);targets116.push(a);car(-a.yRel')
-    sub('  car(0,0,true);','  perception116.actors(data116,targets116);\n  car(0,0,true);')
-    sub("  ctx.fillStyle=ego?'#ff5250':'#ff8974';","  ctx.fillStyle=ego?'#942c38':'#ff8974';")
-    sub("  polygon([[-.43,.13],[.43,.13],[.37,.21],[-.37,.21]],'#455969');","""  polygon([[-.43,.13],[.43,.13],[.37,.21],[-.37,.21]],'#455969');
-  if(ego)perception116.lights(fresh('carState',420));""")
+    sub('  car(0,0,true);','  perception116.actors(data116,targets116,radar?.leadOne,types123);\n  models123.draw("ego",0,0);')
+    sub('function label106(a,label){','function label106(a,label,roof){')
+    sub('ctx.fillRect(x-width/2,y-3*k-16,width,19);','const base=Number.isFinite(roof)?roof-5:y-3*k;ctx.fillRect(x-width/2,base-16,width,19);')
+    sub('ctx.fillText(label,x,y-3*k-2)','ctx.fillText(label,x,base-2)')
     sub(f'SR {VERSION} · ©', f'SR {VERSION} 測試 · ©')
     sub('view={fix,m,r,nav};','view={fix,m,r,nav,rest116};')
     # Omit whole-line JS comments from the embedded asset, keeping line breaks.

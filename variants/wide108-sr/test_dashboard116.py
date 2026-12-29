@@ -84,6 +84,43 @@ def test():
           return data.mixed&&!data.lamps.length&&el('signals116').textContent.includes('車道未判定')
              &&!perception116.read(t+181).mixed
         }""")
+        # Check the actual renderer with both presentation modes. A matched
+        # camera box may change the type but never replace lead telemetry.
+        assert page.evaluate("""()=>{
+          const events=[],raw=models123.draw,base=display113();
+          models123.draw=(...args)=>{events.push(args);return raw(...args)};
+          try{
+            const lead={dRel:15,yRel:-.3,radar:true,status:true};
+            const p={objects:[['truck',16,.31],['person',7,-3],['motorcycle',10,3],['bus',31,5]]};
+            perception116.actors(p,[lead],lead);
+            if(events.map(o=>o[0]).join()!=='bus,truck,motorcycle,person'||
+               !events[1][3]||events[1][1]!==.3||events[1][2]!==15)return false;
+            events.length=0;
+            perception116.actors({},[lead],lead);
+            if(events.length!==1||events[0][0]!=='car'||!events[0][3])return false;
+            showCars=false;perception116.actors(p,[lead],lead);
+            if(events.length!==1)return false;
+            showCars=true;
+            for(overhead of [true,false]){
+              const samples=new Set();
+              for(const kind of ['car','van','truck','bus','person','motorcycle','bicycle']){
+                ctx.clearRect(0,0,W,H);
+                if(!Number.isFinite(models123.draw(kind,0,7)))return false;
+                samples.add(cv.toDataURL())
+              }
+              if(samples.size!==7)return false
+            }
+            const lamps=(leftBlinker,rightBlinker,brakeLights)=>{
+              Object.assign(frames.carState.x,{leftBlinker,rightBlinker,brakeLights});
+              frames.carState.ts=clock();ctx.clearRect(0,0,W,H);models123.draw('ego',0,0);
+              return cv.toDataURL()
+            };
+            const shots=[lamps(false,false,false),lamps(true,false,false),lamps(false,true,false),
+                        lamps(false,false,true),lamps(true,true,true)];
+            return new Set(shots).size===5&&shots[0]===lamps(false,false,false)
+          }finally{models123.draw=raw;apply113(base)}
+        }""")
+        print('PASS SR123 seven distinct silhouettes, radar association, orange lead, hide/show and five rear lamp states')
         assert frame(300,gap116=True)[2]
         assert not page.evaluate("perception116.read(clock()).depth")
         frame(850,gap116=True,absent=True,unset=True)
