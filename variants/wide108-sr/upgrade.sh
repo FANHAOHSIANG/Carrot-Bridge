@@ -7,7 +7,12 @@ mkdir -p "$ANDROID_AVD_HOME"
 sudo chown "$(id -u)" /dev/kvm
 sdkmanager --install 'platform-tools' 'emulator' "$image" >/tmp/sdk-install.log || { tail /tmp/sdk-install.log; exit 1; }
 printf 'no\n' | avdmanager create avd -n srtest -k "$image" --path "$ANDROID_AVD_HOME/srtest.avd" --force
-test -s "$ANDROID_AVD_HOME/srtest.avd/config.ini"
+cfg="$ANDROID_AVD_HOME/srtest.avd/config.ini"
+test -s "$cfg"
+# The default AVD can have a 320 px wide physical panel. WindowManager
+# caps the logical override at twice the physical size on this image.
+sed -i -E '/^(hw.lcd.(width|height|density)|skin.(name|path|dynamic))[[:space:]]*=/d' "$cfg"
+printf '\nhw.lcd.width=900\nhw.lcd.height=1440\nhw.lcd.density=320\nskin.dynamic=yes\nskin.name=900x1440\n' >> "$cfg"
 printf 'avd.ini.encoding=UTF-8\npath=%s/srtest.avd\ntarget=android-31\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/srtest.ini"
 emulator -list-avds | grep -Fx srtest
 # Install the published SR115, independent of the synthetic upgrade fixture.
@@ -139,9 +144,12 @@ adb logcat -c
 # service, Android Keystore and a separate fixture Activity with synthetic fixes.
 panel=org.carrotbridge.paneltest
 # Exercise the real Android window with a local projection fixture.
-adb shell wm size 1600x900
-adb shell wm density 240
-sleep 2
+adb shell wm size 1440x810
+adb shell wm density 160
+sleep 3
+adb shell wm size
+adb shell wm density
+adb shell dumpsys display | grep -m1 -E 'mBaseDisplayInfo|DisplayInfo\{' || true
 adb shell am start -W -n "$panel/com.navipilot.obf.DualTest"
 for i in {1..45}; do
   adb logcat -d -s SrDualTest AndroidRuntime > "$work/dual.log"
