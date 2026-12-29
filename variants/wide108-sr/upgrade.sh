@@ -41,29 +41,118 @@ old_uid=$(adb shell stat -c %u "$old_dir")
 sentinel=$(openssl rand -hex 16)
 adb shell "echo $sentinel > $old_dir/sr115-marker"
 check_old
-if [[ $(python3 -c 'from version import VERSION; print(VERSION)') == 117 ]]; then
-  # Prove migration from the exact SR116 that users already have.
-  curl -fsSL --retry 4 'https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v116/Carrot-Bridge-wide116-SR-TW.apk' -o /tmp/sr116.apk
-  echo '4a0a0da90fd8a1d9205a1c0cd186130cab37f50fc8823870ffa208924811d272  /tmp/sr116.apk' | sha256sum -c -
-  "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --min-sdk-version 31 --print-certs /tmp/sr116.apk > /tmp/sr116.cert
-  grep -F "Signer #1 certificate SHA-256 digest: $(python3 -c 'from version import CERT; print(CERT)')" /tmp/sr116.cert
-  adb install /tmp/sr116.apk
-  echo 'Installed published SR116 for the SR117 in-place upgrade check'
-else
-  adb install upgrade-test.apk
-fi
-adb shell pm list packages --show-versioncode "$pkg" | grep -F "package:$pkg versionCode:$((code-1))"
-uid_before=$(adb shell stat -c %u "$dir")
-test "$old_uid" != "$uid_before"
-marker=$(openssl rand -hex 16)
-adb shell "echo $marker > $dir/sr-upgrade-marker"
-check_old
+# Test only on the disposable Android 12 emulator started by this job.
+test "${GITHUB_ACTIONS:-}" = true
+[[ "$(adb get-serialno)" =~ ^emulator-[0-9]+$ ]]
+test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 31
+bt="$ANDROID_HOME/build-tools/35.0.0"
+lib="$ANDROID_HOME/platforms/android-35/android.jar"
+for version in 116 117; do
+  curl -fsSL --retry 4 "https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v$version/Carrot-Bridge-wide$version-SR-TW.apk" -o "/tmp/sr$version.apk"
+  "$bt/apksigner" verify --min-sdk-version 31 --print-certs "/tmp/sr$version.apk" > "/tmp/sr$version.cert"
+  grep -F "Signer #1 certificate SHA-256 digest: $(python3 -c 'from version import CERT; print(CERT)')" "/tmp/sr$version.cert"
+done
+echo '4a0a0da90fd8a1d9205a1c0cd186130cab37f50fc8823870ffa208924811d272  /tmp/sr116.apk' | sha256sum -c -
+echo '7855d4c7618646baf8a29a32406a685f4139d8e968c510f6c15e901acfb6b6f5  /tmp/sr117.apk' | sha256sum -c -
+mark_install() {
+  adb install "/tmp/sr$1.apk"
+  adb shell pm list packages --show-versioncode "$pkg" | grep -F "package:$pkg versionCode:$((26122700+$1))"
+  uid_before=$(adb shell stat -c %u "$dir")
+  test "$old_uid" != "$uid_before"
+  marker=$(openssl rand -hex 16)
+  adb shell "echo $marker > $dir/sr-upgrade-marker"
+  check_old
+}
+check_upgrade() {
+  adb shell pm list packages --show-versioncode "$pkg" | grep -F "package:$pkg versionCode:$code"
+  test "$uid_before" = "$(adb shell stat -c %u "$dir")"
+  test "$marker" = "$(adb shell cat "$dir/sr-upgrade-marker")"
+  check_old
+  echo "PASS SR$1 upgrade to $code, same UID and data marker, separate SR115 unchanged"
+}
+mark_install 116
 adb install -r release/Carrot-Bridge-wide*-SR-TW.apk
-adb shell pm list packages --show-versioncode "$pkg" | grep -F "package:$pkg versionCode:$code"
-test "$uid_before" = "$(adb shell stat -c %u "$dir")"
-test "$marker" = "$(adb shell cat "$dir/sr-upgrade-marker")"
-check_old
-echo "PASS Android 12, released SR115 and new app coexist with distinct UIDs, upgrade retains both data markers"
+check_upgrade 116
+# Reset just the SR fixture in this disposable VM to test a second starting version.
+adb uninstall "$pkg"
+mark_install 117
+
+# Compile an isolated dialog host from the production updater and test sources.
+# No test package, test signing material or local URL enters the published APK.
+work=$(mktemp -d)
+mkdir -p "$work"/{classes,serve}
+cat > "$work/AndroidManifest.xml" <<'MANIFEST'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.carrotbridge.paneltest">
+  <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="31"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+  <application android:label="SR test" android:usesCleartextTraffic="true">
+    <activity android:name="com.navipilot.obf.PanelTest" android:exported="true"/>
+  </application>
+</manifest>
+MANIFEST
+javac --release 8 -cp "$lib" -d "$work/classes" Update116.java UpdateJob116.java test_installer/PanelTest.java
+"$bt/d8" --min-api 31 --lib "$lib" --output "$work" "$work"/classes/com/navipilot/obf/*.class
+"$bt/aapt2" link --manifest "$work/AndroidManifest.xml" -I "$lib" -o "$work/app.apk"
+(cd "$work" && zip -q app.apk classes.dex)
+"$bt/zipalign" 4 "$work/app.apk" "$work/aligned.apk"
+keytool -genkeypair -keystore "$work/fixture.p12" -alias fixture -keyalg RSA -keysize 2048 -validity 2 -storepass android -dname "CN=Emulator Test"
+"$bt/apksigner" sign --ks "$work/fixture.p12" --ks-pass pass:android "$work/aligned.apk"
+adb install "$work/aligned.apk"
+adb shell appops set org.carrotbridge.paneltest REQUEST_INSTALL_PACKAGES allow
+ln -s "$PWD"/release/Carrot-Bridge-wide*-SR-TW.apk "$work/serve/candidate.apk"
+python3 -m http.server 8765 --bind 127.0.0.1 --directory "$work/serve" >"$work/http.log" 2>&1 &
+server=$!
+adb reverse tcp:8765 tcp:8765
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb logcat -c
+adb shell am start -W -n org.carrotbridge.paneltest/com.navipilot.obf.PanelTest \
+  --ei version "$((code-26122700))" --el bytes "$(stat -Lc %s "$work/serve/candidate.apk")" --es sha "$(cut -d' ' -f1 release/SHA256SUMS.txt)"
+for i in {1..90}; do
+  adb logcat -d -s SrPanelTest AndroidRuntime > "$work/panel.log"
+  if grep -Eq 'PASS verified APK|verification failed|FATAL EXCEPTION' "$work/panel.log"; then break; fi
+  sleep 2
+done
+cat "$work/http.log" "$work/panel.log"
+kill "$server" || true
+adb reverse --remove tcp:8765
+grep -F 'PASS covered SR blocked, retry preserved' "$work/panel.log"
+grep -F 'PASS verified APK, focused SR over unfocused Activity' "$work/panel.log"
+# Require the real Android system installer and its enabled Update action.
+python3 - <<'PY'
+import re, time, subprocess as sp, xml.etree.ElementTree as ET
+def adb(*args): return sp.check_output(['adb',*args],timeout=20)
+for attempt in range(22):
+    time.sleep(1)
+    try:
+        adb('shell','uiautomator','dump','/sdcard/panel.xml')
+        root=ET.fromstring(adb('exec-out','cat','/sdcard/panel.xml'))
+    except (ET.ParseError,sp.SubprocessError):
+        continue
+    nodes=[n.attrib for n in root.iter('node')]
+    print('Android UI:',[(n['package'],n['text']) for n in nodes if n['text']][:10],flush=True)
+    buttons=[n for n in nodes if n['package'] in ('com.google.android.packageinstaller','com.android.packageinstaller')
+             and n['text'].lower()=='update' and n['enabled']=='true' and n['clickable']=='true']
+    if len(buttons)==1:
+        x,y,r,b=map(int,re.findall(r'\d+',buttons[0]['bounds']))
+        png=adb('exec-out','screencap','-p')
+        assert png.startswith(b'\x89PNG')
+        open('release/emulator-update.png','wb').write(png)
+        import base64
+        for i in range(0,len(png),1800):
+            print('EMULATOR_PNG',base64.b64encode(png[i:i+1800]).decode())
+        adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+        print('PASS tapped Android Update from verified dialog handoff')
+        break
+else: raise RuntimeError('No Android package update confirmation')
+PY
+for i in {1..90}; do
+  if adb shell pm list packages --show-versioncode "$pkg" | grep -F "package:$pkg versionCode:$code"; then break; fi
+  sleep 1
+done
+check_upgrade 117
+adb shell input keyevent KEYCODE_HOME
 # A launcher resolves MAIN/LAUNCHER and then starts the explicit component.
 # An implicit am start additionally requires CATEGORY_DEFAULT.
 for app in "$old" "$pkg"; do
