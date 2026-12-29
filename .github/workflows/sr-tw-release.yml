@@ -33,19 +33,30 @@ jobs:
             .conclusion=="success" and .path==".github/workflows/wide108-sr.yml"'
           git merge-base --is-ancestor "$sha" HEAD
           git diff --exit-code "$sha" HEAD -- . ':!approved.json' ':!SIGNING.md' ':!upgrade.sh'
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/carrot-bridge-sr-tw-v115" > /tmp/meta115.json
           gh run download "$id" -n sr-unsigned -D out
           (cd out && sha256sum -c SHA256SUMS.txt)
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
+      - name: Check update filtering, alerts and installer UI from the built APK
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 https://repo.maven.apache.org/maven2/org/json/json/20250107/json-20250107.jar -o /tmp/json.jar
+          cp="/tmp/json.jar:$ANDROID_HOME/platforms/android-35/android.jar"
+          javac --release 8 -cp "$cp" -d /tmp/test116 Update116.java UpdateJob116.java UpdateTest116.java
+          java -ea -cp "/tmp/test116:$cp" com.navipilot.obf.UpdateTest116 /tmp/meta115.json
+          unzip -p out/unsigned.apk assets/sr103.html > /tmp/new.html
+          python3 -m pip install -q playwright
+          python3 test_update_ui116.py
       - name: Verify signatures with Android apksig
         run: |
           python3 external.py complete
           v=$(jq -er '.version|numbers' approved.json)
           cp "notes$v.md" release/notes.md
           echo "$v" > release/version.txt
-      - name: Test Android 12 installation and data retention
+      - name: Test SR115 coexistence, new app upgrade and Android 12 launch
         run: bash upgrade.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -69,15 +80,19 @@ jobs:
         run: |
           set -euo pipefail
           v=$(cat version.txt)
-          [[ "$v" =~ ^[1-9][0-9]{2}$ && "$v" -ge 115 ]]
+          [[ "$v" =~ ^[1-9][0-9]{2}$ && "$v" -ge 116 ]]
           apk="Carrot-Bridge-wide$v-SR-TW.apk"
           tag="carrot-bridge-sr-tw-v$v"
           sha256sum -c SHA256SUMS.txt
-          test "$(cat SIGNER.sha256)" = '185631bbd55754c7448c5bb748d4a4ba0d1170cc556ff3d7b0e730696638e929'
+          test "$(cat SIGNER.sha256)" = 'f98ebf831b2e746d4ca20d911abcca85228f5c11116c394145c7e87b7c97e7cb'
           test "$(gh api repos/$GH_REPO/commits/$GITHUB_REF_NAME --jq .sha)" = "$GITHUB_SHA"
-          if ((v>115)); then
-            gh release download "carrot-bridge-sr-tw-v$((v-1))" -p SIGNER.sha256 -D previous
+          gh release download "carrot-bridge-sr-tw-v$((v-1))" -p SIGNER.sha256 -D previous
+          title="Carrot Bridge SR $v · 固定簽章更新版"
+          if ((v==116)); then
+            test "$(cat previous/SIGNER.sha256)" = '185631bbd55754c7448c5bb748d4a4ba0d1170cc556ff3d7b0e730696638e929'
+            title="Carrot Bridge SR 116 · 台灣並存測試版"
+          else
             cmp previous/SIGNER.sha256 SIGNER.sha256
           fi
-          gh release create "$tag" "$apk" SHA256SUMS.txt SIGNER.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title "Carrot Bridge SR $v · 固定簽章更新版" --notes-file notes.md
+          gh release create "$tag" "$apk" SHA256SUMS.txt SIGNER.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title "$title" --notes-file notes.md
           test "$(gh release view "$tag" --json assets --jq '.assets[]|select(.name|endswith(".apk"))|.digest')" = "sha256:$(sha256sum "$apk" | cut -d' ' -f1)"
