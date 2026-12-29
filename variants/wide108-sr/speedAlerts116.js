@@ -34,6 +34,12 @@ function rampLabel116(r,selected,details){
  const status=selected==='pre'?'PRE 已選用':selected?'PRE 未選用':'PRE 待確認';
  if(!Number.isInteger(r?.entryM)||r.entryM<=0||r.entryM>800||!Number.isFinite(r.cap)||
     !(r.cap>=5&&r.cap<=130&&Number.isInteger(r.limit)&&r.limit>=10&&r.limit<=130))return '';
+ if(details&&r.decision){
+   const origin=r.provider==='native'?'高德':r.provider==='amap'?'高德＋圖資':'離線';
+   const state=r.decision==='session_latched'?'已鎖定':r.wideGap?'速差保護':
+     r.decision==='lower'&&Number.isFinite(r.preKph)?r.preKph.toFixed(1)+' km/h':'未介入';
+   return '入口 '+r.entryM+' m　'+origin+' PRE 試算 '+state
+ }
  const message=details?(r.wideGap?'試算速差過大':'試算 '+r.cap.toFixed(1)+' km/h'):status;
  return '入口 '+r.entryM+' m　'+message
 }

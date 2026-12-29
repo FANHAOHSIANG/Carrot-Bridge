@@ -29,6 +29,10 @@ vm.runInNewContext(fs.readFileSync('updates116.js','utf8'),ctx);
  assert.equal(ctx.reviewLabel116(null,'pre'),'C4 選用 PRE');
  const label=s=>ctx.reviewLabel116({shadow:s},s.selected);
  assert(label({pre:40,preApproach:85.3,selected:'road'}).includes('C4 選用 road　唯讀 km/h　PRE 試算 85 → 40'));
+ const rampPreview={entryM:130,limit:50,cap:70.6,provider:'offline',decision:'lower',preKph:70.6};
+ assert.match(label({rampPreview,selected:'vturn'}),/C4 選用 vturn　離線 PRE 試算 70.6/);
+ assert.match(label({rampPreview:{...rampPreview,wideGap:true,decision:'gap_over_20pct'}}),/速差保護/);
+ assert.doesNotMatch(label({rampPreview:{...rampPreview,decision:'session_latched'}}),/70.6/);
  assert(label({selected:'pre'}).includes('C4 選用 PRE'));
  assert(label({pre:40}).includes('C4 選用 —'));
  console.log('PASS park-only update, confirmed map, app target, loss of car signal, review settings')

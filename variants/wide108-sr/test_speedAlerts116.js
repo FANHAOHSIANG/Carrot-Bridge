@@ -38,3 +38,10 @@ assert.equal(ctx.rampLabel116(r,'road',false),'入口 170 m　PRE 未選用');
 assert.equal(ctx.rampLabel116({...r,wideGap:true},'road',true),'入口 170 m　試算速差過大');
 assert.equal(ctx.rampLabel116({...r,entryM:-1},'road',true),'');
 assert.equal(ctx.rampLabel116({...r,cap:NaN},'atc',true),'');
+
+const lower={...r,provider:'amap',decision:'lower',preKph:70.6};
+assert.match(ctx.rampLabel116(lower,'road',true),/高德＋圖資 PRE 試算 70.6/);
+assert.match(ctx.rampLabel116({...lower,decision:'session_latched'},'road',true),/已鎖定/);
+assert.doesNotMatch(ctx.rampLabel116({...lower,decision:'session_latched'},'road',true),/70.6/);
+assert.match(ctx.rampLabel116({...lower,provider:'native'},'road',true),/高德 PRE 試算/);
+assert.match(ctx.rampLabel116({...lower,provider:'offline',decision:'inactive'},'road',true),/離線 PRE 試算 未介入/);
