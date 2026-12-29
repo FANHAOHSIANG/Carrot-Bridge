@@ -152,7 +152,16 @@ for i in {1..90}; do
   sleep 1
 done
 check_upgrade 117
+# pm can expose the new version while PackageInstaller is still finalizing
+# the replacement. Dismiss its result before starting the cold-start check.
+sleep 5
+adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+adb shell input keyevent KEYCODE_BACK
+adb shell am force-stop org.carrotbridge.paneltest
 adb shell input keyevent KEYCODE_HOME
+adb shell wm dismiss-keyguard
+sleep 3
+check_upgrade 117
 # A launcher resolves MAIN/LAUNCHER and then starts the explicit component.
 # An implicit am start additionally requires CATEGORY_DEFAULT.
 for app in "$old" "$pkg"; do
@@ -161,10 +170,13 @@ for app in "$old" "$pkg"; do
   echo "Launcher $component"
 done
 adb logcat -c
-adb shell am start -W --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$component" | tee /tmp/launch.log
+adb shell am start -S -W --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$component" | tee /tmp/launch.log
 grep -F 'Status: ok' /tmp/launch.log
 sleep 8
 if ! adb shell pidof "$pkg" || adb logcat -b crash -d | grep -F "Process: $pkg,"; then
+  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+  adb shell dumpsys activity exit-info "$pkg" | head -60 || true
+  adb logcat -d -v brief | grep -E 'com.jixiexiaoge|ActivityTaskManager|AndroidRuntime|FATAL EXCEPTION' | tail -90 || true
   adb logcat -b crash -d | tail -60
   exit 1
 fi
