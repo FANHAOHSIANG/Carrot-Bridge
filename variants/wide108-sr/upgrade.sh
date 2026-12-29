@@ -54,11 +54,15 @@ test "$uid_before" = "$(adb shell stat -c %u "$dir")"
 test "$marker" = "$(adb shell cat "$dir/sr-upgrade-marker")"
 check_old
 echo "PASS Android 12, released SR115 and new app coexist with distinct UIDs, upgrade retains both data markers"
+# A launcher resolves MAIN/LAUNCHER and then starts the explicit component.
+# An implicit am start additionally requires CATEGORY_DEFAULT.
 for app in "$old" "$pkg"; do
-  adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app" | grep -F "$app/"
+  component=$(adb shell cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app" | tr -d '\r' | tail -1)
+  [[ "$component" == "$app/"* ]]
+  echo "Launcher $component"
 done
 adb logcat -c
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$pkg" | tee /tmp/launch.log
+adb shell am start -W --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$component" | tee /tmp/launch.log
 grep -F 'Status: ok' /tmp/launch.log
 sleep 8
 if ! adb shell pidof "$pkg" || adb logcat -b crash -d | grep -F "Process: $pkg,"; then
