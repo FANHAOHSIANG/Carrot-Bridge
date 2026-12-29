@@ -51,7 +51,7 @@ with TemporaryDirectory() as tmp:
     w=Path(tmp);classes=w/'classes';dex=w/'dex';dex.mkdir()
     journal=Path("Journal111.java").read_text().replace("@SR_VERSION@",str(VERSION))
     (w/"Journal111.java").write_text(journal)
-    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','GooglePanel116.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
+    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','House116.java','GooglePanel116.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
     run(bt/'d8','--min-api','31','--lib',lib,'--output',dex,'/tmp/classes.jar',*classes.rglob('*.class'))
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble',primary,w/'bridge.dex')
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble','/tmp/dex',w/'sr.dex')
@@ -100,6 +100,9 @@ with TemporaryDirectory() as tmp:
             if n!='lane.onnx':new.writestr('assets/sr106/'+n,data,compress_type=ZIP_DEFLATED)
         for n in ('ORT-LICENSE.txt','LSTR-LICENSE.txt','NOTICE.txt','LICENSE'):
             new.writestr('assets/sr106/'+n,Path('/tmp',n).read_bytes())
+        from houses116 import build_houses
+        build_houses(Path("navdata"), w/'houses116.db')
+        new.write(w/'houses116.db','assets/houses116.db',compress_type=ZIP_DEFLATED)
         new.writestr('assets/tw104.db',Path('/tmp/tw.db').read_bytes(),compress_type=ZIP_DEFLATED)
     run(bt/'zipalign','-P','16','-f','4',w/'new.apk',apk)
     # Same application, lower version code for a real install -r upgrade check.
@@ -130,6 +133,7 @@ with TemporaryDirectory() as tmp:
     print('Verified update service, notification and persistent job permissions')
     with ZipFile(apk) as z,ZipFile(base) as original:
         assert z.testzip() is None
+        assert z.getinfo('assets/houses116.db').file_size==(w/'houses116.db').stat().st_size
         for n in ('lstr.onnx','vehicle.onnx'):
             assert z.read('assets/sr106/'+n)==Path('/tmp',n).read_bytes()
         assert CERT.encode() in z.read(add) and alt.encode() in z.read(add)

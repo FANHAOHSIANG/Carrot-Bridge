@@ -41,6 +41,18 @@ def test():
         assert run("!el('picked104').hidden&&el('addr104').textContent.includes('24.80000, 121.02000')&&!sr108.active")
         run("el('paste116').click();el('close104').click();srPaste116(pasteId116,'25,121')")
         assert run("el('panel104').hidden")
+        run("""()=>{
+          window.pending=[];Places.resolve116=(id,url)=>pending.push(id);
+          Places.openMapLink116=url=>window.originalUrl=url;
+          el('dest104').click();
+          for(const code of ['aaa111','bbb222']){
+            el('paste116').click();srPaste116(pasteId116,'https://maps.app.goo.gl/'+code);
+          }
+          srResolved116(pending[0],'https://maps.google.com/?q=25,121')
+        }""")
+        assert run("el('picked104').hidden")
+        run("srResolved116(pending[1],'https://maps.google.com/?ftid=0x123');el('original116').click()")
+        assert run("el('picked104').hidden&&el('msg104').textContent.includes('編號')&&originalUrl.endsWith('bbb222')")
         run("srPick116(24.81,121.02)")
         assert run("el('addr104').textContent.includes('24.81000, 121.02000')&&!sr108.active")
         run("""()=>{

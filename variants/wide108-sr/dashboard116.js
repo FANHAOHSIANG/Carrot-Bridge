@@ -62,7 +62,7 @@ const dashboard116=(()=>{
    el('embedded116').setAttribute('aria-pressed',String(google));
    el('localMap116').setAttribute('aria-pressed',String(!google));
    text('providerNote116',(ready?'Google 內嵌地圖會連線並使用目前位置。點選地標或長按選點，路線全覽使用離線圖。':'尚未設定 Google 授權，可先用下方的地圖搜尋。'));
-   picker.hidden=false
+   el('keyInfo116').open=false;picker.hidden=false
  }
  function provider(value){
    srPrefs.googleMap116=value;whole=false;picker.hidden=true;hideNative();prefs()

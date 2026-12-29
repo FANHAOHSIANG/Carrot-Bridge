@@ -39,3 +39,15 @@ assert.equal(c.candidates116('光復路2段6號',homes).length,1);
 assert.equal(c.candidates116('光復路二段6之1號',homes)[0].addr,homes[2].addr);
 assert.equal(c.candidates116('光復路二段6號',homes)[0].addr,homes[0].addr);
 assert.equal(c.candidates116('光復路二段601號',homes).length,0);
+
+assert(parse('https://www.google.com/maps/dir/?api=1&origin=25,121&destination=新竹車站').query==='新竹車站');
+assert(parse('https://www.google.com/maps/dir/台北車站/新竹車站/@25,121,13z/').query==='新竹車站');
+assert(parse('https://maps.google.com/?q=loc:24.8,121.01').point.lon===121.01);
+assert(parse('https://maps.app.goo.gl/abcd1234。').short==='https://maps.app.goo.gl/abcd1234');
+assert(parse('https://maps.google.com/?ftid=0x123').error.includes('編號'));
+assert(parse('https://www.google.com/maps/place/X/data=!3d24.8!4d121.01!3d24.8!4d121.01').point.lat===24.8);
+assert(parse('https://maps.google.com/?q=300新竹市東區測試里測試街12巷3弄9號&ftid=0x123').query.includes('巷3弄9號'));
+assert(clean('300新竹市東區測試里測試街12巷3弄9號')==='新竹市東區測試街12巷3弄9號');
+console.log('PASS shared addresses, named directions, duplicate pins, punctuation and unresolved ID');
+assert(parse('https://maps.google.com/?destination=24,121&destination=25,121').error);
+assert(parse('https://maps.google.com/?destination=24,121&daddr=25,121').error);

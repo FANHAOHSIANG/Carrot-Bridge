@@ -1,11 +1,18 @@
 package com.navipilot.obf;
 
 import java.net.URI;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import javax.net.ssl.HttpsURLConnection;
 
 // Resolve Google Maps short URLs on an explicit search only. Read the location
 // header, never page content, never a generic redirect or a WebView navigation.
 final class Maps116 {
+  static ThreadPoolExecutor resolver(){
+    return new ThreadPoolExecutor(0,1,5L,TimeUnit.SECONDS,new ArrayBlockingQueue<Runnable>(1),
+      r->new Thread(r,"sr-maps-link"),new ThreadPoolExecutor.DiscardOldestPolicy());
+  }
   // Only hand a recognized Maps URL or coordinate pair to the SR page.
   static String pasted(CharSequence text) {
     if(text==null||text.length()>4096)return "";
@@ -13,7 +20,7 @@ final class Maps116 {
     if(value.matches("[0-9]{1,3}(?:\\.[0-9]+)?[ ,]+[0-9]{1,3}(?:\\.[0-9]+)?"))return value;
     java.util.regex.Matcher m=java.util.regex.Pattern.compile("https://[^\\s<>「」]+",java.util.regex.Pattern.CASE_INSENSITIVE).matcher(value);
     while(m.find()){
-      String url=m.group();
+      String url=m.group().replaceFirst("[。,.!、;；」』】>]+$","");
       try{if(trusted(URI.create(url)))return url;}catch(IllegalArgumentException ignored){}
     }
     return "";

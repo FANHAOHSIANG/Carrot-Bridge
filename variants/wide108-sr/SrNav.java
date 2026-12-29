@@ -65,32 +65,67 @@ public final class SrNav {
       return android.util.Base64.encodeToString(frame,android.util.Base64.NO_WRAP);
     }catch(Exception ex){return "";}
   }
-  private File database() throws IOException {
-    File f=new File(host.getNoBackupFilesDir(),"tw104.db");
+  private File database(String asset) throws IOException {
+    boolean houses="houses116.db".equals(asset);
+    File dir=houses?host.getCacheDir():host.getNoBackupFilesDir();
+    // Refresh the disposable address cache on package replacement.
+    File f=new File(dir, houses?"sr-houses-"+new File(host.getPackageCodePath()).lastModified()+".db":asset);
     if(!f.exists()){
       File tmp=new File(f.getPath()+".tmp");
-      try(InputStream in=host.getAssets().open("tw104.db"); FileOutputStream out=new FileOutputStream(tmp)){
+      try(InputStream in=host.getAssets().open(asset); FileOutputStream out=new FileOutputStream(tmp)){
         byte[] buf=new byte[65536];int n;
         while((n=in.read(buf))>0)out.write(buf,0,n);
       }
       if(!tmp.renameTo(f))throw new IOException();
+      if(houses){
+        File[] old=dir.listFiles((d,n)->n.matches("sr-houses-[0-9]+[.]db"));
+        if(old!=null)for(File file:old)if(!file.equals(f))file.delete();
+      }
     }
     return f;
+  }
+  private JSONArray addresses(String query,double lat,double lon) throws Exception {
+    JSONArray out=new JSONArray();
+    House116 target=House116.parse(query);
+    if(target==null)return out;
+    String sql="SELECT area,name,lat,lon,numbers FROM house WHERE road=? "+
+      "ORDER BY (lat-?)*(lat-?)+0.83*(lon-?)*(lon-?)";
+    String a=Double.toString(lat),b=Double.toString(lon);
+    try(SQLiteDatabase db=SQLiteDatabase.openDatabase(database("houses116.db").getPath(),null,SQLiteDatabase.OPEN_READONLY);
+        Cursor c=db.rawQuery(sql,new String[]{target.road,a,a,b,b})){
+      while(out.length()<16&&c.moveToNext()){
+        if(!target.accepts(c.getString(0)))continue;
+        double[] point=target.exact(c.getDouble(2),c.getDouble(3),c.getBlob(4));
+        if(point==null)continue;
+        String address=c.getString(0)+c.getString(1)+target.label;
+        out.put(new JSONObject().put("name",address).put("addr",address).put("lat",point[0])
+          .put("lon",point[1]).put("kind","台灣離線門牌"));
+      }
+    }
+    return out;
   }
   private void report(String js){
     web.post(()->{if(!host.isDestroyed()&&web.isAttachedToWindow())web.evaluateJavascript(js,null);});
   }
-  private final java.util.concurrent.atomic.AtomicBoolean resolving=new java.util.concurrent.atomic.AtomicBoolean();
+  // JS drops replies from old searches. Keep only the newest pending link.
+  private final java.util.concurrent.ThreadPoolExecutor links=Maps116.resolver();
   @JavascriptInterface public void resolve116(int id,String link){
-    if(link==null || link.length()>2048 || !resolving.compareAndSet(false,true)){
+    if(link==null||link.length()>4096){
       report("srResolved116("+id+",'')");return;
     }
-    new Thread(()->{
+    links.execute(()->{
+      String resolved=Maps116.expand(link);
+      report("srResolved116("+id+","+JSONObject.quote(resolved)+")");
+    });
+  }
+  @JavascriptInterface public void openMapLink116(String text){
+    String safe=Maps116.pasted(text);
+    if(!safe.startsWith("https://"))return;
+    host.runOnUiThread(()->{
       try{
-        String resolved=Maps116.expand(link);
-        report("srResolved116("+id+","+JSONObject.quote(resolved)+")");
-      }finally{resolving.set(false);}
-    },"sr-maps-link").start();
+        host.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(safe)).setPackage("com.google.android.apps.maps"));
+      }catch(RuntimeException e){report("srNotice('無法開啟 Google 地圖，請貼上目的地座標')");}
+    });
   }
   // Explicit paste only. Never read the clipboard on resume or in the background.
   @JavascriptInterface public void paste116(int request){
@@ -127,11 +162,19 @@ public final class SrNav {
         if(active!=id)return;
         String q=Normalizer.normalize(query,Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).replace('臺','台').replaceAll("[\\s,，.．·-]","");
         if(q.isEmpty()){report("srFound("+id+",[])");return;}
+        try{
+          JSONArray doors=addresses(query,lat,lon);
+          if(active!=id)return;
+          if(doors.length()>0){
+            report("srFound("+id+",JSON.parse("+JSONObject.quote(doors.toString())+"))");
+            return;
+          }
+        }catch(Exception ignored){/* Keep the original POI fallback on storage errors. */}
         String sql="SELECT name,addr,lat,lon,kind FROM poi WHERE instr(q,?)>0 ORDER BY "+
           "CASE WHEN replace(name,'臺','台')=? THEN 0 WHEN instr(q,?)=1 THEN 1 ELSE 2 END, "+
           "(lat-?)*(lat-?)+0.83*(lon-?)*(lon-?) LIMIT 30";
         String a=Double.toString(lat),b=Double.toString(lon);
-        try(SQLiteDatabase db=SQLiteDatabase.openDatabase(database().getPath(),null,SQLiteDatabase.OPEN_READONLY);
+        try(SQLiteDatabase db=SQLiteDatabase.openDatabase(database("tw104.db").getPath(),null,SQLiteDatabase.OPEN_READONLY);
             Cursor c=db.rawQuery(sql,new String[]{q,q,q,a,a,b,b})){
           JSONArray list=new JSONArray();
           while(c.moveToNext())list.put(new JSONObject().put("name",c.getString(0)).put("addr",c.getString(1))

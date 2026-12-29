@@ -62,6 +62,10 @@ jobs:
           python3 patch.py
           node test_fusion113.js
           node test_scene114.js
+          node test_search116.js
+          javac --release 8 -d /tmp/tests Maps116.java MapsTest116.java House116.java HouseTest116.java
+          java -ea -cp /tmp/tests com.navipilot.obf.MapsTest116
+          java -ea -cp /tmp/tests com.navipilot.obf.HouseTest116
           javac --release 8 -d /tmp/tests Trips114.java TripsTest114.java
           java -ea -cp /tmp/tests com.navipilot.obf.TripsTest114
           node test_sync.js
@@ -98,6 +102,8 @@ jobs:
           python -m unittest openpilot.selfdrive.carrot.server.features.sr108.test_service
           python test_offline.py
       - name: Build and check APK pair for offline signing
+        env:
+          SR_GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.SR_GOOGLE_MAPS_ANDROID_KEY }}
         run: |
           python3 build.py
           (cd out && sha256sum -c SHA256SUMS.txt)

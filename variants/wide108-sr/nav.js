@@ -5,12 +5,16 @@ const srLight=()=>!demo&&srPrefs.lite;
 (()=>{
 const node=k=>document.getElementById(k+'104'),show=msg=>node('msg').textContent=msg;
 window.srNotice=show;
-let token=0,picked=null,googleName=-1,fallback116=null;
+let token=0,picked=null,googleName=-1,fallback116=null,original='';
+function mapLink(value=''){
+ original=value;el('original116').hidden=!original||!window.Places?.openMapLink116
+}
+el('original116').onclick=()=>{if(original)Places.openMapLink116(original)};
 function commit(){if(window.Places)Places.save(JSON.stringify(srPrefs))}
 function describe(p){
  let f=!demo&&(view.rest116?.point||view.fix);
  const distance=f?Math.hypot((f.lat-p.lat)*110.9,(f.lon-p.lon)*101):null;
- return [p.kind,p.addr,distance==null?'':distance.toFixed(1)+' km',p.lat.toFixed(5)+', '+p.lon.toFixed(5)].filter(Boolean).join(' · ')
+ return [p.kind,p.addr===p.name?'':p.addr,distance==null?'':distance.toFixed(1)+' km',p.lat.toFixed(5)+', '+p.lon.toFixed(5)].filter(Boolean).join(' · ')
 }
 function choose(p){
  sr108.select(p);picked=p;node('picked').hidden=false;node('name').textContent=p.name;
@@ -22,7 +26,7 @@ function item(p,prefix=''){
  b.onclick=()=>choose(p);node('list').appendChild(b)
 }
 function saved(){
- sr108.select(null);token++;node('list').textContent='';node('picked').hidden=true;show('');
+ mapLink();sr108.select(null);token++;node('list').textContent='';node('picked').hidden=true;show('');
  for(let [k,n] of [['home','住家'],['work','公司']])if(srPrefs[k])item(srPrefs[k],n+' · ');
  if(!node('list').children.length)show('搜尋後可將地點設為住家或公司');
  for(let p of srPrefs.recent)item(p,'最近 · ');
@@ -47,17 +51,18 @@ window.srFound=(id,list)=>{
  if(fallback116?.id===id){
    const {q,other}=fallback116;fallback116=null;
    if(list)list=candidates116(q,list);
-   if(other?.length)list=[...(list||[]),...other]
+   if(other?.length&&!list?.some(p=>p.kind?.includes('門牌相符')))list=[...(list||[]),...other]
  }
- show(!list?'無法開啟離線索引，請檢查可用空間':list.length?(id===googleName?'依地名搜尋，請核對地址 · ':'找到 ')+list.length+' 筆候選地點':'找不到地點，請縮短關鍵字或輸入座標');
+ show(!list?'無法開啟離線索引，請檢查可用空間':list.length?(id===googleName?'依地名搜尋，請核對地址 · ':'找到 ')+list.length+' 筆候選地點':id===googleName?'已取得地址，但圖資查無相符地點。請開啟原地點，長按入口再貼上座標。':'找不到地點，請縮短關鍵字或輸入座標');
  if(list)for(let p of list)item(p)
 };
 async function search(){
- sr108.select(null);
+ picked=null;sr108.select(null);
  let q=node('query').value.trim(),f=!demo&&(view.rest116?.point||view.fix);token++;
  node('query').blur();node('picked').hidden=true;node('list').textContent='';
  if(!q)return saved();
  const map=maps116(q);
+ mapLink(map&&/https:\/\//i.test(q)?q:'');
  if(map?.query){
    q=map.query;node('query').value=q;googleName=token
  }else if(map){
@@ -90,21 +95,21 @@ window.srResolved116=(id,link)=>{
  if(id!==token||node('panel').hidden)return;
  const m=maps116(link);
  if(m?.point)return choose(m.point);
- if(m?.query){node('query').value=link;return search()}
- show(m?.error||'無法展開此短連結，請改貼 Google 地圖中的緯度、經度')
+ if(m?.query){const short=original;node('query').value=link;search();mapLink(short);return}
+ show(m?.error||'短連結無法展開，請檢查網路，或開啟原地點後複製座標。')
 };
 node('query').addEventListener('input',()=>{
- token++;picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();show('')
+ mapLink();token++;picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();show('')
 });
 el('paste116').onclick=()=>{
  if(!window.Places?.paste116){node('query').focus();return show('請長按搜尋欄貼上連結或座標')}
- picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();
+ mapLink();picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();
  Places.paste116(++token)
 };
 window.srPaste116=(id,value)=>{
  if(id!==token||node('panel').hidden)return;
  const m=typeof value==='string'&&value.length<=4096&&maps116(value);
- if(!m||m.error)return show(m?.error||'請先複製 Google 地圖地點分享連結或座標');
+ if(!m)return show('請先複製 Google 地圖地點分享連結或座標');
  node('query').value=value;
  search()
 };
