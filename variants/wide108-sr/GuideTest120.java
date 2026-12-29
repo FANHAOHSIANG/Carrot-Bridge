@@ -21,6 +21,9 @@ public final class GuideTest120 {
       long t=5000+1000*i;
       assert g.fix(t,t,121,25+i*10/110900.,5,10,0);
       assert !g.fix(t,t,121,25,5,10,0);
+      assert g.measured(t)&&!g.measured(t-1);
+      int j=g.measuredIndex;
+      assert Math.abs(g.m[j]+g.measuredFraction*(g.m[j+1]-g.m[j])-i*10)<1;
       assert Math.abs(g.progress-i*10)<1;
       if(!g.speech.isEmpty()){
         assert g.speech.contains(i<55?"右轉":"即將抵達");
@@ -28,12 +31,13 @@ public final class GuideTest120 {
       }
     }
     assert count==5;
-    assert g.fix(105000,105000,121,25.009,6,0,0)&&g.arrived;
+    assert g.fix(105000,105000,121,25.009,6,0,0)&&g.arrived&&!g.measured(105000);
     assert !g.fix(106000,106000,121,25.009,6,0,0);
     g=new Guide120(example());
     for(int i=0;i<7;i++){
       long t=1000*(i+1);
       assert g.fix(t,t,121.002,25+.0001*i,5,12,0);
+      assert !g.measured(t);
       assert g.deviated(t)==(i>=4)&&g.speech.isEmpty();
     }
     assert !g.deviated(12000);

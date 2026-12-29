@@ -84,13 +84,13 @@ def test():
         assert frame(300,gap116=True)[2]
         assert not page.evaluate("perception116.read(clock()).depth")
         frame(850,gap116=True,absent=True,unset=True)
-        assert page.evaluate("!perception116.read(clock()).objects && el('lead116').textContent==='—' && el('set116').textContent==='—'")
+        assert page.evaluate("!perception116.read(clock()).objects && el('lead116').textContent==='—' && el('leadSpeed121').textContent==='—' && el('set116').textContent==='—'")
         assert frame(1200,stoplight=True,right=True)[0:3]==[True,True,False]
         assert page.evaluate("el('speedBox').classList.contains('right116')")
-        assert frame(1600,park=True)[:3]==[False,True,True]
+        assert frame(1600,park=True)[:3]==[True,True,True]
         assert page.evaluate("position107?.parked && document.body.classList.contains('park107') && !document.body.classList.contains('drive116') && W===innerWidth && !el('map116').offsetWidth")
         for t,flags in [(1650,dict(gear='neutral')), (1700,dict(gear='reverse')), (1800,dict(noCar=True))]:
-            assert frame(t,stoplight=True,**flags)[:3]==[False,True,True]
+            assert frame(t,stoplight=True,**flags)[:3]==[flags.get('gear')!='reverse',True,True]
             assert page.evaluate("!position107&&!overhead&&document.body.classList.contains('drive116')&&W===832&&el('map116').width===448")
         assert page.evaluate("!position107&&!perception116.read(clock()).objects")
         assert frame(2000,off=True)[0] is False
@@ -130,7 +130,7 @@ def test():
         click('done116');frame(2850)
         assert page.evaluate("el('toast116').hidden&&W===704&&el('map116').getBoundingClientRect().x===0&&el('screen').getBoundingClientRect().x===576")
         frame(2930,park=True)
-        assert page.evaluate("position107?.parked && W===innerWidth && !perception116.request().scene")
+        assert page.evaluate("position107?.parked && W===innerWidth && perception116.request().scene")
         frame(3070,stoplight=True)
         assert page.evaluate("!position107 && W===704 && el('screen').getBoundingClientRect().x===576 && !overhead")
         click('hide116');frame(3200)

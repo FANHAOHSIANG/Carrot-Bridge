@@ -24,6 +24,16 @@ public final class Guidance120 extends Service implements LocationListener {
   private static final class Trip {
     final String id=Pair111.nonce();
     volatile Guide120 g;
+    volatile RouteLink120.Session routeLink;
+    void detach(){
+      RouteLink120.Session old=routeLink;routeLink=null;
+      if(old!=null)old.close();
+    }
+    String connection(){
+      RouteLink120.Session s=routeLink;
+      if(s==null)return "C4 路線未同步";
+      return s.read().isEmpty()?"等待 C4 路線確認":"C4 路線已同步";
+    }
     volatile boolean voice,live,ready,failed;
     volatile int revision;
     volatile long visible,preferred,lastC4,spoken,lastPlan;
@@ -35,7 +45,7 @@ public final class Guidance120 extends Service implements LocationListener {
   static long now(){return SystemClock.elapsedRealtime();}
   private static void clear(Context c,Trip t,String reason){
     if(current!=t)return;
-    ended=t.id;error=reason;current=null;
+    ended=t.id;error=reason;current=null;t.detach();
     new android.util.AtomicFile(new File(c.getNoBackupFilesDir(),"resume119.json")).delete();
     c.stopService(new Intent(c,Guidance120.class));
   }
@@ -43,11 +53,71 @@ public final class Guidance120 extends Service implements LocationListener {
     private final Activity host;
     private final WebView web;
     Bridge(Activity a,WebView w){host=a;web=w;}
-    @JavascriptInterface public String start(String json,boolean voice){
+    private volatile RouteLink120.Session pending;
+    @JavascriptInterface public boolean native121(){
+      try{return (host.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||
+                  host.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED)
+        &&host.getSystemService(LocationManager.class).isLocationEnabled();}
+      catch(RuntimeException e){return false;}
+    }
+    // Create a socket before asking for a route. Only the verified, paired C4 can
+    // choose its polyline and generation. Never copy a route to a second session.
+    @JavascriptInterface public synchronized String prepare121(String addr,String raw){
+      if(raw==null||raw.length()>1500||!Nearby111.local(addr)||!addr.equals(Nearby111.verified))return "";
+      if(pending!=null)pending.close();
+      final RouteLink120.Session s=new RouteLink120.Session(addr,Guidance120::now);
+      pending=s;
+      main.post(()->{
+        if(pending!=s||!Update116.foreground(host,web)){discard121(s.key);return;}
+        try{
+          s.writer.execute(()->{
+            try{
+              JSONObject r=s.start(new JSONObject(raw));
+              if(!s.closed)s.initial=r.toString();
+            }catch(Exception e){s.initial="!";s.close();}
+          });
+        }catch(RejectedExecutionException e){discard121(s.key);}
+      });
+      main.postDelayed(()->discard121(s.key),21000);
+      return s.key;
+    }
+    @JavascriptInterface public synchronized String take121(String key){
+      RouteLink120.Session s=pending;
+      return s==null||!s.key.equals(key)||s.closed?"!":s.initial;
+    }
+    @JavascriptInterface public synchronized void discard121(String key){
+      if(pending!=null&&pending.key.equals(key)){pending.close();pending=null;}
+    }
+    @JavascriptInterface public void pulse121(String id,String state,int i,double fraction,int age){
+      Trip t=current;
+      if(t==null||!t.id.equals(id)||!t.live||now()-t.visible>=1800)return;
+      if("active".equals(state)&&(age<0||age>=1200))state="waiting";
+      RouteLink120.Session s=t.routeLink;
+      if(s!=null)s.send(state,i,fraction,now()-age);
+    }
+    @JavascriptInterface public String receipt121(String id){
+      Trip t=current;
+      RouteLink120.Session s=t==null?null:t.routeLink;
+      return s!=null&&t.id.equals(id)?s.read():"";
+    }
+    @JavascriptInterface public synchronized String start(String json,boolean voice){
       try{
         Guide120 g=new Guide120(json);
         if(!Nearby111.local(g.host)||!g.host.equals(Nearby111.verified))return "";
         Trip t=new Trip(g,voice);
+        String key=new JSONObject(json).optString("key121");
+        if(!key.isEmpty()){
+          RouteLink120.Session s=pending;
+          if(s==null||!key.equals(s.key)||!s.host.equals(g.host)||s.closed||s.initial.isEmpty())return "";
+          JSONObject result=new JSONObject(s.initial);
+          JSONArray pts=result.getJSONArray("path");
+          if(pts.length()!=g.x.length)return "";
+          for(int i=0;i<pts.length();i++){
+            JSONArray p=pts.getJSONArray(i);
+            if(p.getDouble(0)!=g.x[i]||p.getDouble(1)!=g.y[i])return "";
+          }
+          pending=null;s.initial="";t.routeLink=s;
+        }
         main.post(()->{
           Trip old=current;
           if(old!=null)clear(host,old,"replaced");
@@ -55,11 +125,11 @@ public final class Guidance120 extends Service implements LocationListener {
               (host.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED&&
                host.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED)||
               !host.getSystemService(LocationManager.class).isLocationEnabled()){
-            ended=t.id;error="permission";return;
+            t.detach();ended=t.id;error="permission";return;
           }
           current=t;
           try{host.startForegroundService(new Intent(host,Guidance120.class));}
-          catch(RuntimeException e){current=null;ended=t.id;error="failed";}
+          catch(RuntimeException e){t.detach();current=null;ended=t.id;error="failed";}
         });
         return t.id;
       }catch(Exception e){return "";}
@@ -69,7 +139,7 @@ public final class Guidance120 extends Service implements LocationListener {
         Trip t=current;
         if(t==null)return new JSONObject().put("ended",ended).put("error",error).toString();
         return new JSONObject().put("id",t.id).put("revision",t.revision).put("at",t.distance)
-          .put("label",t.info).put("live",t.live).put("ready",t.ready).put("failed",t.failed).toString();
+          .put("linked121",t.routeLink!=null).put("connection121",t.connection()).put("label",t.info).put("live",t.live).put("ready",t.ready).put("failed",t.failed).toString();
       }catch(Exception e){return "{}";}
     }
     @JavascriptInterface public String route(String id){
@@ -150,7 +220,7 @@ public final class Guidance120 extends Service implements LocationListener {
       }catch(RuntimeException ignored){t.failed=true;}
       main.post(refresh);
       pool.execute(()->poll(t));
-    }catch(RuntimeException e){t.live=false;current=null;ended=t.id;error="failed";stopSelf();}
+    }catch(RuntimeException e){t.detach();t.live=false;current=null;ended=t.id;error="failed";stopSelf();}
     return START_NOT_STICKY;
   }
   private Notification notice(Trip t){
@@ -160,7 +230,7 @@ public final class Guidance120 extends Service implements LocationListener {
     Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_map)
       .setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE)
       .setCategory(Notification.CATEGORY_NAVIGATION).setShowWhen(false)
-      .setContentTitle("SR 導航"+(!t.voice?" · 靜音":t.failed?" · 中文語音不可用":""))
+      .setContentTitle("SR 導航"+(now()-t.visible>=1800?" · "+t.connection():"")+(!t.voice?" · 靜音":t.failed?" · 中文語音不可用":""))
       .setContentText(t.info).addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,
           "結束導航",PendingIntent.getService(this,ID,end,opts)).build());
     if(back!=null)b.setContentIntent(PendingIntent.getActivity(this,ID,back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),opts));
@@ -172,7 +242,7 @@ public final class Guidance120 extends Service implements LocationListener {
       if(t.g.stale(now()))t.info="等待精確定位";
       if(!t.voice&&!muted&&tts!=null){tts.stop();release.run();}
       muted=!t.voice;
-      String msg=t.info+t.voice+t.failed;
+      String msg=t.info+t.voice+t.failed+(now()-t.visible>=1800?t.connection():"");
       if(now()-notified>=1200&&!lastNotice.equals(msg)){
         try{getSystemService(NotificationManager.class).notify(ID,notice(t));}catch(RuntimeException ignored){}
         notified=now();lastNotice=msg;
@@ -187,6 +257,7 @@ public final class Guidance120 extends Service implements LocationListener {
         try(RouteLink120 ws=new RouteLink120()){
           ws.open(t.g.host);
           while(current==t&&now()-t.visible>=1800){
+            Guide120 sampleGuide=t.g;
             long sent=now();
             JSONObject p=ws.call(new JSONObject().put("op","gps116"),false).optJSONObject("fix");
             if(p!=null&&p.optBoolean("hasFix")&&p.optLong("unixTimestampMillis")>t.lastC4&&now()-sent<=600){
@@ -196,10 +267,10 @@ public final class Guidance120 extends Service implements LocationListener {
               double dir=ba>0&&ba<=25?p.optDouble("bearingDeg"):Double.NaN;
               if(age>=0&&age<1500&&Guide120.usable(lon,lat,a,speed)){
                 t.lastC4=p.getLong("unixTimestampMillis");
-                main.post(()->{if(now()-t.visible>=1800)accept(t,sent-age,lon,lat,a,speed,dir,true);});
+                main.post(()->{if(sampleGuide==t.g&&now()-t.visible>=1800)accept(t,sent-age,lon,lat,a,speed,dir,true);});
               }
             }
-            Thread.sleep(450);
+            Thread.sleep(300);
           }
         }
       }catch(InterruptedException e){return;}
@@ -217,6 +288,10 @@ public final class Guidance120 extends Service implements LocationListener {
     Guide120 g=t.g;
     if(!g.fix(now(),ts,lon,lat,acc,speed,dir))return;
     if(preferred)t.preferred=now();
+    RouteLink120.Session link=t.routeLink;
+    // In the background only a new C4 fix may advance the paired feed. Android
+    // fixes remain useful for local voice guidance. A stale fix never gets a new age.
+    if(link!=null&&now()-t.visible>=1800)link.measured(g,ts,acc,speed,dir,preferred);
     t.distance=g.progress;t.info=g.label;
     if(!g.speech.isEmpty()&&t.ready&&t.voice&&tts!=null&&(g.arrived||now()-t.spoken>=3200)){
       try{
@@ -242,26 +317,25 @@ public final class Guidance120 extends Service implements LocationListener {
     }
   }
   private void replan(Trip t,Guide120 g,double lon,double lat,double dir){
-    try(RouteLink120 ws=new RouteLink120()){
+    final RouteLink120.Session replacement=new RouteLink120.Session(g.host,Guidance120::now);
+    try{
       JSONObject old=new JSONObject(g.route),d=old.getJSONObject("dest");
       JSONObject args=new JSONObject().put("op","route").put("style",old.getString("style"))
         .put("start",new JSONArray().put(lon).put(lat)).put("end",new JSONArray().put(d.getDouble("lon")).put(d.getDouble("lat")))
         .put("heading",Double.isFinite(dir)?Double.valueOf(dir):JSONObject.NULL);
-      ws.open(g.host);
-      JSONObject route=ws.call(args,true);
-      route.remove("profile");
+      JSONObject route=replacement.start(args);
       Guide120 next=new Guide120(route.put("dest",d).put("host",g.host).put("style",old.getString("style")).toString());
       main.post(()->{
         if(current==t&&t.g==g&&now()-t.visible>=1800&&g.deviated(now())&&now()-t.lastPlan<8000){
-          t.g=next;t.revision++;t.distance=0;t.info="已更新路線";
-        }
+          t.detach();t.routeLink=replacement;t.g=next;t.revision++;t.distance=0;t.info="已更新路線";
+        }else replacement.close();
       });
-    }catch(Exception ignored){}finally{main.post(()->t.planning=false);}
+    }catch(Exception ignored){replacement.close();}finally{main.post(()->t.planning=false);}
   }
   @Override public void onTaskRemoved(Intent intent){if(trip!=null&&trip==current)clear(this,trip,"stop");}
   @Override public void onDestroy(){
     if(owner==this)owner=null;
-    if(trip!=null){trip.live=false;if(current==trip){ended=trip.id;error="failed";current=null;}}
+    if(trip!=null){trip.detach();trip.live=false;if(current==trip){ended=trip.id;error="failed";current=null;}}
     main.removeCallbacks(refresh);main.removeCallbacks(release);release.run();pool.shutdownNow();
     if(gps!=null)try{gps.removeUpdates(this);}catch(RuntimeException ignored){}
     if(tts!=null){tts.stop();tts.shutdown();tts=null;}

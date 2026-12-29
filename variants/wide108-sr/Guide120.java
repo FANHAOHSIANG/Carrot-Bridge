@@ -50,6 +50,11 @@ final class Guide120 {
   static boolean usable(double lon,double lat,double acc,double v){
     return valid(lon,lat)&&acc>0&&acc<=25&&v>=0&&v<90;
   }
+  // Only expose the measured projection from this exact accepted C4 sample.
+  // progress may be held for the UI at a stop, so do not derive a fraction from it.
+  int measuredIndex=-1;
+  double measuredFraction;
+  boolean measured(long ts){return !arrived&&stamp==ts&&matched==ts&&measuredIndex>=0;}
   boolean stale(long now){return stamp<0||now-stamp>=3000;}
   boolean deviated(long now){return off>=0&&now-off>=4000&&!stale(now);}
   void spoken(){lastStep=step;lastBand=band;}
@@ -85,6 +90,8 @@ final class Guide120 {
       return true;
     }
     if(stamp<0||v>.45||speed>.45||off>=0){progress=max(progress,pos);index=idx;}
+    measuredIndex=idx;
+    measuredFraction=max(0,min(1,(pos-m[idx])/(m[idx+1]-m[idx])));
     stamp=matched=ts;speed=v;off=-1;
     int end=x.length-1;
     if(m[end]-progress<18&&v<1.3&&hypot((x[end]-lon)*cos,(y[end]-lat)*110900)<25){

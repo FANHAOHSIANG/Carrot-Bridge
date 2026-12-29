@@ -75,7 +75,7 @@ with sync_playwright() as p:
  assert page.evaluate("!position107 && view.rest116 && bearing116(view.rest116.point)===30")
  page.evaluate("disconnect();permit107(false,false,false);atMap=0")
  page.wait_for_timeout(310)
- assert page.evaluate("!position107 && !view.fix && !view.rest116 && !view.r && !perception116.request().scene && document.body.classList.contains('drive116')")
+ assert page.evaluate("!position107 && !view.fix && !view.rest116 && !view.r && perception116.request().scene && el('front116').hidden && document.body.classList.contains('drive116')")
  assert not errors,errors
  print("Stationary map, toolbar, lost signal, location permission, parked C4 fix and moving resume OK")
  b.close()

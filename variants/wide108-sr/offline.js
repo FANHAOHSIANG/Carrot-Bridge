@@ -92,11 +92,59 @@ const sr108=(()=>{
  const heading=p=>p.speed>=1.3&&Number.isFinite(p.heading)?p.heading%360:null;
  const params=(p,d)=>({start:xy(p),end:xy(d),heading:heading(p)});
  const reasons={busy:'C4 忙碌或下載中，請稍後再試',missing:'請先下載台灣離線圖資',no_route:'找不到通行路線，請確認出入口',failed:'無法計算，請核對圖資與道路位置',timeout:'C4 暫時沒有回應，請重試'};
+ // Native Android retains this exact route socket while WebView timers are suspended.
+ function nativeSession121(key121,id=''){
+  const traffic=trafficSession112();
+  let status='等待 C4',check=null,last=-Infinity,mode='',receipt='';
+  return {traffic,key121,bind(v){id=v},
+   update(state,fix,hit){
+    if(!id||paused||document.hidden)return;
+    const now=clock(),age=fix?Math.ceil(now-fix.ts):-1;
+    if(state==='active'&&(!hit||!Number.isFinite(age)||age<0||age>=1200))state='waiting';
+    if(mode===state&&now-last>=0&&now-last<300)return;
+    if(mode!==state){traffic.reset();receipt='';check=null}
+    last=now;mode=state;
+    Nav120.pulse121(id,state,hit?.i??-1,hit?.t??0,age);
+    const raw=state==='active'?Nav120.receipt121(id):'';
+    if(!raw){
+      status=state==='active'?'等待 C4':'同步暫停';receipt='';check=null;return
+    }
+    if(raw===receipt)return;
+    try{
+      const r=JSON.parse(raw);receipt=raw;
+      if(r.state!=='active')return;
+      traffic.receive(r,now);check=r.check?.status==='paired'?r.check:null;
+      status=checkLabel110(r.check).replace('C4 僅核對','C4 路線已同步')
+    }catch(_){status='等待 C4';check=null}
+   },
+   label:()=>clock()-last<1400?status:'同步暫停',
+   review:()=>clock()-last<1200?check:null,
+   close(){traffic.reset();if(!id&&key121)Nav120.discard121(key121);id=''}
+  }
+ }
+ function nativePlan121(host,args,limit){
+   return new Promise((resolve,reject)=>{
+    const key=Nav120.prepare121(host,JSON.stringify({op:'route',...args})),until=clock()+limit;
+    function read(){
+      const ok=key&&clock()<until&&ip===host&&!paused&&!demo&&!document.hidden;
+      try{
+        const raw=ok?Nav120.take121(key):'!';
+        if(!raw)return setTimeout(read,60);
+        const plan=JSON.parse(raw);
+        if(plan.sync===1&&plan.generation>0)return resolve({...plan,session:nativeSession121(key)})
+      }catch(_){}
+      if(key)Nav120.discard121(key);
+      reject(Error('無法啟動 C4 路線同步，請確認配對、圖資與定位'))
+    }
+    read()
+   })
+ }
  function rpc(op,args={},limit=16000){
   return new Promise((ok,fail)=>{
    const host=ip,id=++seq;journal111(op);
    if(!validIP(host)||demo)return fail(Error('請先退出模擬並在連線診斷設定 C4'));
    if(!window.Places?.paired110?.()||window.Bridge111&&Bridge111.status()!=='verified')return fail(Error('地圖可直接使用 · Valhalla 與路況設定請先點「授權導航」'));
+   if(op==='route'&&args.sync===1&&window.Nav120?.native121?.())return ok(nativePlan121(host,args,limit));
    const ws=pairedSocket110(host);
    let done=false;
    const finish=(data,error)=>{
@@ -468,7 +516,7 @@ const sr108=(()=>{
   c.stroke();c.restore();
   paint112(c,active.path,coords,active.m,active.session?.traffic?.get(clock()),active.index,active.index+650)
  }
- // Suspend the live session, never persist a route, instructions, GPS trail or pairing secret.
+ // Keep service ownership while hidden. Never persist a route, instructions, GPS trail or pairing secret.
  const ttl119=2*60*60*1000;
  let pulse120=0;
  const voice=el('voice120'),guideText=el('guide120');
@@ -483,7 +531,9 @@ const sr108=(()=>{
  function launch120(a){
    if(!window.Nav120||demo)return;
    const {path,steps,dest,style,host119:host}=a;
-   a.id120=Nav120.start(JSON.stringify({path,steps,dest,style,host}),srPrefs.voice120!==false);
+   a.id120=Nav120.start(JSON.stringify({path,steps,dest,style,host,key121:a.session?.key121}),srPrefs.voice120!==false);
+   if(a.id120)a.session?.bind?.(a.id120);
+   else if(a.session?.key121)a.session.close();
    a.rev120=0;pulse120=0;
    guideText.textContent=a.id120?'啟動背景導航中':'背景導航未啟動，請確認配對及定位'
  }
@@ -506,10 +556,11 @@ const sr108=(()=>{
        const a=compile(data,data.dest,data.style);a.host119=data.host;
        active?.session?.close('closed');active=a;resume=true;
        a.id120=r.id;a.rev120=r.revision;a.resumed119=true;
+       if(r.linked121)a.session=nativeSession121('restored',r.id);
        saved119=inFlight119=null;ui('end').hidden=false;parkCache107=null;atMap=0
      }catch(_){return}
    }
-   guideText.textContent=r.live?'背景導航運作中'+(r.failed?' · 請安裝中文語音':srPrefs.voice120===false?' · 靜音':r.ready?' · 語音可用':' · 語音啟動中'):'啟動背景導航中';
+   guideText.textContent=r.live?'背景導航運作中'+(r.linked121?' · '+r.connection121:' · 背景不傳路線')+(r.failed?' · 請安裝中文語音':srPrefs.voice120===false?' · 靜音':r.ready?' · 語音可用':' · 語音啟動中'):'啟動背景導航中';
    if(resume){
      const a=active;saved119=null;
      if(Number.isFinite(r.at)&&r.at>=0&&r.at<=a.m.at(-1)+1){
@@ -547,7 +598,8 @@ const sr108=(()=>{
      saved119={end:xy(active.dest),style:active.style||'fast',host:active.host119||ip,time:Date.now()};
      checkpoint119(saved119);
      if(active.id120){
-       Nav120.away(active.id120);active.session?.update('waiting');
+       Nav120.away(active.id120);
+       if(!active.session?.key121)active.session?.update('waiting');
        active.check116=active.drawn116=null
      }else{active.session?.close('closed');active=null}
    }

@@ -49,3 +49,28 @@ for(let i=0;i<13;i++){
 }
 now+=500;other.send();other.reply(13);assert.equal(other.link.label(),'C4 已同步');
 console.log('PASS SR109 delayed acknowledgement, expired fix, out-of-order replies, second client and recovery')
+
+// Mobile bridge contract. A native plan uses the trip ID, never a new JS socket.
+{
+ const src=fs.readFileSync('offline.js','utf8');
+ const calls=[],releases=[];
+ const bridge={prepare121(host,r){assert.equal(host,'192.168.1.8');assert.equal(JSON.parse(r).op,'route');return 'ticket'},
+  take121(){return JSON.stringify({generation:8,sync:1})},discard121(k){releases.push(k)},
+  pulse121(...args){calls.push(args)},receipt121(){return '{"state":"active","generation":8,"sequence":1}'}};
+ const js={clock:()=>now,ip:'192.168.1.8',paused:false,document:{hidden:false},demo:false,Nav120:bridge,
+  checkLabel110:()=> 'C4 已同步',trafficSession112:()=>({receive(){},reset(){}})};
+ vm.runInNewContext(src.slice(src.indexOf(' function nativeSession121('),src.indexOf(' function rpc(')),js);
+ js.nativePlan121(js.ip,{sync:1},1000).then(({session:link})=>{
+  assert.equal(link.key121,'ticket');
+  link.bind('trip');
+  link.update('active',{ts:now-50},{i:3,t:.125});
+  assert.deepEqual(calls,[['trip','active',3,.125,50]]);
+  js.document.hidden=true;now+=1500;link.update('waiting');
+  assert.equal(calls.length,1);assert.equal(link.label(),'同步暫停');
+  js.document.hidden=false;link.update('active',{ts:now-1250},{i:4,t:.5});
+  assert.equal(calls[1][1],'waiting');
+  link.close();assert.equal(releases.length,0);
+  js.nativeSession121('aborted').close();assert.deepEqual(releases,['aborted']);
+  console.log('PASS native route start, handoff, expiry and pending cancellation')
+ }).catch(e=>{console.error(e);process.exitCode=1})
+}

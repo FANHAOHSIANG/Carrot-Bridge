@@ -11,6 +11,14 @@ def test():
         run = page.evaluate
         run('driveTest(0,{src:"model"})')
         assert run("el('mode116').textContent==='MODEL' && parseFloat(getComputedStyle(el('speed')).fontSize)>82")
+        assert run("el('leadSpeed121').textContent==='72 km/h'&&parseFloat(getComputedStyle(el('lead116')).fontSize)>18")
+        assert run("""()=>{
+          const check=(lead,car)=>dashboard116.leadReadout121({status:true,dRel:32,...lead},car).join('|');
+          return check({vLead:0,vRel:-18})==='0 km/h|32 m'&&
+            check({vRel:-10},{vEgo:20})==='36 km/h|32 m'&&check({vRel:5})==='—|32 m'&&
+            check({vRel:10},{vEgo:12,canTimeout:true})==='—|32 m'&&check({vLead:Infinity})==='—|32 m'&&
+            check({status:false,vLead:12})==='—|—'&&check({vLead:10,dRel:-3})==='—|—'
+        }""")
         run("driveTest(200,{src:'lane'})")
         assert run("el('mode116').textContent==='LANE'")
         run("driveTest(400,{src:'parallax'})")
@@ -62,8 +70,16 @@ def test():
           el('source116').click();el('embedded116').click()
         }""")
         run("driveTest(1600,{src:'model'});driveTest(1900,{src:'model'})")
-        assert run("nativeFrames.some(f=>f&&f.path.length>0&&f.lat>21&&f.lon>118&&Number.isFinite(f.bearing)&&f.w<=.5)")
-        run("el('source116').click()")
+        assert run("nativeFrames.some(f=>f&&f.path.length>0&&f.lat>21&&f.lon>118&&Number.isFinite(f.bearing)&&f.w<=.5&&f.h===1&&f.y===0&&f.controls.length>2)")
+        run("srMapLoaded119();window.originalUrl='';el('birdFind121').click()")
+        assert run("!el('panel104').hidden&&el('panel104').classList.contains('side121')&&document.activeElement===el('query104')")
+        run("el('query104').value='24.81,121.02';el('go104').click()")
+        assert run("!el('picked104').hidden&&!el('routeOptions121').hidden&&!originalUrl&&!sr108.active")
+        run("el('routeMaps121').click()")
+        assert run("new URL(originalUrl).searchParams.get('destination')==='24.810000,121.020000'&&!sr108.active")
+        run("el('query104').dispatchEvent(new Event('input'))")
+        assert run("el('routeOptions121').hidden&&el('picked104').hidden")
+        run("el('close104').click();driveTest(2200,{src:'model'});el('source116').click()")
         assert run("nativeFrames.at(-1)===null")
         run("el('closePicker116').click();driveTest(2400,{src:'model'});srMapFailed116()")
         assert run("!srPrefs.googleMap116&&el('picker116').hidden&&!document.body.classList.contains('native116')")
@@ -74,7 +90,8 @@ def test():
             layout = run("""()=>{
               const rect=k=>el(k).getBoundingClientRect();
               const s=rect('speedBox'),m=rect('map116'),f=rect('forecast'),t=rect('trip'),u=rect('navControls116');
-              return [s.right<=m.left,s.top>=f.bottom||f.width===0,s.left>=t.right||!t.width,u.x>=m.x,s.left>m.x/2]
+              const b=rect('birdFind121');
+              return [b.left>=m.left,b.bottom<=u.top,b.top>=rect('title').bottom,s.right<=m.left,s.top>=f.bottom||f.width===0,s.left>=t.right||!t.width,u.x>=m.x,s.left>m.x/2]
             }""")
             assert all(layout), (w,h,layout)
         # Exercise the two entry points without ever sending a key to the page.

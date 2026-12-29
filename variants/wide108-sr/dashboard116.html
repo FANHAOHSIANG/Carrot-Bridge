@@ -1,7 +1,7 @@
 <style>
-/* Keep the SR controls interactive outside the Google viewport. */
+/* Only the loaded viewport is transparent. All SR controls stay above the map. */
 .park107.nativeReady120 #screen,.drive116.nativeReady120 #map116{visibility:hidden}
-.park107.nativeReady120{background:#102638}
+body.nativeReady120{background:transparent!important}
 #source116::after{content:' · SR'}
 .nativeReady120 #source116::after{content:' · Google'}
 #map116,#divider116,#navControls116,#drivePanel116,#toast116,#signals116,#vision116,#tray116{display:none}
@@ -68,7 +68,24 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 #cruise116.active b{color:#06947a}
 .night #cruise116.active b{color:#40f8c5}
 #range116{display:flex;font:500 13px system-ui;gap:9px;color:var(--muted);align-items:center}
-#range116 b{color:var(--ink);font-size:15px}
+#gapLabel121{display:grid;font:500 12px/1.1 system-ui;color:var(--muted);text-align:center}
+#gap116{color:var(--ink);font-size:21px}
+#range116 b{font-size:clamp(20px,5.4vh,32px);font-weight:780;line-height:1.2;letter-spacing:-.035em;color:#b71925}
+.night #range116 b{color:#ff6969}
+#range116 b[data-empty]{color:var(--muted)}
+#lead116{margin-left:auto}
+#range116 #lead116{border-left:1px solid var(--edge);padding-left:.35em}
+#birdFind121{display:none}
+.split116 #birdFind121{display:flex;align-items:center;gap:6px;position:fixed;z-index:2;top:var(--findTop121,105px);right:var(--side);font:650 14px system-ui;background:var(--paper);color:var(--ink);border:1px solid var(--edge);padding:7px 11px;min-height:40px;box-shadow:var(--shadow)}
+.split116.mirror116 #birdFind121{right:auto;left:var(--side)}
+#panel104.side121{left:auto;right:0}
+#panel104.side121 h3{overflow-wrap:anywhere}
+#panel104 #jumpNote121{color:#ffc786}
+@media(max-height:430px) and (min-width:611px){
+ .drive116:not(.split116) #forecast{top:32%;min-height:34px}
+ .drive116:not(.split116) #zoom{top:var(--badgeTop)}
+}
+@media(max-width:960px),(max-height:380px){#range116{font-size:11px;gap:4px}#range116 b{font-size:18px}#gapLabel121{font-size:10px}#gap116{font-size:17px}}
 .drive116 #speedBox.braking116{border-bottom-color:#ff586d;box-shadow:inset 0 -3px #ff4156}
 .drive116 #trip{display:flex;left:var(--side);bottom:var(--bottom);right:auto;transform:none;gap:13px;min-width:0;max-width:46vw;padding:10px 14px}
 .drive116.mirror116 #trip{right:var(--side);left:auto}
@@ -99,7 +116,7 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
  .drive116.split116 #road{font-size:clamp(24px,6.8vh,37px)}
  .drive116.split116 #next{font-size:clamp(14px,3.6vh,19px)}
  .drive116:not(.split116) #zoom{top:132px;grid-template-columns:auto auto}
- .drive116:not(.split116) #forecast{top:48%}
+ .drive116:not(.split116) #forecast{top:44%}
 }
 @media(min-width:820px){.park107 #tray116{display:inline-block}}
 @media(max-width:1100px),(max-height:430px){
@@ -134,7 +151,7 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
  .drive116 #speedBox,.drive116.mirror116 #speedBox{bottom:calc(var(--bottom) + 48px)}
 }
 @media(max-height:375px){
- .drive116 #speedBox{padding:4px 9px}.drive116 #speed{font-size:48px}.drive116 #forecast{top:37%}
+ .drive116 #speedBox{padding:4px 9px}.drive116 #speed{font-size:48px}.drive116 #forecast{top:33%;padding:5px 8px;min-height:34px}
  .drive116 #vision116,.drive116 #signals116:not([hidden]){font-size:11px}
  .drive116 #signals116:not([hidden]){padding:5px 7px;min-height:30px}
  .drive116 #laneBar{top:49%}.drive116 #badge105{top:59%}
@@ -216,11 +233,12 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 <div><button id="localMap116">SR 離線地圖</button><button id="embedded116">Google 內嵌地圖</button></div>
 <p id="providerNote116"></p><p id="roadNote119" role="status">TDX · 等待 C4 回報</p>
 <button id="keyInfo116"><span>我的 Google 金鑰</span><small id="keyLabel116"></small></button>
-<div><button id="openGoogle116">Google 地圖搜尋 ↗</button><button id="import116">貼上地點</button></div>
-<p id="importHelp116">貼上分享連結或座標免金鑰。確認目的地後，由 SR 規劃路線。</p>
+<div><button id="openGoogle116">另開 Google 地圖 ↗</button><button id="import116">貼上地點</button></div>
+<p id="importHelp116">內嵌 Google 提供底圖。點俯瞰圖上的搜尋可留在 SR 選路，另開 Google 地圖會切換 App。</p>
 <button id="closePicker116">關閉</button>
 </section></div>
 <canvas id="map116" aria-label="車頭朝上路線圖"></canvas>
+<button id="birdFind121" aria-label="在俯瞰圖搜尋 SR 目的地"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg>搜尋</button>
 <div id="divider116" role="slider" aria-label="俯瞰圖寬度" aria-valuemin="25" aria-valuemax="50" tabindex="0"><span>Ⅱ</span></div>
 <div id="navControls116"><button id="source116" aria-label="選擇地圖或匯入地點">圖源</button><button id="fit116">路線全覽</button><button id="hide116" aria-label="關閉俯瞰圖">×</button></div>
 <div id="vision116">等待辨識</div><div id="signals116" aria-live="off" hidden></div>

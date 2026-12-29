@@ -10,7 +10,10 @@ const perception116=(()=>{
      !['park','reverse','neutral'].includes(car.gearShifter)&&fresh('deviceState',3000)?.started!==false
  };
  function request(){
-   const scene=forward()&&srPrefs.vision116!==false;
+   // Warm the paired detector on SR open, including Park. Keep driving
+   // overlays gated by forward() and never start the camera preview here.
+   const scene=!demo&&!paused&&!document.hidden&&srPrefs.vision116!==false&&
+     fresh('deviceState',3000)?.started!==false&&fresh('carState',650)?.gearShifter!=='reverse';
    return {instruments:true,scene,space:scene&&srPrefs.depth116!==false}
  }
  function clear(){packet=null;stamp=-Infinity;blink=''}
