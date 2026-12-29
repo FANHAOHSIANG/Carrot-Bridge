@@ -114,12 +114,20 @@ with TemporaryDirectory() as tmp:
     manifest=output(bt/'aapt','dump','xmltree',apk,'AndroidManifest.xml')
     assert perm not in manifest and 'srtw096x0' in manifest and pkg not in manifest and alt+'.fileprovider' in manifest
     assert 'android.permission.REQUEST_INSTALL_PACKAGES' in manifest
-    assert manifest.count('com.navipilot.obf.UpdateJob116')==1 and 'android.permission.POST_NOTIFICATIONS' in manifest
+    # aapt may print a decoded name and its Raw value on the same attribute.
+    # Count the service name attributes, not occurrences in the rendered line.
+    job='com.navipilot.obf.UpdateJob116'
+    job_names=[line for line in manifest.splitlines() if 'A: android:name' in line and '="'+job+'"' in line]
+    assert len(job_names)==1, job_names
+    assert 'android.permission.POST_NOTIFICATIONS' in manifest, 'missing notification permission'
+    assert 'android.permission.RECEIVE_BOOT_COMPLETED' in manifest, 'persistent update job requires boot permission'
+    print('Verified update service, notification and persistent job permissions')
     with ZipFile(apk) as z,ZipFile(base) as original:
         assert z.testzip() is None
         for n in ('lstr.onnx','vehicle.onnx'):
             assert z.read('assets/sr106/'+n)==Path('/tmp',n).read_bytes()
         assert b'Trips114;' in z.read(add)
+        assert b'Lcom/navipilot/obf/UpdateJob116;' in z.read(add) and b'Lcom/navipilot/obf/Update116;' in z.read(add)
         assert b'Edge107;' in z.read('classes9.dex') and b'Edge107;' in z.read(add) and b'Position107;' in z.read(add)
         assert b'Bridge111' in z.read('assets/sr103.html') and b'Nearby111;' in z.read(add) and b'Journal111;' in z.read(add)
         assert b'srSession109' in z.read('assets/sr103.html') and b'ageMs' in z.read('assets/sr103.html')
