@@ -1,4 +1,7 @@
 let parkFit119=false,parkRoute119=null,center119=0,copyTimer119;
+// Keep the measured Park state, including its fix, for routing and sensor
+// gates. Only the canvas changes while the second map is visible.
+function showPark107(){return !!position107&&!window.dualVisible122}
 function parkLine119(q){
  if(!q)return null;
  // Display the plan in Park even while waiting for a better fix. Never use a
@@ -48,13 +51,14 @@ function since107(ms){
 function updatePark107(now){
  const park=position107;
  const course=bearing116(park?park.q:view.fix);
- document.body.classList.toggle('park107',!!park);
- if(!park){
+ const visible=showPark107();
+ document.body.classList.toggle('park107',visible);
+ if(!visible){
    parkFit119=false;parkRoute119=null;
    el('copied119').hidden=true;
    if(parkCache107||pointers108.size)recenter108()
-   return
  }
+ if(!park)return;
  const q=park.q;
  if(!q||!q.last&&q.speed>1.3)pan107=[0,0];
  if(q){
@@ -67,6 +71,8 @@ function updatePark107(now){
  const detail=!q?(grant107===false?'請允許 Android 精確定位':!enabled107?'請開啟 Android 定位服務':'正在取得 Android 或 C4 座標'):
     q.source+' · ±'+Math.round(q.accuracy)+' m'+(q.last?' · '+since107(q.age):'');
  park.detail=detail;
+ if(!el('panel104').hidden)el('fix104').textContent=detail;
+ if(!visible)return;
  if(!view.nav){
    el('maneuver').textContent=mode;
    el('next').textContent=detail
@@ -86,7 +92,6 @@ function updatePark107(now){
  el('fit116').hidden=!parkRoute119;
  el('fit116').textContent=parkFit119?'回到位置':sr108.active?'路線全覽':'前方路線';
  if(!el('settings').hidden)el('diag').textContent+='\n地圖　'+mode+' · '+detail;
- if(!el('panel104').hidden)el('fix104').textContent=detail;
  if(parkCache107?.q&&q&&Math.hypot((q.lat-parkCache107.q.lat)*110900,(q.lon-parkCache107.q.lon)*101000)>60)pan107=[0,0];
 }
 el('dest104').addEventListener('click',()=>{
@@ -106,10 +111,10 @@ function recenter108(){
 }
 function later108(){
  clearTimeout(return108);
- if(!pointers108.size)return108=setTimeout(()=>{if(position107&&!demo)recenter108()},12000)
+ if(!pointers108.size)return108=setTimeout(()=>{if(showPark107()&&!demo)recenter108()},12000)
 }
 el('home107').onclick=()=>{recenter108();heartbeat107()};
-for(const k of ['plus','minus'])el(k).addEventListener('click',()=>{if(position107){parkFit119=false;atMap=0;later108()}});
+for(const k of ['plus','minus'])el(k).addEventListener('click',()=>{if(showPark107()){parkFit119=false;atMap=0;later108()}});
 function gesture108(){
  const [a,b]=pointers108.values();
  if(!a)return null;
@@ -117,13 +122,13 @@ function gesture108(){
  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,len:Math.max(6,hypot(b.x-a.x,b.y-a.y))}
 }
 cv.addEventListener('pointerdown',e=>{
- if(!position107?.q||demo||pointers108.size>=2)return;
+ if(!showPark107()||!position107.q||demo||pointers108.size>=2)return;
  parkFit119=false;atMap=0;clearTimeout(return108);cv.setPointerCapture(e.pointerId);
  pointers108.set(e.pointerId,{x:e.clientX,y:e.clientY});drag107=gesture108()
 });
 cv.addEventListener('pointermove',e=>{
  const d=drag107;
- if(!d||!pointers108.has(e.pointerId)||!position107?.q||demo)return;
+ if(!d||!pointers108.has(e.pointerId)||!showPark107()||!position107.q||demo)return;
  pointers108.set(e.pointerId,{x:e.clientX,y:e.clientY});
  const g=gesture108(),clip=(n,axis)=>Math.max(-axis*.38,Math.min(axis*.38,n));
  const x=d.x-W*.5-pan107[0],y=d.y-H*.535-pan107[1];

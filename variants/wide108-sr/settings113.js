@@ -49,7 +49,7 @@ for(const id of ['top','traffic','theme','plus','minus','forecast','lite104','to
  el(id).addEventListener('click',()=>{
   if(demo)return;
   if(id==='plus'||id==='minus'){
-   if(position107)return;
+   if(showPark107())return;
    srPrefs.driveZoom=zoom
   }
   dirty113=true;write113()

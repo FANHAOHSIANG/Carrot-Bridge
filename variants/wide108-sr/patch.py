@@ -128,7 +128,7 @@ function unpack(buf){""")
     sub("if(demo&&previewCity>=0){cityPreview(now);return}", """if(demo){position107=null;document.body.classList.remove('park107');parkCache107=null}
   if(demo&&previewCity>=0){cityPreview(now);return}""")
     sub("update(now);atMap=statsAt=now", "update(now);if(!demo)updatePark107(now);atMap=statsAt=now")
-    sub("const camera=demo?null:srMotion.step(now);", """if(!demo&&position107){
+    sub("const camera=demo?null:srMotion.step(now);", """if(!demo&&showPark107()){
     if(road106||lane105.info(now).active){lane105.clear();road106=null}
     el('badge105').hidden=true;
     drawPark107();return
@@ -222,7 +222,7 @@ function unpack(buf){""")
   if(now-statsAt>200||!atMap||!demo&&(!!position107?.parked!==toPark116||withdrawn116)){update(now);if(!demo){updatePark107(now);sr108.caption()}atMap=statsAt=now}
   const driveWidth116=dashboard116.layout();
   // Park returns before the driving scene is drawn. Always retire the speech session.
-  if(position107||demo)speedAlerts116.tick(now,null);
+  if(showPark107()||demo)speedAlerts116.tick(now,null);
   if(W!==driveWidth116||H!==innerHeight""")
     sub('W=innerWidth;H=innerHeight;', 'W=driveWidth116;H=innerHeight;')
     sub('  if(now-statsAt>200||!atMap){update(now);if(!demo){updatePark107(now);sr108.caption()}atMap=statsAt=now}\n  const {m,r}=view', '  const {m,r}=view')

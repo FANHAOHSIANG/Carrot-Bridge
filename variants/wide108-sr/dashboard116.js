@@ -45,7 +45,7 @@ const dashboard116=(()=>{
    el('ratio116').value=ratio();text('percent116',ratio()+'%');
    divider.setAttribute('aria-valuenow',ratio());
    el('ratio116').disabled=!showMap();
-   text('detail116',dual?'拖曳雙導航中線調整寬度。右側收合後會恢復 SR 俯瞰圖設定。':el('vision116').textContent.includes('視覺未開')?'請在 C4 開啟鏡頭辨識權限，不必打開預覽。':innerWidth<820||innerHeight<310?'雙畫面適用於寬度 820、高度 310 以上的橫向螢幕。':
+   text('detail116',dual?'拖曳中線調整寬度。P 檔保留 SR 畫面，收合右側即可查看停車地圖。':el('vision116').textContent.includes('視覺未開')?'請在 C4 開啟鏡頭辨識權限，不必打開預覽。':innerWidth<820||innerHeight<310?'雙畫面適用於寬度 820、高度 310 以上的橫向螢幕。':
       '拖曳分隔線調整比例。配對後開啟 SR 自動辨識，關閉後記住選擇。前鏡頭預覽獨立。')
  }
  function tray(open){
@@ -192,7 +192,7 @@ const dashboard116=(()=>{
  }
  el('hide116').onclick=()=>el('toggleMap116').click();
  el('fit116').onclick=()=>{
-   if(position107){
+   if(showPark107()){
      if(parkFit119)recenter108();else if(parkRoute119){parkFit119=true;clearTimeout(return108);hideNative()}
      atMap=0;return
    }
@@ -235,15 +235,15 @@ const dashboard116=(()=>{
      lastSource=selected;lastRamp=ramp;
      sr108.caption()
    }
-   const drive=!demo&&!position107;
+   const park=showPark107(),drive=!demo&&!park;
    split=drive&&showMap()&&innerWidth>=820&&innerHeight>=310?Math.round(innerWidth*ratio()/100):0;
    const width=innerWidth-split;
    const k=[width,innerHeight,split,drive,mirror(),light].join('/');
    if(k!==shape){
      shape=k;nextMap=nextStatus=0;
      hideNative();
-     if(!position107&&!split)picker.hidden=true;
-     const dock=el('navControls116'),parent=position107?el('park107'):body;
+     if(!park&&!split)picker.hidden=true;
+     const dock=el('navControls116'),parent=park?el('park107'):body;
      if(dock.parentElement!==parent)parent.appendChild(dock);
      body.classList.toggle('drive116',drive);
      body.classList.toggle('split116',!!split);
@@ -267,7 +267,7 @@ const dashboard116=(()=>{
      const top=Math.round(el('title').getBoundingClientRect().bottom)+8;
      if(el('birdFind121').style.top!==top+'px')el('birdFind121').style.top=top+'px'
    }
-   if(position107)parkMap119();
+   if(park)parkMap119();
    return width
  }
  function gauges116(p,radar,now){
