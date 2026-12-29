@@ -100,6 +100,27 @@ def test():
         assert page.locator('#searchKey116').is_visible()
         run("el('searchKey116').click()")
         assert run("JSON.stringify(edits)==='[[],[]]'")
+        # The first result and the route actions precede every settings group.
+        run("""()=>{
+          Places.find=(id,q)=>srFound(id,Array.from({length:10},(_,i)=>({
+             name:q+i,kind:'地點',addr:'新竹市',lat:24.8,lon:121.02
+          })));
+          el('query104').value='新竹車站'
+        }""")
+        for w,h in [(1280,488),(1024,400),(820,310),(390,844),(320,620)]:
+            page.set_viewport_size({'width':w,'height':h})
+            run("el('go104').click()")
+            assert run("""()=>{
+              const panel=el('panel104'),list=el('list104'),y=id=>el(id).getBoundingClientRect().top;
+              return panel.scrollWidth<=panel.clientWidth+1&&list.children.length===10&&
+                list.firstChild.getBoundingClientRect().bottom<=innerHeight&&
+                ['google116','paste116','saved104','query104'].every(k=>y(k)<y('list104'))&&
+                ['searchKey116','updates116','lite104','pair108','setting112'].every(k=>y(k)>y('list104'))
+            }"""),(w,h)
+            run("el('list104').firstChild.click()")
+            assert run("el('plan108').getBoundingClientRect().top<el('updates116').getBoundingClientRect().top")
+        run("el('panel104').scrollTop=9999;el('close104').click();el('dest104').click()")
+        assert run("el('panel104').scrollTop===0&&el('picked104').hidden")
         assert not errors,errors
         print('PASS mode freshness, camera states, provider choices, paste, confirmation, native MapView contract, fallback, 5 sizes and shared NOO settings in split and park')
         b.close()

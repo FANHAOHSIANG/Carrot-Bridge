@@ -25,20 +25,24 @@ function item(p,prefix=''){
  b.className='item';b.textContent=prefix+p.name;s.textContent=describe(p);b.appendChild(s);
  b.onclick=()=>choose(p);node('list').appendChild(b)
 }
+function top117(){
+ node('panel').scrollTop=0;node('list').scrollTop=0
+}
 function saved(){
+ top117();picked=null;
  mapLink();sr108.select(null);token++;node('list').textContent='';node('picked').hidden=true;show('');
  for(let [k,n] of [['home','住家'],['work','公司']])if(srPrefs[k])item(srPrefs[k],n+' · ');
- if(!node('list').children.length)show('搜尋後可將地點設為住家或公司');
  for(let p of srPrefs.recent)item(p,'最近 · ');
- if(node('list').children.length){
+ if(!node('list').children.length)show('搜尋後可將地點設為住家或公司');
+ else{
    let b=document.createElement('button');b.textContent='清除收藏和紀錄';
    b.onclick=()=>{if(b.dataset.ok){srPrefs.recent=[];delete srPrefs.home;delete srPrefs.work;commit();saved()}else{b.dataset.ok='1';b.textContent='再次點選確認清除'}};
    node('list').appendChild(b)
  }
 }
-node('saved').onclick=saved;
+node('saved').onclick=()=>{node('query').value='';saved()};
 node('dest').onclick=()=>{
-  node('panel').hidden=false;node('panel').scrollTop=0;saved();sr108.refresh();
+  node('panel').hidden=false;saved();sr108.refresh();
   node('fix').textContent=demo?'模擬預覽中，請退出模擬再導航':srMotion.status();
 };
 node('close').onclick=()=>{sr108.select(null);node('panel').hidden=true;node('query').blur();token++};
@@ -59,7 +63,7 @@ window.srFound=(id,list)=>{
 async function search(){
  picked=null;sr108.select(null);
  let q=node('query').value.trim(),f=!demo&&(view.rest116?.point||view.fix);token++;
- node('query').blur();node('picked').hidden=true;node('list').textContent='';
+ node('query').blur();top117();node('picked').hidden=true;node('list').textContent='';
  if(!q)return saved();
  const map=maps116(q);
  mapLink(map&&/https:\/\//i.test(q)?q:'');
@@ -102,6 +106,7 @@ node('query').addEventListener('input',()=>{
  mapLink();token++;picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();show('')
 });
 el('paste116').onclick=()=>{
+ top117();
  if(!window.Places?.paste116){node('query').focus();return show('請長按搜尋欄貼上連結或座標')}
  mapLink();picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();
  Places.paste116(++token)
