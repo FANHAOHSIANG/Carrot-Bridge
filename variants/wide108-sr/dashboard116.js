@@ -55,19 +55,45 @@ const dashboard116=(()=>{
    if(nativeOn)window.GooglePanel116?.hide();
    body.classList.remove('native116');nativeOn=false;nativeNext=0
  }
- function chooseSource(){
-   hideNative();
-   const ready=available(),google=ready&&srPrefs.googleMap116===true;
+ function keyState(){
+   return window.GooglePanel116?.keyState?.()||(available()?'stored':'unsupported')
+ }
+ function refreshSource(){
+   const state=keyState(),ready=available(),google=ready&&srPrefs.googleMap116===true;
    el('embedded116').disabled=!ready;
    el('embedded116').setAttribute('aria-pressed',String(google));
    el('localMap116').setAttribute('aria-pressed',String(!google));
-   text('providerNote116',(ready?'Google 內嵌地圖會連線並使用目前位置。點選地標或長按選點，路線全覽使用離線圖。':'尚未設定 Google 授權，可先用下方的地圖搜尋。'));
-   el('keyInfo116').open=false;picker.hidden=false
+   const settings=typeof window.GooglePanel116?.editKey==='function'&&state!=='unsupported';
+   el('keyInfo116').disabled=!settings;
+   el('searchKey116').disabled=!settings;
+   text('keyLabel116',({empty:'尚未設定',restart:'請重新啟動',error:'請檢查金鑰',unsupported:'此版本不支援'})[state]||'已儲存');
+   text('providerNote116',({
+     empty:'與本 App 的 Google 導航 NOO 共用金鑰。請停車後設定。',
+     restart:'金鑰已更換。請完整關閉 App 再開啟，以套用新金鑰。',
+     error:'無法初始化 Google 地圖，請檢查 NOO 金鑰或重新啟動 App。',
+     unsupported:'無法開啟 NOO 金鑰設定，可使用離線地圖。'
+   })[state]||'沿用 Google 導航 NOO 金鑰。內嵌地圖會連線並使用目前位置。')
  }
+ function chooseSource(){hideNative();refreshSource();picker.hidden=false}
+ window.srKeyChanged116=()=>{
+   if(!available()&&srPrefs.googleMap116===true){
+     srPrefs.googleMap116=false;hideNative();prefs()
+   }
+   refreshSource()
+ };
+ function editKey(){
+   hideNative();
+   window.GooglePanel116?.editKey?.()
+ }
+ el('keyInfo116').onclick=el('searchKey116').onclick=editKey;
+ refreshSource();
  function provider(value){
    srPrefs.googleMap116=value;whole=false;picker.hidden=true;hideNative();prefs()
  }
- window.srMapFailed116=()=>{provider(false);notify('Google 地圖無法載入，已切回離線圖',clock())};
+ window.srMapFailed116=()=>{
+   provider(false);refreshSource();
+   notify(keyState()==='restart'?'金鑰已更換，請完整關閉 App 再開啟':'Google 地圖無法載入，已切回離線圖',clock())
+ };
  el('source116').onclick=()=>chooseSource();
  el('embedded116').onclick=()=>{if(available())provider(true)};
  el('localMap116').onclick=()=>provider(false);

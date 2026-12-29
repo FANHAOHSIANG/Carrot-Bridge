@@ -182,11 +182,11 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 #picker116 section{background:#10253a;color:#f2f7fa;border:1px solid #415e72;border-radius:20px;padding:16px;width:min(460px,85vw);max-height:82vh;overflow:auto;box-shadow:0 8px 40px #0005}
 .drive116.native116 #tire{left:calc(var(--dx) + var(--side));right:auto;bottom:calc(var(--bottom) + 83px)}
 .drive116.native116.mirror116 #tire{left:auto;right:var(--side)}
-#keyInfo116{margin:0 0 12px;color:#b4cedd;font-size:14px}
-#keyInfo116[open]~p{display:none}
-#picker116 #keyInfo116 p{margin:5px 0}
-#keyInfo116 summary{padding:7px 0;color:#75e3d3;cursor:pointer}
-#keyInfo116 code{color:#fff;font-size:14px;overflow-wrap:anywhere}
+#picker116 #keyInfo116{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;background:#113547;border-color:#326172;color:#87f3e4}
+#keyInfo116 small{font-size:13px;color:#d5e1ec;font-weight:500}
+#picker116 #providerNote116{margin:9px 2px}
+#picker116 section{overscroll-behavior:contain;touch-action:pan-y}
+@media(max-height:420px){#picker116 #importHelp116{display:none}}
 #picker116 h3{margin:2px 0 13px;font-size:19px}
 #picker116 button{padding:12px;border-radius:11px;border:1px solid #345068;background:#1d394e;color:white;font:600 15px system-ui;min-height:44px}
 #picker116 button[aria-pressed=true]{border-color:#53e8cc;background:#115650}
@@ -200,12 +200,9 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 <h3>地圖與目的地</h3>
 <div><button id="localMap116">SR 離線地圖</button><button id="embedded116">Google 內嵌地圖</button></div>
 <p id="providerNote116"></p>
-<details id="keyInfo116"><summary>Google 地圖金鑰設定</summary>
-<p>到 Carrot-Bridge 的 GitHub Actions 新增儲存庫密鑰</p>
-<code>SR_GOOGLE_MAPS_ANDROID_KEY</code>
-<p>安裝含金鑰的版本後生效。貼連結、查門牌都免金鑰。</p></details>
+<button id="keyInfo116"><span>我的 Google 金鑰</span><small id="keyLabel116"></small></button>
 <div><button id="openGoogle116">Google 地圖搜尋 ↗</button><button id="import116">貼上地點</button></div>
-<p>複製 Google 地圖的分享連結或座標，再貼回 SR。確認目的地後，由 SR 規劃路線。</p>
+<p id="importHelp116">貼上分享連結或座標免金鑰。確認目的地後，由 SR 規劃路線。</p>
 <button id="closePicker116">關閉</button>
 </section></div>
 <canvas id="map116" aria-label="車頭朝上路線圖"></canvas>

@@ -77,8 +77,31 @@ def test():
               return [s.right<=m.left,s.top>=f.bottom||f.width===0,s.left>=t.right||!t.width,u.x>=m.x,s.left>m.x/2]
             }""")
             assert all(layout), (w,h,layout)
+        # Exercise the two entry points without ever sending a key to the page.
+        run("""()=>{
+          window.nooState='empty';window.edits=[];
+          Object.assign(GooglePanel116,{
+            keyState:()=>nooState,
+            available:()=>['stored','active'].includes(nooState),
+            editKey:(...args)=>edits.push(args)
+          });
+          srKeyChanged116();el('source116').click()
+        }""")
+        assert run("el('embedded116').disabled&&!el('keyInfo116').disabled&&el('keyLabel116').textContent==='尚未設定'")
+        assert run("!el('picker116').querySelector('input')&&!document.body.innerText.includes('SR_GOOGLE_MAPS_ANDROID_KEY')")
+        run("el('keyInfo116').click();nooState='stored';srKeyChanged116()")
+        assert run("!el('embedded116').disabled&&el('keyLabel116').textContent==='已儲存'")
+        run("el('embedded116').click();driveTest(5200);nooState='restart';srKeyChanged116();el('source116').click()")
+        assert run("!srPrefs.googleMap116&&el('embedded116').disabled&&el('providerNote116').textContent.includes('完整關閉')")
+        run("nooState='active';srKeyChanged116();el('embedded116').click();driveTest(5600);nooState='empty';srKeyChanged116()")
+        assert run("!srPrefs.googleMap116&&!document.body.classList.contains('native116')")
+        run("driveTest(6000,{park:true});el('dest104').click()")
+        assert run("document.body.classList.contains('park107')&&!el('panel104').hidden")
+        assert page.locator('#searchKey116').is_visible()
+        run("el('searchKey116').click()")
+        assert run("JSON.stringify(edits)==='[[],[]]'")
         assert not errors,errors
-        print('PASS mode freshness, camera states, provider choices, paste, confirmation, native MapView contract, fallback and 5 sizes')
+        print('PASS mode freshness, camera states, provider choices, paste, confirmation, native MapView contract, fallback, 5 sizes and shared NOO settings in split and park')
         b.close()
 
 

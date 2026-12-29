@@ -51,7 +51,7 @@ with TemporaryDirectory() as tmp:
     w=Path(tmp);classes=w/'classes';dex=w/'dex';dex.mkdir()
     journal=Path("Journal111.java").read_text().replace("@SR_VERSION@",str(VERSION))
     (w/"Journal111.java").write_text(journal)
-    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','House116.java','GooglePanel116.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
+    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','House116.java','Noo116.java','GooglePanel116.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
     run(bt/'d8','--min-api','31','--lib',lib,'--output',dex,'/tmp/classes.jar',*classes.rglob('*.class'))
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble',primary,w/'bridge.dex')
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble','/tmp/dex',w/'sr.dex')
@@ -67,8 +67,14 @@ with TemporaryDirectory() as tmp:
         replace(perm.encode('utf-16le'),perm.replace('srtw103x0','srtw116x0').encode('utf-16le'))
         replace('sr103.0'.encode('utf-16le'),f'sr{VERSION}.0'.encode('utf-16le'))
         replace(struct.pack('<I',26122705),struct.pack('<I',CODE))
-        from manifest116 import with_install_permission, with_update_job, with_maps_key
-        m=with_maps_key(with_update_job(with_install_permission(m)),os.environ.get('SR_GOOGLE_MAPS_ANDROID_KEY',''))
+        from manifest116 import with_install_permission, with_update_job
+        m=with_update_job(with_install_permission(m))
+        assert 'com.google.android.geo.API_KEY'.encode('utf-16le') not in m
+        # Keep the original shared NOO settings and its encrypted private storage.
+        noo=z.read('classes5.dex')
+        for symbol in (b'Lcom/navipilot/google/GoogleKeySettings;',b'google-key-v1.bin',
+                       b'Lcom/navipilot/google/GoogleKeyGate$Result;',b'RESTART_REQUIRED'):
+            assert symbol in noo
         def rename(data):
             for enc in ['utf-16le','utf-8']:
                 data=data.replace('CarrotSR103.0'.encode(enc),f'CarrotSR{VERSION}.0'.encode(enc)).replace(pkg.encode(enc),alt.encode(enc))
@@ -138,6 +144,7 @@ with TemporaryDirectory() as tmp:
             assert z.read('assets/sr106/'+n)==Path('/tmp',n).read_bytes()
         assert CERT.encode() in z.read(add) and alt.encode() in z.read(add)
         assert b'Trips114;' in z.read(add)
+        assert b'Noo116;' in z.read(add) and z.read('classes5.dex')==original.read('classes5.dex')
         assert b'Lcom/navipilot/obf/UpdateJob116;' in z.read(add) and b'Lcom/navipilot/obf/Update116;' in z.read(add)
         assert b'Edge107;' in z.read('classes9.dex') and b'Edge107;' in z.read(add) and b'Position107;' in z.read(add)
         assert b'Bridge111' in z.read('assets/sr103.html') and b'Nearby111;' in z.read(add) and b'Journal111;' in z.read(add)

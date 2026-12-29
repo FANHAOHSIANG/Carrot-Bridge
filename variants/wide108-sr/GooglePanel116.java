@@ -3,7 +3,6 @@ package com.navipilot.obf;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.*;
@@ -21,7 +20,9 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
   private static final String PREFIX="com.google.android.gms.maps.";
   private final Activity host;
   private final WebView web;
-  private final boolean enabled;
+  private final Noo116 noo;
+  private final ViewTreeObserver.OnWindowFocusChangeListener focus=this::focusChanged;
+  private boolean editing;
   private boolean resumed=true, started=true, running, ready;
   private long last, serial;
   private FrameLayout box;
@@ -31,32 +32,58 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
 
   GooglePanel116(Activity a,WebView w){
     host=a;web=w;
-    boolean ok=false;
+    Noo116 shared=null;
     try{
-      Bundle meta=a.getPackageManager().getApplicationInfo(a.getPackageName(),PackageManager.GET_META_DATA).metaData;
-      String key=meta==null?null:meta.getString("com.google.android.geo.API_KEY");
-      ok=key!=null&&key.length()>=30&&type("MapView")!=null;
+      shared=new Noo116(a.getNoBackupFilesDir(),Class.forName("com.navipilot.google.GoogleKeySettings"),
+        Activity.class,Context.class);
     }catch(Exception|LinkageError ignored){}
-    enabled=ok;
-    if(enabled){
+    noo=shared;
+    if(noo!=null){
       a.getApplication().registerActivityLifecycleCallbacks(this);
       w.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
-        public void onViewAttachedToWindow(View v){}
-        public void onViewDetachedFromWindow(View v){close();}
+        public void onViewAttachedToWindow(View v){v.getViewTreeObserver().addOnWindowFocusChangeListener(focus);}
+        public void onViewDetachedFromWindow(View v){
+          v.getViewTreeObserver().removeOnWindowFocusChangeListener(focus);close();
+        }
       });
+      if(w.isAttachedToWindow())w.getViewTreeObserver().addOnWindowFocusChangeListener(focus);
     }
   }
 
-  @JavascriptInterface public boolean available(){return enabled;}
-  @JavascriptInterface public void hide(){if(enabled)web.post(this::close);}
-  @JavascriptInterface public void update(String data){
-    if(!enabled||data==null||data.length()>16384)return;
+  private void focusChanged(boolean focused){
+    if(!focused||host.isDestroyed()||!web.isAttachedToWindow())return;
+    editing=false;
+    noo.refresh(host);
+    if(!noo.available())close();
+    web.evaluateJavascript("window.srKeyChanged116?.()",null);
+  }
+  @JavascriptInterface public String keyState(){return noo==null?"unsupported":noo.state();}
+  @JavascriptInterface public boolean available(){return noo!=null&&noo.available();}
+  // No key values cross the JS interface, including when changing or deleting one.
+  @JavascriptInterface public void editKey(){
     web.post(()->{
-      if(!started||!resumed||!web.isShown()||!web.isAttachedToWindow()||host.isDestroyed()){close();return;}
+      if(noo==null||editing||!resumed||!started||!web.isShown()||!web.hasWindowFocus()
+          ||host.isFinishing()||host.isDestroyed())return;
+      close();
+      try{editing=true;noo.edit(host);}
+      catch(Exception|LinkageError ignored){
+        editing=false;
+        Toast.makeText(host,"無法開啟 Google NOO 金鑰設定",Toast.LENGTH_LONG).show();
+      }
+    });
+  }
+  @JavascriptInterface public void hide(){web.post(this::close);}
+  @JavascriptInterface public void update(String data){
+    if(!available()||data==null||data.length()>16384)return;
+    web.post(()->{
+      if(editing||!available()||!started||!resumed||!web.isShown()||!web.isAttachedToWindow()||host.isDestroyed()){close();return;}
       try{
         frame=new JSONObject(data);
         last=SystemClock.uptimeMillis();
-        if(box==null)open();
+        if(box==null){
+          if(!noo.activate(host)){failed();return;}
+          open();
+        }
         layout();
         if(map!=null)paint();
       }catch(Exception|LinkageError e){failed();}
@@ -181,6 +208,10 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
   public void onActivityCreated(Activity a,Bundle b){}
   public void onActivitySaveInstanceState(Activity a,Bundle b){}
   public void onActivityDestroyed(Activity a){
-    if(a==host){close();a.getApplication().unregisterActivityLifecycleCallbacks(this);}
+    if(a==host){
+      close();
+      if(web.isAttachedToWindow())web.getViewTreeObserver().removeOnWindowFocusChangeListener(focus);
+      a.getApplication().unregisterActivityLifecycleCallbacks(this);
+    }
   }
 }
