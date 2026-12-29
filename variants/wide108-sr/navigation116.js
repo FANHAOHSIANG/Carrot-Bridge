@@ -29,7 +29,7 @@ const receiver116=(()=>{
      }
      const options=typeof perception116==='undefined'?{}:perception116.request();
      sent=now;waiting=++serial;
-     next=now+(options.scene?135:380);
+     next=now+(options.scene?135:options.instruments?200:380);
      try{stream.send(JSON.stringify({id:waiting,op:'gps116',...options}))}catch{close(2500)}
      return
    }

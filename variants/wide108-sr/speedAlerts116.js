@@ -44,11 +44,33 @@ function rampLabel116(r,selected,details){
  const message=details?(r.wideGap?'試算速差過大':'試算 '+r.cap.toFixed(1)+' km/h'):status;
  return '入口 '+r.entryM+' m　'+message
 }
+// The live strip trusts only C4's winning PRE sample. A preview can never fill a missing field.
+function preFrame121(m){
+ const p=m?.preHud;
+ if(m?.selected!=='pre'||!p||!['amap','sr'].includes(p.source))return null;
+ const {distanceM:d,capKph:v,targetKph:k,progressPct:q}=p;
+ if(![d,v,k,q].every(Number.isInteger)||d<1||d>800||v<1||v>160||k<10||k>160||q<0||q>100)return null;
+ return [p.source==='sr'?'PRE   SR':'PRE   AMap',d+' m',q+'%',String(v),String(k)]
+}
+function preStrip121(){
+ const card=el('preHud121'),labels=['preSource121','preDist121','prePct121','preCap121','preGoal121'].map(id=>el(id));
+ const bar=el('preBar121');
+ function clear(){card.hidden=true}
+ function show(fields,cam){
+   if(!fields){clear();return}
+   fields.forEach((value,i)=>{if(labels[i].textContent!==value)labels[i].textContent=value});
+   bar.style.width=fields[2];
+   card.classList.toggle('belowCam',cam);
+   card.hidden=false
+ }
+ return {show,clear}
+}
 const speedAlerts116=(()=>{
+ const strip=preStrip121();
  const track=speedTrack116(),box=el('speedAlert116'),glow=el('speedGlow116'),info=el('cameraState116');
  let next=0,last=null;
  function stop(){
-   track.reset();box.hidden=glow.hidden=true;next=0;last=null;
+   strip.clear();track.reset();box.hidden=glow.hidden=true;next=0;last=null;
    try{window.SpeedAlert116?.listen(false)}catch{}
  }
  document.addEventListener('visibilitychange',stop);
@@ -58,6 +80,8 @@ const speedAlerts116=(()=>{
       fresh('deviceState',3000)?.started!==false&&frames.carState?.ts<=clock()&&car?.gearShifter==='drive'&&car.canValid!==false&&!car.canTimeout;
    const enabled=srPrefs.camAlert116!==false,voice=drive&&enabled&&srPrefs.voice116===true;
    if(!drive&&last)stop();
+   const live=drive?preFrame121(p?.meters):null;
+   if(!live)strip.clear();
    if(now<next&&next-now<=200)return;
    next=now+180;last=drive;
    const api=window.SpeedAlert116;let raw=[];
@@ -72,7 +96,8 @@ const speedAlerts116=(()=>{
       '。若神盾已自行播報，請關閉補播以免重複。';
    const x=p?.meters?.exitM,selected=p?.meters?.selected;
    const review=srPrefs.review116===true;
-   const pre=drive&&Number.isInteger(x)&&x>0&&x<=800?
+   strip.show(live,!!a);
+   const pre=!live&&drive&&Number.isInteger(x)&&x>0&&x<=800?
      rampLabel116(p.meters.rampPreview,selected,review)||
      '引導點 '+x+' m　'+(selected==='pre'?'PRE 已選用':selected?'PRE 未選用':'PRE 待確認'):'';
    box.hidden=!a&&!pre;glow.hidden=!a||a.m>500;

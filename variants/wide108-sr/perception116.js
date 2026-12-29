@@ -43,7 +43,8 @@ const perception116=(()=>{
    if(!forward()){packet=null;stamp=now;return {}}
    if(!packet||now<stamp||now-stamp>=800)return {};
    const p=packet,age=now-stamp;
-   const meters=age<500?p.meters:null;
+   let meters=age<500?p.meters:null;
+   if(meters?.preHud&&age>=350)meters={...meters,preHud:null};
    if(srPrefs.vision116===false||p.status!=='ok')return {meters,status:p.status,reason:p.reason};
    const fresh=(key,limit)=>Number.isFinite(p[key])&&age<Math.min(limit,p[key]);
    const list=(k,n)=>Array.isArray(p[k])?p[k].slice(0,n).filter(Array.isArray):[];

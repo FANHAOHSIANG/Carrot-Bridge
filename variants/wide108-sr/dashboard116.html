@@ -234,3 +234,28 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 <small id="detail116"></small>
 <small>青色點為可見地面，橙色格為離地物體。空白處代表資料不足。號誌未判斷適用車道。首次使用空間辨識會由 C4 下載約 36 MB 研究模型。</small>
 </section>
+
+<style>
+#preHud121{display:none;pointer-events:none}
+.drive116 #preHud121:not([hidden]){
+ position:fixed;z-index:4;left:calc(var(--dx) + var(--driveW) / 2);transform:translateX(-50%);
+ top:calc(var(--badgeTop) + var(--preTop,0px) + var(--preCam,0px));
+ width:min(300px,calc(var(--driveW) - 24px));box-sizing:border-box;
+ padding:6px 12px 5px;background:#0b1725f5;color:#f8fbff;border:1px solid #526277;border-radius:12px;
+ box-shadow:0 3px 10px #0003;display:grid;gap:2px;white-space:nowrap;
+ font:700 clamp(13px,calc(var(--driveW)*.042),17px)/1.1 system-ui;font-variant-numeric:tabular-nums
+}
+.narrow116 #preHud121{--preTop:87px}
+#preHud121.belowCam{--preCam:54px}
+#preHud121 div{display:flex;align-items:center;justify-content:space-around}
+#preSource121,#prePct121,#preGoal121{color:#ffb84d}
+#preHud121 b{font-size:1.55em}
+#preHud121 small{color:#bbcde0;font-size:.92em}
+#preHud121 .preRail121{height:5px;border-radius:4px;background:#394a5c;overflow:hidden;display:block;margin-top:2px}
+#preBar121{display:block;height:100%;border-radius:4px;background:#ffb84d}
+</style>
+<section hidden id="preHud121" aria-label="PRE 來源、出口距離、減速進度、目前上限與目標速度">
+ <div><span id="preSource121"></span><span id="preDist121"></span><span id="prePct121"></span></div>
+ <div><b id="preCap121"></b><small>›</small><b id="preGoal121"></b><small>km/h</small></div>
+ <div class="preRail121"><span id="preBar121"></span></div>
+</section>

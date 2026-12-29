@@ -52,3 +52,42 @@ for(const [decision,title] of [['checking_exit','新出口核對中'],['exit_lat
  assert(!ctx.rampLabel116(v,'road',true).includes('70.6'));
  assert(!ctx.rampLabel116(v,'road',false).includes(title));
 }
+
+// C4 owns this bar, including the percentage. Reject malformed, preview-only and losing inputs.
+const live121={source:'sr',distanceM:352,capKph:102,targetKph:60,progressPct:25};
+const badge121=(p,selected='pre')=>ctx.preFrame121({preHud:p,selected});
+assert.equal(Array.from(badge121(live121)).join('|'),'PRE   SR|352 m|25%|102|60');
+assert.equal(badge121({...live121,source:'amap'})[0],'PRE   AMap');
+assert.equal(badge121(live121,'cam'),null);
+assert.equal(ctx.preFrame121({selected:'pre',rampPreview:live121}),null);
+for(const bad of [{source:'offline'},{distanceM:0},{distanceM:801},{progressPct:101},{capKph:NaN},{targetKph:0}])
+ assert.equal(badge121({...live121,...bad}),null);
+const nodes121={};
+ctx.el=id=>nodes121[id]??={style:{},classList:{toggle(k,b){this[k]=b}}};
+const strip121=ctx.preStrip121();
+strip121.show(badge121(live121),true);
+assert.equal(nodes121.preBar121.style.width,'25%');
+assert(nodes121.preHud121.classList.belowCam&&!nodes121.preHud121.hidden);
+strip121.show(null,false);
+assert(nodes121.preHud121.hidden);
+console.log('PASS SR PRE source, cap, goal, distance, progress, loss and camera coexistence');
+
+// Exercise the actual receiver/read/tick path with the camera option off.
+const drive121={el:ctx.el,demo:false,paused:false,position107:null,window:{addEventListener(){}},document:{addEventListener(){},hidden:false},
+ srPrefs:{vision116:false,camAlert116:false},clock:()=>1000,frames:{carState:{ts:1000}},
+ fresh:k=>k==='carState'?{gearShifter:'drive',canValid:true}:null};
+vm.runInNewContext(fs.readFileSync('perception116.js','utf8')+'\n'+fs.readFileSync('speedAlerts116.js','utf8')+
+ '\nthis.accept=perception116.accept;this.tick=t=>speedAlerts116.tick(t,perception116.read(t));',drive121);
+drive121.accept({meters:{selected:'pre',preHud:live121}},1000);
+drive121.tick(1100);
+assert(!nodes121.preHud121.hidden);
+assert.equal(nodes121.preGoal121.textContent,'60');
+drive121.tick(1350);
+assert(nodes121.preHud121.hidden);
+drive121.accept({meters:{selected:'pre',preHud:{...live121,source:'amap'}}},1400);
+drive121.tick(1600);
+assert.equal(nodes121.preSource121.textContent,'PRE   AMap');
+drive121.paused=true;
+drive121.tick(1601);
+assert(nodes121.preHud121.hidden);
+console.log('PASS paired PRE in instruments-only mode, 350 ms expiry and pause');
