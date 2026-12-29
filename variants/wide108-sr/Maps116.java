@@ -25,6 +25,13 @@ final class Maps116 {
     }
     return "";
   }
+  static String shared(CharSequence data) {
+    if(data==null||data.length()>4096)return "";
+    String text=data.toString();
+    java.util.regex.Matcher links=java.util.regex.Pattern.compile("(?i)https?://").matcher(text);
+    if(links.find()&&links.find())return "";
+    return pasted(text);
+  }
   static boolean trusted(URI u) {
     if (!"https".equalsIgnoreCase(u.getScheme()) || u.getHost()==null || u.getUserInfo()!=null ||
         u.getPort()!=-1 || u.getRawPath()==null || u.toString().length()>8192) return false;

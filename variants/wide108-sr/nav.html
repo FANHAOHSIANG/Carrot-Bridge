@@ -71,7 +71,7 @@ body.park107.free #title{min-width:min(245px,36vw)}
 #actions #dest104{min-height:40px;min-width:40px}
 @media(max-width:610px){#park107{gap:4px!important}#address107{white-space:normal;overflow-wrap:anywhere;min-width:0;text-align:center;padding:5px 6px}}
 @media(max-height:380px){#panel104>.bar:first-child{position:static}#panel104{padding:9px 12px}}
-#panel104 #plan108,#panel104 #install108,#panel104 #begin108{background:#008476;color:white;font-weight:700}
+#panel104 #both122,#panel104 #plan108,#panel104 #install108,#panel104 #begin108{background:#008476;color:white;font-weight:700}
 #panel104 #route104{background:#235586}
 #panel104 #choices108 button{display:block;width:100%;margin-bottom:5px;text-align:left}
 #panel104 #choices108 button[aria-pressed=true]{background:#0b515a;box-shadow:inset 0 0 0 2px #56e4ce}
@@ -145,18 +145,19 @@ body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-wid
 <section id="panel104" aria-label="搜尋目的地" hidden>
 <div class="bar"><h3>目的地</h3><button id="close104">回地圖</button></div>
 <div class="bar"><input id="query104" aria-label="搜尋台灣地點" enterkeyhint="search" placeholder="地址、座標或 Google 地圖連結" maxlength="4096" autocomplete="off"><button class="go" id="go104">搜尋</button></div>
-<div class="bar shortcuts117"><button id="google116">另開 Google ↗</button><button id="paste116">貼上地點</button><button id="saved104">常用與最近</button></div>
+<div class="bar shortcuts117"><button id="dual122" hidden>雙導航</button><button id="google116">另開 Google ↗</button><button id="paste116">貼上地點</button><button id="saved104">常用與最近</button></div>
 <button id="original116" hidden>開啟原地點 ↗</button>
 <div id="msg104" role="status"></div>
 <div id="routeOptions121" hidden>
+<button id="send122" hidden>在右側 Google 規劃</button>
 <button id="routeMaps121">另開 Google 地圖選路 ↗</button>
-<small id="jumpNote121">會切換 App，將目的地座標交給 Google。SR 路線不會隨 Google 選路更換。</small>
+<small id="jumpNote121">雙導航只共用終點。路線、語音各自獨立，C4 仍以原設定為準。「另開」會切換 App。</small>
 </div>
 <div id="picked104" hidden>
 <h3 id="name104"></h3><small id="addr104"></small>
 <div class="bar"><button id="plan108">Valhalla 選路</button><button id="route104">高德選路</button><button id="start104">高德背景導航</button></div>
 <div id="preview108" hidden><small id="trafficHint112">路線全覽</small><canvas width="720" height="260" id="overview108"></canvas>
-<div id="choices108"></div><div class="bar"><button id="begin108">開始 Valhalla 導航</button><button id="cancel108">收起</button></div></div>
+<div id="choices108"></div><div class="bar"><button id="begin108">開始 Valhalla 導航</button><button id="both122" hidden>開始 SR 並傳終點給 Google</button><button id="cancel108">收起</button></div></div>
 <div class="bar"><button id="bookmark119">＋ 設為快捷地點</button><small id="count119"></small></div>
 <small>近似門牌與道路中段可能偏離入口，請先核對。</small><hr>
 </div>

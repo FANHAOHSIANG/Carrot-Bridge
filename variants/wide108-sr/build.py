@@ -42,6 +42,7 @@ p.write_text(s+"""
     iget-object v0, p0, Lcom/navipilot/obf/SrTw;->host:Landroid/app/Activity;
     iget-object v1, p0, Lcom/navipilot/obf/SrTw;->web:Landroid/webkit/WebView;
     invoke-static {v0, v1}, Lcom/navipilot/obf/SrNav;->bind(Landroid/app/Activity;Landroid/webkit/WebView;)V
+    invoke-static {v0, v1}, Lcom/navipilot/obf/Dual122;->bind(Landroid/app/Activity;Landroid/webkit/WebView;)V
     return-void
 .end method
 """)
@@ -53,7 +54,7 @@ with TemporaryDirectory() as tmp:
     w=Path(tmp);classes=w/'classes';dex=w/'dex';dex.mkdir()
     journal=Path("Journal111.java").read_text().replace("@SR_VERSION@",str(VERSION))
     (w/"Journal111.java").write_text(journal)
-    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','Guide120.java','RouteLink120.java','Guidance120.java','House116.java','Noo116.java','GooglePanel116.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
+    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','Dual122.java','Share122.java','Guide120.java','RouteLink120.java','Guidance120.java','House116.java','Noo116.java','GooglePanel116.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
     run(bt/'d8','--min-api','31','--lib',lib,'--output',dex,'/tmp/classes.jar',*classes.rglob('*.class'))
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble',primary,w/'bridge.dex')
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble','/tmp/dex',w/'sr.dex')
@@ -69,8 +70,8 @@ with TemporaryDirectory() as tmp:
         replace(perm.encode('utf-16le'),perm.replace('srtw103x0','srtw116x0').encode('utf-16le'))
         replace('sr103.0'.encode('utf-16le'),f'sr{VERSION}.0'.encode('utf-16le'))
         replace(struct.pack('<I',26122705),struct.pack('<I',CODE))
-        from manifest116 import with_install_permission, with_update_job, with_guidance
-        m=with_guidance(with_update_job(with_install_permission(m)))
+        from manifest116 import with_install_permission, with_update_job, with_guidance, with_share122
+        m=with_share122(with_guidance(with_update_job(with_install_permission(m))))
         assert 'com.google.android.geo.API_KEY'.encode('utf-16le') not in m
         # Keep the original shared NOO settings and its encrypted private storage.
         noo=z.read('classes5.dex')
@@ -133,6 +134,8 @@ with TemporaryDirectory() as tmp:
     assert 'android.permission.REQUEST_INSTALL_PACKAGES' in manifest
     # aapt may print a decoded name and its Raw value on the same attribute.
     # Count the service name attributes, not occurrences in the rendered line.
+    assert manifest.count('="com.navipilot.obf.Share122"') == 1
+    assert 'android.intent.action.SEND' in manifest and 'android:mimeType' in manifest and 'text/plain' in manifest
     assert manifest.count('="com.navipilot.obf.Guidance120"') == 1
     for p in ['FOREGROUND_SERVICE_LOCATION', 'ACCESS_FINE_LOCATION', 'FOREGROUND_SERVICE']:
         assert 'android.permission.'+p in manifest

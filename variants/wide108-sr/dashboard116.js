@@ -17,7 +17,14 @@ const dashboard116=(()=>{
  const text=(name,s)=>{const v=el(name);if(v.textContent!==String(s))v.textContent=s};
  const prefs=()=>{write113();shape='';nextMap=nextStatus=atMap=0};
  const mirror=()=>srPrefs.mirror116===true;
- const showMap=()=>srPrefs.map116!==false;
+ let dual=false;
+ const showMap=()=>!dual&&srPrefs.map116!==false;
+ window.srDual122=(cast,multi)=>{
+   dual=!!(cast||multi);shape='';whole=false;nextMap=atMap=0;
+   hideNative();el('dual122').textContent=dual?'右側地圖':'雙導航';
+   el('splitMaps122').hidden=dual||!window.Dual122?.open;
+   controls()
+ };
  const enabled=k=>srPrefs[k]!==false;
  function controls(){
    for(const [id,k,label] of [['toggleMap116','map116','俯瞰圖'],['notify116','notice116','通知'],
@@ -36,7 +43,7 @@ const dashboard116=(()=>{
    el('ratio116').value=ratio();text('percent116',ratio()+'%');
    divider.setAttribute('aria-valuenow',ratio());
    el('ratio116').disabled=!showMap();
-   text('detail116',el('vision116').textContent.includes('視覺未開')?'請在 C4 開啟鏡頭辨識權限，不必打開預覽。':innerWidth<820||innerHeight<310?'雙畫面適用於寬度 820、高度 310 以上的橫向螢幕。':
+   text('detail116',dual?'拖曳雙導航中線調整寬度。右側收合後會恢復 SR 俯瞰圖設定。':el('vision116').textContent.includes('視覺未開')?'請在 C4 開啟鏡頭辨識權限，不必打開預覽。':innerWidth<820||innerHeight<310?'雙畫面適用於寬度 820、高度 310 以上的橫向螢幕。':
       '拖曳分隔線調整比例。配對後開啟 SR 自動辨識，關閉後記住選擇。前鏡頭預覽獨立。')
  }
  function tray(open){
@@ -155,7 +162,7 @@ const dashboard116=(()=>{
  }
  function parkMap119(){
    const q=position107?.q;
-   if(!srPrefs.googleMap116||parkFit119||!q||!el('settings').hidden||!el('front116').hidden||
+   if(dual||!srPrefs.googleMap116||parkFit119||!q||!el('settings').hidden||!el('front116').hidden||
       !el('appNotice116').hidden||!picker.hidden||!panel.hidden||!el('panel104').hidden||
       document.hidden||demo||paused||!available())return hideNative();
    if(nativeOn&&clock()<nativeNext&&clock()>=nativeNext-300)return;
@@ -167,7 +174,7 @@ const dashboard116=(()=>{
       center:center119,zoom,x:0,y:0,w:1,h:1,lat:q.lat,lon:q.lon,bearing:bearing116(q)??0,path})
  }
  function nativeMap(pos,course,path,full,c,s){
-   if(srPrefs.googleMap116!==true||!el('front116').hidden||!el('appNotice116').hidden||!el('settings').hidden||full||!picker.hidden||!panel.hidden||!el('panel104').hidden||
+   if(dual||srPrefs.googleMap116!==true||!el('front116').hidden||!el('appNotice116').hidden||!el('settings').hidden||full||!picker.hidden||!panel.hidden||!el('panel104').hidden||
      !available()||document.hidden||demo||paused||!pos||course==null)return hideNative();
    const now=clock();
    if(nativeOn&&now>=nativeNext-300&&now<nativeNext)return;

@@ -122,3 +122,68 @@ def _add_service(blob, location):
     struct.pack_into('<II', new, 12, size + 4 + len(entry), count + 1)
     struct.pack_into('<I', new, 28, start + 4)
     return bytes(new)
+
+
+def with_share122(blob):
+    """Append one ACTION_SEND text/plain activity, keeping existing string indices."""
+    pack = struct.pack
+    def u(p):
+        return struct.unpack_from('<I', blob, p)[0]
+
+    size, count, start = u(12), u(16), u(28)
+    end = 8 + size
+    if (u(0), u(4), u(8), u(20), u(24), start, u(32), u(end)) != (
+            0x80003, len(blob), 0x1c0001, 0, 0, 28 + 4*count, 0, 0x80180):
+        raise ValueError('unknown AXML pool')
+    strings = []
+    for i in range(count):
+        pos = 8 + start + u(36 + 4*i)
+        n = struct.unpack_from('<H', blob, pos)[0]
+        strings.append(blob[pos+2:pos+2+2*n].decode('utf-16le'))
+    idx = strings.index
+    activity = 'com.navipilot.obf.Share122'
+    if activity in strings or 'mimeType' in strings:
+        raise ValueError('unexpected existing share declaration')
+    offsets, extra = bytearray(), bytearray()
+    for value in ['mimeType', 'data', 'text/plain', activity, 'SR 雙導航',
+                  'android.intent.action.SEND', 'android.intent.category.DEFAULT']:
+        if value in strings:
+            continue
+        offsets += pack('<I', size - start + len(extra))
+        extra += pack('<H', len(value)) + value.encode('utf-16le') + bytes(2)
+        strings.append(value)
+    extra += bytes(-len(extra) % 4)
+    pool = bytearray(blob[8:8+start] + offsets + blob[8+start:end] + extra)
+    struct.pack_into('<II', pool, 4, len(pool), len(strings))
+    struct.pack_into('<I', pool, 20, start + len(offsets))
+    nodes = end + u(end+4)
+    # mimeType is android.R.attr.mimeType. Pad non-resource slots with zero.
+    ids = bytearray(blob[end:nodes]) + bytes(8 + 4*idx('mimeType') - (nodes - end)) + pack('<I', 0x01010026)
+    struct.pack_into('<I', ids, 4, len(ids))
+    none = 0xffffffff
+    ns = idx('http://schemas.android.com/apk/res/android')
+
+    def element(tag, attrs=(), children=b''):
+        attrs_bin = b''
+        for key, value in attrs:
+            raw, kind, data = (none, 18, none) if value is True else (idx(value), 3, idx(value))
+            attrs_bin += pack('<IIIHBBI', ns, idx(key), raw, 8, 0, kind, data)
+        opening = pack('<HHIIIII6H', 0x102, 16, 36+len(attrs_bin), 1, none, none,
+                       idx(tag), 20, 20, len(attrs), 0, 0, 0)
+        return opening + attrs_bin + children + pack('<HHIIIII', 0x103, 16, 24, 1, none, none, idx(tag))
+
+    receiver = element('activity', [('label','SR 雙導航'), ('name',activity), ('exported',True)],
+        element('intent-filter', children=(
+            element('action',[('name','android.intent.action.SEND')]) +
+            element('category',[('name','android.intent.category.DEFAULT')]) +
+            element('data',[('mimeType','text/plain')]))))
+    at = nodes
+    while at < len(blob):
+        length = u(at+4)
+        if length < 8 or at+length > len(blob):
+            raise ValueError('invalid XML node')
+        if u(at) == 0x100103 and u(at+20) == idx('application'):
+            result = pool + ids + blob[nodes:at] + receiver + blob[at:]
+            return pack('<II', u(0), 8+len(result)) + result
+        at += length
+    raise ValueError('missing application')

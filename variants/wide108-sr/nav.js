@@ -83,6 +83,18 @@ function describe(p){
  return [p.kind,p.addr===p.name?'':p.addr,distance==null?'':distance.toFixed(1)+' km',p.lat.toFixed(5)+', '+p.lon.toFixed(5)].filter(Boolean).join(' · ')
 }
 // This never starts Google Maps as a side effect of selecting an SR result.
+const dualAvailable122=typeof window.Dual122?.open==='function';
+window.openDual122=p=>{
+ if(demo||!dualAvailable122)return show('請先退出模擬，並確認 Google 地圖已安裝');
+ if(p&&(!validPlace(p)||p.lat<21||p.lat>27||p.lon<118||p.lon>123))return show('請先核對目的地');
+ el('picker116').hidden=true;
+ if(!node('panel').hidden)node('close').click();
+ try{Dual122.open(!!p,p?.lat||0,p?.lon||0)}
+ catch(_){node('dest').click();show('無法開啟 Google 地圖，仍可使用 SR 導航')}
+};
+for(const id of ['splitMaps122','dual122','send122','both122'])el(id).hidden=!dualAvailable122;
+el('splitMaps122').onclick=el('dual122').onclick=()=>openDual122(null);
+el('send122').onclick=()=>{const p=picked||sr108.active?.dest;if(p)openDual122(p)};
 function routeOptions121(){
  const button=el('routeMaps121'),active=sr108.active?.dest;
  const block=el('routeOptions121');
@@ -106,7 +118,12 @@ function item(p,prefix='',index=-1){
  let b=document.createElement('button'),s=document.createElement('small');
  b.className='item';b.textContent=index>=0&&p.name?.startsWith('座標 · ')?quick[index].label:prefix+p.name;
  s.textContent=describe(p);b.appendChild(s);
- b.onclick=()=>choose(p);
+ b.onclick=()=>{
+   choose(p);
+   if(!demo&&(draft122===token||node('panel').classList.contains('side121'))){
+     draft122=-1;el('plan108').click()
+   }
+ };
  if(index<0){node('list').appendChild(b);return}
  const row=document.createElement('div'),edit=document.createElement('button');
  row.className='quick119';edit.textContent='編輯';edit.setAttribute('aria-label','編輯'+quick[index].label);
@@ -150,9 +167,27 @@ window.srFound=(id,list)=>{
  show(!list?'無法開啟離線索引，請檢查可用空間':list.length?(id===googleName?'依地名搜尋，請核對地址 · ':'找到 ')+list.length+' 筆候選地點':id===googleName?'已取得地址，但圖資查無相符地點。請開啟原地點，長按入口再貼上座標。':'找不到地點，請縮短關鍵字或輸入座標');
  if(list)for(let p of list)item(p)
 };
-async function search(){
+// A shared point can request choices only. It must never start navigation.
+let draft122=-1;
+function point122(p){
+ choose(p);
+ if(draft122===token&&!demo&&!paused&&!document.hidden){
+   draft122=-1;el('plan108').click()
+ }
+}
+if(dualAvailable122)setInterval(()=>{
+ if(document.hidden||paused||demo||!el('appNotice116').hidden||!el('settings').hidden||
+    !el('front116').hidden||!editor.hidden||el('begin108').disabled)return;
+ // Leave any in-progress edit alone. Closing the panel consumes the next share.
+ if(!node('panel').hidden&&(document.activeElement===node('query')||!el('preview108').hidden))return;
+ const text=window.Dual122?.pending?.();
+ if(typeof text!=='string'||text.length>4096||!text||!maps116(text))return;
+ el('picker116').hidden=true;node('dest').click();
+ node('query').value=text;search(true)
+},650);
+async function search(shared=false){
  picked=null;sr108.select(null);el('routeOptions121').hidden=true;
- let q=node('query').value.trim(),f=!demo&&(view.rest116?.point||view.fix);token++;
+ let q=node('query').value.trim(),f=!demo&&(view.rest116?.point||view.fix);token++;draft122=shared===true?token:-1;
  node('query').blur();top117();node('picked').hidden=true;node('list').textContent='';
  if(!q)return saved();
  const map=maps116(q);
@@ -160,7 +195,7 @@ async function search(){
  if(map?.query){
    q=map.query;node('query').value=q;googleName=token
  }else if(map){
-   if(map.point)return choose(map.point);
+   if(map.point)return point122(map.point);
    if(map.error)return show(map.error);
    if(!window.Places?.resolve116)return show('這台裝置暫時無法展開短網址，請直接貼上座標');
    show('正在向 Google 查詢這個短連結…');Places.resolve116(token,map.short);return
@@ -188,8 +223,8 @@ async function search(){
 window.srResolved116=(id,link)=>{
  if(id!==token||node('panel').hidden)return;
  const m=maps116(link);
- if(m?.point)return choose(m.point);
- if(m?.query){const short=original;node('query').value=link;search();mapLink(short);return}
+ if(m?.point)return point122(m.point);
+ if(m?.query){const short=original;node('query').value=link;search(draft122===token);mapLink(short);return}
  show(m?.error||'短連結無法展開，請檢查網路，或開啟原地點後複製座標。')
 };
 node('query').addEventListener('input',()=>{
@@ -211,7 +246,7 @@ window.srPaste116=(id,value)=>{
 window.srPick116=(lat,lon)=>{
  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
  node('dest').click();
- node('query').value=lat.toFixed(6)+', '+lon.toFixed(6);search()
+ node('query').value=lat.toFixed(6)+', '+lon.toFixed(6);search(true)
 };
 el('google116').onclick=()=>{
  const q=node('query').value.trim();

@@ -46,6 +46,7 @@ async def exercise(app,key):
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.on('console',lambda e: print(e.text[:160]) if e.type=='error' else None)
    await page.route('http://localhost/',lambda r:r.fulfill(content_type='text/html',body=Path('/tmp/new.html').read_text()))
+   await page.add_init_script('window.calls122=[];window.Dual122={open(...args){calls122.push(args)}}')
    await page.goto('http://localhost/')
    with zipfile.ZipFile('/tmp/counts.zip') as z:
     roads=[t for y in (1239,1240) for t in json.loads(gzip.decompress(z.read(f'assets/tw_hcop/6048_{y}.json.gz')))['r']]
@@ -103,7 +104,10 @@ async def exercise(app,key):
    await page.screenshot(path='/tmp/choices.png')
    assert await page.evaluate("el('overview108').getBoundingClientRect().right<=el('panel104').getBoundingClientRect().right")
    assert await page.locator('#choices108 button').count()>0
-   await page.click('#begin108');await page.wait_for_function('()=>!!view.nav&&!!sr108.active',timeout=18000)
+   assert await page.evaluate("!calls122.length&&!sr108.active")
+   await page.click('#both122');await page.wait_for_function('()=>!!view.nav&&!!sr108.active',timeout=18000)
+   assert await page.evaluate("JSON.stringify(calls122)===JSON.stringify([[true,sr108.active.dest.lat,sr108.active.dest.lon]])")
+   print('PASS SR122 same endpoint after offline navigation starts')
    print('guidance',await page.evaluate('[sr108.active?.path.length,view.nav,el("source").textContent]'),errors)
    assert await page.evaluate('!!sr108.active&&!!view.nav')
    live=await state('active')
@@ -114,6 +118,22 @@ async def exercise(app,key):
    await page.wait_for_function("()=>!!sr108.active?.session?.traffic?.get(clock())")
    print('PASS simulated TDX speed overlay on real Hsinchu road',await page.evaluate("el('source').textContent"))
    await page.screenshot(path='/tmp/guidance.png')
+   # A shared pin previews an alternative. Neither the old route nor its
+   # service generation may be changed by a preview or a failed link.
+   await page.evaluate('''()=>{
+     window.beforeShare=sr108.active;
+     window.inbox122=['https://maps.google.com/?q=24.806,120.976'];
+     Dual122.pending=()=>inbox122.shift()||''
+   }''')
+   await page.wait_for_selector('#choices108 button',timeout=16000)
+   assert await page.evaluate("beforeShare===sr108.active&&calls122.length===1&&el('addr104').textContent.includes('24.80600')")
+   await page.click('#close104')
+   await page.evaluate("inbox122.push('https://www.google.com/maps/@25,121,17z')")
+   await page.wait_for_function("()=>!el('panel104').hidden&&el('msg104').textContent.includes('座標')")
+   assert await page.evaluate("beforeShare===sr108.active&&el('preview108').hidden&&el('picked104').hidden")
+   assert (await state('active'))['generation']==live['generation']
+   await page.click('#close104')
+   print('PASS SR122 share preview, ambiguous centre rejected, original trip and C4 session retained')
    await page.tap('#fit116')
    assert await page.evaluate("parkFit119 && parkRoute119===sr108.active.path")
    await page.tap('#home107')

@@ -47,7 +47,9 @@ function maps116(value){
      const last=fields.at(-1)?.replace(/\+/g,' ');
      return fields.length>=2&&last?.length>=2&&lookup(last)||fail
    }
+   if(url.searchParams.has('q')&&url.searchParams.has('query'))return fail;
    for(const key of ['query','q']){
+     if(url.searchParams.getAll(key).length>1)return fail;
      const p=url.searchParams.get(key)?.replace(/^loc:\s*/i,'').match(pair);
      if(p)return pin(p[1],p[2],name)
    }

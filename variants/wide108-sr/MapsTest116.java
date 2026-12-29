@@ -16,6 +16,12 @@ public final class MapsTest116 {
     assert Maps116.pasted("not a Maps location").isEmpty();
     assert Maps116.pasted("https://maps.app.goo.gl.example.org/hello").isEmpty();
     assert Maps116.pasted(null).isEmpty();
+    String link="https://maps.app.goo.gl/n1BJsdKp9Fd8gAGt8?g_st=ic";
+    assert Maps116.shared("地點 "+link).equals(link);
+    assert Maps116.shared("25,121").equals("25,121");
+    assert Maps116.shared(link+" "+link).isEmpty();
+    assert Maps116.shared("file:///sdcard/1").isEmpty();
+    assert Maps116.shared(new String(new char[4097])).isEmpty();
     System.out.println("PASS Maps short URL host, path, protocol, userinfo, port restrictions");
   }
 }

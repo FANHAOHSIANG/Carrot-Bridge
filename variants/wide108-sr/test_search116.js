@@ -50,4 +50,6 @@ assert(parse('https://maps.google.com/?q=300新竹市東區測試里測試街12�
 assert(clean('300新竹市東區測試里測試街12巷3弄9號')==='新竹市東區測試街12巷3弄9號');
 console.log('PASS shared addresses, named directions, duplicate pins, punctuation and unresolved ID');
 assert(parse('https://maps.google.com/?destination=24,121&destination=25,121').error);
+assert(parse('https://maps.google.com/?q=24,121&q=25,121').error);
+assert(parse('https://maps.google.com/?q=24,121&query=25,121').error);
 assert(parse('https://maps.google.com/?destination=24,121&daddr=25,121').error);

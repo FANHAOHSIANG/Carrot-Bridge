@@ -321,7 +321,7 @@ const sr108=(()=>{
  }
  function select(p){
   serial++;selected=p;option=null;ui('preview').hidden=true;ui('choices').replaceChildren();
-  ui('plan').disabled=false;ui('begin').disabled=false
+  ui('plan').disabled=false;el('both122').disabled=ui('begin').disabled=false
  }
  function drawList(rows,n){
   const cv=ui('overview'),c=cv.getContext('2d'),pts=rows.flatMap(o=>o.coordinates);
@@ -381,10 +381,12 @@ const sr108=(()=>{
   let seconds=0;for(let i=r.steps.length-1;i>=0;i--){let s=r.steps[i];s.after=seconds;seconds+=s.seconds}
   return {...r,style:style||r.style||'fast',host119:ip,dest,m,index:0,progress:0,bad:0,lastTry:-Infinity,recalculating:false,key:++routeKey}
  }
- ui('begin').onclick=async()=>{
-  if(!option||!selected)return;
+ ui('begin').onclick=()=>startRoute122(false);
+ el('both122').onclick=()=>startRoute122(true);
+ async function startRoute122(dual){
+  if(!option||!selected||ui('begin').disabled)return;
   const token=++serial,dest=selected,style=option.style;
-  ui('begin').disabled=true;srNotice('正在取得完整引導…');
+  el('both122').disabled=ui('begin').disabled=true;srNotice('正在取得完整引導…');
   try{
    const start=validate(),r=await rpc('route',{...params(start,dest),style,sync:1});
    try{
@@ -395,9 +397,10 @@ const sr108=(()=>{
     active?.session?.close('end');active=next;launch120(next);
    }finally{if(active?.session!==r.session)r.session?.close('closed')}
    finish='';ui('end').hidden=false;
-   window.remember108(dest);el('close104').click();parkCache107=null;atMap=0
+   window.remember108(dest);el('close104').click();parkCache107=null;atMap=0;
+   if(dual)window.openDual122(dest)
   }catch(e){if(token===serial)srNotice(e.message)}
-  finally{ui('begin').disabled=false}
+  finally{if(token===serial)el('both122').disabled=ui('begin').disabled=false}
  };
  function end(reason='end'){
   if(active?.id120)Nav120.stop(active.id120);
