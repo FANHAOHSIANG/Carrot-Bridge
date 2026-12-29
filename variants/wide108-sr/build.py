@@ -1,5 +1,5 @@
 """Produce aligned, unsigned APKs only. Signing runs separately."""
-from version import VERSION, CODE, PACKAGE
+from version import VERSION, CODE, PACKAGE, CERT
 import re, os, hashlib, subprocess, struct
 from zipfile import ZipFile, ZIP_DEFLATED
 from pathlib import Path
@@ -17,7 +17,12 @@ def output(*cmd):return subprocess.check_output(cmd,text=True)
 primary=Path('/tmp/primary')
 pkg='com.jixiexiaoge.drivingassist.sr30'
 alt=PACKAGE
-assert 115<=VERSION<=999
+assert 116<=VERSION<=999
+assert len(alt)==len(pkg) and alt=='com.jixiexiaoge.drivingassist.srtw'
+updates=Path('Update116.java').read_text()
+assert f'PACKAGE="{alt}"' in updates and f'PIN="{CERT}"' in updates
+der=subprocess.check_output(['openssl','x509','-in','signer.pem','-outform','der'])
+assert hashlib.sha256(der).hexdigest()==CERT
 for p in (primary/'com').rglob('*.smali'):
     s=p.read_text()
     if pkg in s:p.write_text(s.replace(pkg,alt))
@@ -59,7 +64,7 @@ with TemporaryDirectory() as tmp:
         replace(pkg.encode('utf-16le'),alt.encode('utf-16le'))
         # Avoid a signature permission collision with earlier SR test packages.
         perm='com.copilottw.srtw103x0.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
-        replace(perm.encode('utf-16le'),perm.replace('srtw103x0','srtw096x0').encode('utf-16le'))
+        replace(perm.encode('utf-16le'),perm.replace('srtw103x0','srtw116x0').encode('utf-16le'))
         replace('sr103.0'.encode('utf-16le'),f'sr{VERSION}.0'.encode('utf-16le'))
         replace(struct.pack('<I',26122705),struct.pack('<I',CODE))
         from manifest116 import with_install_permission, with_update_job
@@ -112,7 +117,8 @@ with TemporaryDirectory() as tmp:
     print(info.splitlines()[0]); assert "name='"+alt+"'" in info and f"versionName='sr{VERSION}.0'" in info
     assert f"application-label:'CarrotSR{VERSION}.0'" in info
     manifest=output(bt/'aapt','dump','xmltree',apk,'AndroidManifest.xml')
-    assert perm not in manifest and 'srtw096x0' in manifest and pkg not in manifest and alt+'.fileprovider' in manifest
+    assert perm not in manifest and 'srtw116x0' in manifest and pkg not in manifest and alt+'.fileprovider' in manifest
+    assert 'com.jixiexiaoge.drivingassist.sr96' not in manifest and 'srtw096x0' not in manifest
     assert 'android.permission.REQUEST_INSTALL_PACKAGES' in manifest
     # aapt may print a decoded name and its Raw value on the same attribute.
     # Count the service name attributes, not occurrences in the rendered line.
@@ -126,6 +132,7 @@ with TemporaryDirectory() as tmp:
         assert z.testzip() is None
         for n in ('lstr.onnx','vehicle.onnx'):
             assert z.read('assets/sr106/'+n)==Path('/tmp',n).read_bytes()
+        assert CERT.encode() in z.read(add) and alt.encode() in z.read(add)
         assert b'Trips114;' in z.read(add)
         assert b'Lcom/navipilot/obf/UpdateJob116;' in z.read(add) and b'Lcom/navipilot/obf/Update116;' in z.read(add)
         assert b'Edge107;' in z.read('classes9.dex') and b'Edge107;' in z.read(add) and b'Position107;' in z.read(add)

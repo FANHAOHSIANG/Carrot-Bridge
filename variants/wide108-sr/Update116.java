@@ -27,8 +27,8 @@ import org.json.JSONObject;
 /** Automatic checks, manual signed SR installs only. Never accept a URI or a package from the page. */
 final class Update116 {
   static final String REPO="FANHAOHSIANG/Carrot-Bridge";
-  static final String PACKAGE="com.jixiexiaoge.drivingassist.sr96";
-  static final String PIN="185631bbd55754c7448c5bb748d4a4ba0d1170cc556ff3d7b0e730696638e929";
+  static final String PACKAGE="com.jixiexiaoge.drivingassist.srtw";
+  static final String PIN="f98ebf831b2e746d4ca20d911abcca85228f5c11116c394145c7e87b7c97e7cb";
   static final int BASE=26122700;
   private final Activity host;
   private final WebView web;
@@ -85,7 +85,7 @@ final class Update116 {
       String tag=release.optString("tag_name");
       if(release.optBoolean("draft",true)||!tag.matches("carrot-bridge-sr-tw-v[1-9][0-9]{2}"))continue;
       int v=Integer.parseInt(tag.substring(tag.lastIndexOf('v')+1));
-      if(v<=installed||best!=null&&best.version>=v)continue;
+      if(v<116||v<=installed||best!=null&&best.version>=v)continue;
       String filename="Carrot-Bridge-wide"+v+"-SR-TW.apk";
       String link=link(v);
       JSONArray assets=release.getJSONArray("assets");
@@ -128,7 +128,7 @@ final class Update116 {
   }
   static int installed(Context c)throws Exception{
     PackageInfo app=c.getPackageManager().getPackageInfo(c.getPackageName(),PackageManager.GET_SIGNING_CERTIFICATES);
-    if(!signed(app)||app.getLongVersionCode()<BASE+115||app.getLongVersionCode()>BASE+999)throw new SecurityException();
+    if(!signed(app)||app.getLongVersionCode()<BASE+116||app.getLongVersionCode()>BASE+999)throw new SecurityException();
     return (int)(app.getLongVersionCode()-BASE);
   }
   private void verify(File file,Offer candidate)throws Exception{
@@ -221,7 +221,7 @@ final class Update116 {
         }
         readyAt=0;ready=download(x);readyAt=SystemClock.elapsedRealtime();
         web.post(()->{if(!host.isDestroyed())web.evaluateJavascript("window.installReady116()",null);});
-      }catch(SecurityException e){result("版本、套件、檔案或 SR115 簽章驗證不符，已停止。",0);}
+      }catch(SecurityException e){result("版本、套件、檔案或 SR116 系列簽章驗證不符，已停止。",0);}
        catch(Exception e){result("無法完成更新，請檢查網路、下載管理員與儲存空間。",0);}
        finally{busy.set(false);}
     },"sr-update-check").start();
