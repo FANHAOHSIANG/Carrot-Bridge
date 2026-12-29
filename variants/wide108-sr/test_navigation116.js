@@ -121,3 +121,17 @@ console.log('PASS receiver expiry, session reset, projection, gaps, parallel jum
  for(const change of [{accuracy:30},{last:true},{ts:950},{lon:121.00021}])assert.equal(recent(a,{...p,...change},1500),null);
  assert.equal(recent(a,p,1700),null);
 }
+{
+ const hold=c.routeMemory116();
+ const at=(packet,t,extra={})=>hold.read(packet,{...fix(t),speed:0},{...nav,...extra},t,t);
+ assert(at(msg,100));
+ const shifted=line(7);
+ assert(at(shifted,280).held);
+ assert(at(shifted,2800).held);
+ assert.equal(at(shifted,3100),null,'stationary redraw cannot refresh a held route');
+ assert.equal(at(shifted,3400),null);
+ assert(hold.read(msg,fix(3800),nav,3800,3800));
+ assert.equal(at(shifted,4100,{next:'C'}),null);
+ assert(at(msg,4600));
+ assert.equal(at({...msg,navigationStatus:{...msg.navigationStatus,offRoute:true}},4800),null);
+}

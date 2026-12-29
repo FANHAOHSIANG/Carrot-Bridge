@@ -65,10 +65,13 @@ const perception116=(()=>{
    const mixed=fresh('mixedMs',350);
    const track=fresh('trackMs',350)&&['paired','handoff','conflict'].includes(p.lampTrack)?p.lampTrack:'';
    const lamps=!mixed&&track!=='conflict'&&fresh('lampMs',550)?list('lamps',12).filter(a=>a.length>=6&&Object.hasOwn(colors,a[4])):[];
+   const hints={red:'紅光',green:'綠光',leftUp:'左轉＋直行綠箭頭',mixed:'紅綠並亮'};
+   const night=!mixed&&!track&&!lamps.length&&fresh('nightMs',350)&&fresh('ttl',650)&&
+     Array.isArray(p.lenses)&&p.lenses.includes('road')&&typeof p.night116==='string'&&Object.hasOwn(hints,p.night116)?hints[p.night116]:'';
    const points=(k,on)=>on?list(k,96).filter(([z,x])=>valid(z,x)&&z<=46):[];
    const side=sideSamples(points('wideGround',wide));
    const sideCells=points('wideCells',wide);
-   return {meters,status:p.status,objects,lamps,mixed,track,bikes,side,sideCells,depth:front||wide,
+   return {meters,status:p.status,objects,lamps,mixed,track,night,bikes,side,sideCells,depth:front||wide,
      cells:points('cells',front),ground:points('ground',front),
      lenses:fresh('ttl',650)&&Array.isArray(p.lenses)?p.lenses.filter(x=>x==='wide'||x==='road'):[]}
  }
@@ -120,7 +123,11 @@ const perception116=(()=>{
        // with a radar return, while preserving a one-to-one assignment.
        const sameRay=track.radar===true&&d>=5&&dz>=0&&dz<Math.min(large?9:8,.40*z)&&
          sideways<.45&&lateral<2;
-       if(close||aligned||sameRay)pairs.push({row,track,score:Math.abs(dz)/depth+lateral+sideways})
+       // A stopped lead can have a short bumper range and a more distant
+       // projected contact. Do not add a second car on the same sightline.
+       const bumper=track.radar===true&&d<5&&Math.abs(track.vRel)<1.5&&
+         Math.abs(y)<.65&&lateral<.38&&sideways<.25&&dz>=0&&dz<3&&z<2*d;
+       if(close||aligned||sameRay||bumper)pairs.push({row,track,score:Math.abs(dz)/depth+lateral+sideways})
      }
    }
    for(const a of pairs.sort((a,b)=>a.score-b.score)){
@@ -203,13 +210,14 @@ const perception116=(()=>{
  function status(data){
    const lamps=el('signals116'),seen=(data.lamps||[]).map(x=>x[4]);
    const conflict=data.track==='conflict';
-   const signature=data.mixed?'mixed':(data.track||'')+'|'+seen.join('/');
-   lamps.hidden=!data.mixed&&!conflict&&!seen.length;
+   const signature=data.mixed?'mixed':(data.track||'')+'|'+seen.join('/')+'|'+(data.night||'');
+   lamps.hidden=!data.mixed&&!conflict&&!seen.length&&!data.night;
    if(lamps.dataset.state!==signature){
      lamps.dataset.state=signature;
      lamps.replaceChildren();
      if(data.mixed)lamps.textContent='紅綠並亮 · 車道未判定';
      else if(conflict)lamps.textContent='雙鏡燈色不一致';
+     else if(data.night&&!seen.length)lamps.textContent='疑似'+data.night+' · 車道未判定';
      else if(seen.length){
        const caption=document.createElement('small');
        caption.textContent=data.track==='paired'?'雙鏡追蹤':data.track==='handoff'?'號誌接續':'號誌';lamps.append(caption);

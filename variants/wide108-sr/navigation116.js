@@ -201,8 +201,8 @@ function routeSimilar116(a,b){
  return true
 }
 function routeMemory116(){
- let saved=null,pending=null,key=null,session=null;
- function clear(){saved=pending=key=session=null}
+ let saved=null,pending=null,key=null,session=null,stationaryChange=false;
+ function clear(){saved=pending=key=session=null;stationaryChange=false}
  function read(c,fix,nav,now,received,m){
    if(!nav||!fix||!(fix.accuracy>0&&fix.accuracy<=15)||!Number.isFinite(fix.ts)||
       now-fix.ts>2300||fix.ts>now+50||!(nav.remaining>0)){clear();return null}
@@ -259,15 +259,20 @@ function routeMemory116(){
    // No one-packet lane jump. Compare both routes in the *current* pose.
    // Repeated drawing of a single measurement must never confirm a change.
    const change=prior&&!routeSimilar116(line,prior);
+   if(!(fix.speed>=1.3)&&stationaryChange&&!prior)return null;
    if(change||strict&&(!prior||!saved.strict)){
-     if(!(fix.speed>=1.3)){pending=null;return null}
+     if(!(fix.speed>=1.3)){
+       stationaryChange=!!change;
+       pending=null;
+       return change&&saved.strict===strict?restore():null
+     }
      const check=pending&&gcj===pending.gcj&&project(pending.world,pending.strict);
      if(!check||!routeSimilar116(line,check)){
        pending=sample;return change?restore():null
      }
      if(received<=pending.at||fix.ts-pending.ts<180)return change?restore():null
    }
-   pending=null;saved=sample;
+   stationaryChange=false;pending=null;saved=sample;
    return {...line,gcj}
  }
  return {read,clear}

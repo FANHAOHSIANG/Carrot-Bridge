@@ -27,8 +27,9 @@ function poll106(){
  const d=p.data;
  if(d.seq!==seq106){
    const item=read106(d);
-   seen106=stable106(previous106,item);
-   previous106=item;seq106=d.seq;lastSeen106=clock()-p.age
+   const at=clock()-p.age;
+   seen106=d.seq>seq106&&at>lastSeen106&&at-lastSeen106<1100?stable106(previous106,item):null;
+   previous106=item;seq106=d.seq;lastSeen106=at
  }
  const b=seen106?.boxes||[],pair=seen106?.pair;
  const types=pair?.types.map(x=>x==='solid'?'實':x==='dash'?'虛':'?').join(' / ');
@@ -50,6 +51,35 @@ el('start106').onclick=()=>{
 controls106();
 setInterval(poll106,200);
 document.addEventListener('visibilitychange',poll106);
+// At a red light position.x may collapse to centimetres. A short, dim
+// guide requires both current lane estimates and three consistent frames.
+// Use the observed samples only, never extrapolate a movement command.
+let wait116=null;
+function stopGuide116(model,car,age,now){
+ const clear=()=>{wait116=null;return []};
+ if(!model||!Number.isInteger(model.frameId)||!(model.frameAge>=0&&model.frameAge<=6)||
+    !(age>=0&&age<350)||car?.gearShifter!=='drive'||car.canValid!==true||car.canTimeout||
+    !(car.vEgo>=-.03&&car.vEgo<3)||(car.vEgo>.3&&(car.leftBlinker||car.rightBlinker)))return clear();
+ const a=model.laneLines?.[1],b=model.laneLines?.[2],q=model.laneLineProbs;
+ if(!(q?.[1]>=.20&&q[2]>=.20&&a?.x&&a.y&&b?.x&&b.y))return clear();
+ const pts=[];
+ for(let i=0;i<32;i++){
+   const z=a.x[i],l=a.y[i],r=b.y[i],x=(l+r)/2;
+   if(![x,z,l,r,b.x[i]].every(Number.isFinite)||z!==b.x[i]||z<0||z>12||
+      !(r-l>2.65&&r-l<4.1&&Math.abs(x)<.72))break;
+   const prev=pts.at(-1);
+   if(prev?(z<=prev[1]||z-prev[1]>3||Math.abs(x-prev[0])>.1+.15*(z-prev[1])):z>1)break;
+   pts.push([x,z])
+ }
+ if(pts.length<4||pts.at(-1)[1]<8)return clear();
+ const id=model.frameId,prev=wait116,ts=now-age;
+ if(prev&&prev.id===id)return now-prev.ts<350&&prev.n>=3?prev.pts:[];
+ const same=prev&&id>prev.id&&ts>prev.ts&&ts-prev.ts<350&&
+    prev.pts.every(([x,z],i)=>z>8||pts[i]?.[1]===z&&Math.abs(x-pts[i][0])<.25);
+ if(Math.max(q[1],q[2])<(same&&prev.n>=3?.25:.30))return clear();
+ wait116={pts,id,ts,n:same?prev.n+1:1};
+ return wait116.n>=3?pts:[]
+}
 function scene106(m,r,camera,filtered,pred,now){
  const seen=!demo&&now-lastSeen106<1200?seen106:null;
  if(demo)camera={x:0,z:0,c:1,s:0};
@@ -59,8 +89,14 @@ function scene106(m,r,camera,filtered,pred,now){
    m.align&&Math.abs(m.align.x-r.path[0]?.[0])>3.5||!r.matched116&&r.distance>view.fix?.accuracy+2&&!sharedOffset116(r,m,view.fix,pred));
  const usable=r&&!r.cornerOnly&&(demo||(!conflict&&r.distance<10&&view.fix?.accuracy<=15&&now-view.fix.ts<2500));
  const map=usable?r.path:m.align?m.corridor||m.path:[];
- const road=road106=corridor106(filtered,lane105.info(now),map,camera,pred,seen);
+ let road=road106=corridor106(filtered,lane105.info(now),map,camera,pred,seen);
  const car=fresh('carState',650);
+ const guide=stopGuide116(!demo&&filtered&&showPrediction?currentModel():null,
+   car,now-(frames.modelV2?.changed??frames.modelV2?.ts),now);
+ if(!road?.near&&!pred.length&&guide.length){
+   const short=corridor106(null,{},map,camera,guide);
+   if(short?.near){road=road106=short;road.wait=true}
+ }
  const speed=demo?12:(car?.vEgo??view.fix?.speed??0);
  if(last106&&speed>0&&speed<70)phase106=(phase106+Math.min(.15,Math.max(0,(now-last106)*.001))*speed)%9;
  last106=now;
@@ -122,14 +158,14 @@ function scene106(m,r,camera,filtered,pred,now){
  }else{
    band(left-.22,left-.10,'#c7d4df88');band(right+.10,right+.22,'#c7d4df88')
  }
- const arc=(!conflict||!m.align&&m.reason==='路段終點')&&turnOverlay116(r,m,view.fix,now,camera,road);
+ const arc=!road.wait&&(!conflict||!m.align&&m.reason==='路段終點')&&turnOverlay116(r,m,view.fix,now,camera,road);
  const blue=arc||(usable?underlay114(map,camera,road,r.matched116):null);
  road.blue=!!blue;road.ribbon=0;
  if(blue)drawBlue114(blue.pts);
- if(showPrediction&&near&&(painted||pred.length>1)){
+ if(showPrediction&&near&&(painted||road.wait||pred.length>1)){
    // The ribbon shows C4's own corridor even when the route turns away.
    // Map confidence and map lateral offset do not govern its lifetime.
-   const limit=Math.min(end,painted?end:Math.max(0,pred[pred.length-1][1]),62);
+   const limit=Math.min(end,painted||road.wait?end:Math.max(0,pred[pred.length-1][1]),62);
    const pts=nodes.filter(p=>p.d>=0&&p.d<=limit);
    if(pts.length>=3){
      road.ribbon=pts.at(-1).d;
@@ -137,7 +173,7 @@ function scene106(m,r,camera,filtered,pred,now){
      const colors=['#73ffe5ed','#61ed90ef','#fae768ed','#ff8c51ee','#ff509ceb','#a679ffe0','#49ccff00'];
      colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
      ctx.globalAlpha=.17;band(-1.05,1.05,grad,pts);
-     ctx.globalAlpha=.98;band(-.88,.88,grad,pts)
+     ctx.globalAlpha=road.wait?.46:.98;band(-.88,.88,grad,pts)
    }
  }
  ctx.restore();

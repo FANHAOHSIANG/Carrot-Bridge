@@ -142,6 +142,29 @@ function unpack(buf){""")
     # Start after the dashboard, trip log and update callbacks have registered.
     sub('\nrequestAnimationFrame(render);\n</script>', '\n</script>')
     sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','speedAlerts116','dashboard116','updates116'])+'\nrequestAnimationFrame(render);\n</script></html>')
+    sub("folded&&road106?.painted?", "folded&&road106?.wait?'wait':folded&&road106?.painted?")
+    sub("lane:'車道示意'", "wait:'近端車道示意',lane:'車道示意'")
+    # Patch only this generated variant. 106 uses the same base detector.
+    sub('if(!labels[id]||p<.48', 'if(!Number.isInteger(id)||![l,t,r,b,p].every(Number.isFinite)||t<0||p>1||!labels[id]||p<.48')
+    sub('if(boxes.some(o=>Math.max(0,Math.min(o.r,r)', """const heavy=i=>i===2||i===5||i===7;
+   if(boxes.some(o=>(id===o.id||heavy(id)&&heavy(o.id))&&Math.max(0,Math.min(o.r,r)""")
+    sub('const boxes=b.boxes.filter(o=>a.boxes.some(p=>p.id===o.id&&Math.abs(o.x-p.x)<Math.max(25,o.w)&&Math.abs(o.b-p.b)<45));', """const used=new Set(),boxes=[];
+ for(const o of b.boxes){
+   let best=null,cost=Infinity;
+   for(const p of a.boxes){
+     if(used.has(p)||p.id!==o.id||o.area<p.area*.4||o.area>p.area*2.5)continue;
+     const x=Math.abs(o.x-p.x)/Math.max(12,Math.min(40,(o.w+p.w)*.45));
+     const y=Math.abs(o.b-p.b)/Math.max(10,Math.min(40,(o.b-o.t+p.b-p.t)*.3));
+     if(x<1&&y<1&&x+y<cost){best=p;cost=x+y}
+   }
+   if(best){used.add(best);boxes.push(o)}
+ }""")
+    # At walking speed a valid forward prediction can end short of the
+    # normal 6 m grid. Keep a short measured line, never a held trajectory.
+    sub('return out.length>=3&&pz>=5?out:[];', """const slow=car?.gearShifter==='drive'&&car.vEgo>=0&&car.vEgo<4;
+  return out.length>=3&&pz>=(slow?4:5)?out:[];""")
+    sub("for(let z=0;z<=42;z+=2)if(!add(sample(line,z),z,'path'))break",
+        "const step=line.x.at(-1)<6?1:2;for(let z=0;z<=42;z+=step)if(!add(sample(line,z),z,'path'))break")
     sub("const nav=now-autoAt<4500?auto:null,c=", "const external=now-autoAt<4500?auto:null;let nav=external;const c=")
     sub("if(fix){\n    const delta=cell?", """const guide108=sr108.tick(raw113,position107?.q||rest116?.point,now,external,fix);
   if(!guide108&&!nav&&!sr108.active)nav=c4Cue116(c||fresh('carrotNavi',2600));

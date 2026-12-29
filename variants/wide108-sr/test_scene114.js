@@ -61,3 +61,7 @@ console.log('PASS fixed bias, multi-vertex motion, true fork and behind-camera r
  assert.equal(draw({corner116:{...turn.corner116,sign:-1}}),null);
  assert.equal(draw({}, {}, {}, {...arc,nodes:arc.nodes.map(p=>({...p,src:'map'}))}),null);
 }
+{
+ const point=a=>c.underlay114([[6,0],[6+50*Math.tan(a),50]],cam,road).pts.at(-1);
+ for(let i=200;i<500;i++)assert(Math.abs(point(i/1000).x-point((i+1)/1000).x)<.15);
+}

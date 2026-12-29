@@ -134,7 +134,10 @@ function underlay114(path,camera,road,joined=false){
  const near=road.nodes.filter(p=>p.d>=0);
  const ahead=pts.find(p=>p.d>=5)||pts.at(-1);
  const angle=Math.abs(Math.atan2(ahead.x-dx,ahead.z-dz));
- const aligned=near.length>1&&road.end>=6&&angle<.38;
+ // Fade registration as headings diverge. A small heading change at the
+ // old hard cutoff could translate the entire line by several metres.
+ const weight=Math.max(0,Math.min(1,(.46-angle)/.18));
+ const aligned=!road.wait&&near.length>1&&road.end>=6&&weight>0;
  // A constant cross-track bias on parallel geometry is not a fork. Anchor
  // only when both streams agree on direction. Preserve real turns and exits.
  let limit=aligned?road.end:0,i=1;
@@ -150,12 +153,12 @@ function underlay114(path,camera,road,joined=false){
  if(aligned)for(const p of pts){
   // Translation is constant along the visible path. Tapering it off
   // would invent a bend on a straight road. All segment bearings survive.
-  p.x-=dx;p.z-=dz;
+  p.x-=dx*weight;p.z-=dz*weight;
   if(p.cx==null)continue;
-  const k=Math.max(0,Math.min(1,(limit-p.d)/8));
+  const k=weight*Math.max(0,Math.min(1,(limit-p.d)/8));
   p.x+=(p.cx-p.x)*k;p.z+=(p.cz-p.z)*k
  }
- if(Math.hypot(pts[0].x,pts[0].z)<3)pts.unshift({x:0,z:-1,d:-1});
+ if(Math.hypot(pts[0].x,pts[0].z)<.35)pts.unshift({x:0,z:-1,d:-1});
  return {pts,limit}
 }
 function drawBlue114(pts){
