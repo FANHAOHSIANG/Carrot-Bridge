@@ -47,7 +47,7 @@ test "${GITHUB_ACTIONS:-}" = true
 test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 31
 bt="$ANDROID_HOME/build-tools/35.0.0"
 lib="$ANDROID_HOME/platforms/android-35/android.jar"
-for version in 116 117 118 119 120; do
+for version in 116 117 118 119 120 121; do
   curl -fsSL --retry 4 "https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v$version/Carrot-Bridge-wide$version-SR-TW.apk" -o "/tmp/sr$version.apk"
   "$bt/apksigner" verify --min-sdk-version 31 --print-certs "/tmp/sr$version.apk" > "/tmp/sr$version.cert"
   grep -F "Signer #1 certificate SHA-256 digest: $(python3 -c 'from version import CERT; print(CERT)')" "/tmp/sr$version.cert"
@@ -57,6 +57,7 @@ echo '7855d4c7618646baf8a29a32406a685f4139d8e968c510f6c15e901acfb6b6f5  /tmp/sr1
 echo '4ea44f8b1c98a24ff36561e1598685de57cd7918d0bd47e98a579db38180ee08  /tmp/sr118.apk' | sha256sum -c -
 echo '043a1835f473825cddc6567cc56efdc0efbf75ff5afbad996d4e2ded0d1bcdba  /tmp/sr119.apk' | sha256sum -c -
 echo '0abf9fc662c4ac08e9ca8b6a22ad8ff21cd469bc8baede2618f54ce801c9fd53  /tmp/sr120.apk' | sha256sum -c -
+echo 'ad255d546d7fa0f847aed26f6f45480e5c78789e67847b7a86b81d262bf0a849  /tmp/sr121.apk' | sha256sum -c -
 mark_install() {
   adb install "/tmp/sr$1.apk"
   adb shell pm list packages --show-versioncode "$pkg" | grep -F "package:$pkg versionCode:$((26122700+$1))"
@@ -91,6 +92,10 @@ adb install -r release/Carrot-Bridge-wide*-SR-TW.apk
 check_upgrade 119
 adb uninstall "$pkg"
 mark_install 120
+adb install -r release/Carrot-Bridge-wide*-SR-TW.apk
+check_upgrade 120
+adb uninstall "$pkg"
+mark_install 121
 
 # Compile an isolated dialog host from the production updater and test sources.
 # No test package, test signing material or local URL enters the published APK.
@@ -106,13 +111,15 @@ cat > "$work/AndroidManifest.xml" <<'MANIFEST'
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
   <application android:label="SR test" android:usesCleartextTraffic="true">
+    <activity android:name="com.navipilot.obf.DualTest" android:exported="true"/>
+    <activity android:name="com.navipilot.obf.Share122" android:exported="false"/>
     <activity android:name="com.navipilot.obf.PanelTest" android:exported="true"/>
     <activity android:name="com.navipilot.obf.NavTest" android:exported="true" android:launchMode="singleTask"/>
     <service android:name="com.navipilot.obf.Guidance120" android:exported="false" android:foregroundServiceType="location"/>
   </application>
 </manifest>
 MANIFEST
-javac --release 8 -cp "$lib" -d "$work/classes" Update116.java UpdateJob116.java test_installer/{PanelTest,NavTest}.java {SrNav,Guide120,GuideTest120,Guidance120,RouteLink120,Nearby111,Pair111,Noo116,GooglePanel116,Shield116,House116,Maps116,Position107,Journal111,Trips114}.java
+javac --release 8 -cp "$lib" -d "$work/classes" Update116.java UpdateJob116.java Dual122.java Share122.java test_installer/{DualTest,PanelTest,NavTest}.java {SrNav,Guide120,GuideTest120,Guidance120,RouteLink120,Nearby111,Pair111,Noo116,GooglePanel116,Shield116,House116,Maps116,Position107,Journal111,Trips114}.java
 "$bt/d8" --min-api 31 --lib "$lib" --output "$work" "$work"/classes/com/navipilot/obf/*.class
 "$bt/aapt2" link --manifest "$work/AndroidManifest.xml" -I "$lib" -o "$work/app.apk"
 (cd "$work" && zip -q app.apk classes.dex)
@@ -131,6 +138,23 @@ adb logcat -c
 # Isolated GPS test on the disposable emulator only. Use the shipping foreground
 # service, Android Keystore and a separate fixture Activity with synthetic fixes.
 panel=org.carrotbridge.paneltest
+# Exercise the real Android window with a local projection fixture.
+adb shell wm size 1600x900
+adb shell wm density 240
+sleep 2
+adb shell am start -W -n "$panel/com.navipilot.obf.DualTest"
+for i in {1..45}; do
+  adb logcat -d -s SrDualTest AndroidRuntime > "$work/dual.log"
+  if grep -Eq 'PASS projection fixture|FATAL EXCEPTION' "$work/dual.log"; then break; fi
+  sleep 1
+done
+cat "$work/dual.log"
+grep -F 'PASS projection fixture' "$work/dual.log"
+adb shell am force-stop "$panel"
+adb shell wm size reset
+adb shell wm density reset
+sleep 2
+adb logcat -c
 adb shell pm grant "$panel" android.permission.ACCESS_COARSE_LOCATION
 adb shell pm grant "$panel" android.permission.ACCESS_FINE_LOCATION
 adb shell appops set "$panel" android:mock_location allow
@@ -201,7 +225,7 @@ for i in {1..90}; do
   if adb shell pm list packages --show-versioncode "$pkg" | grep -F "package:$pkg versionCode:$code"; then break; fi
   sleep 1
 done
-check_upgrade 120
+check_upgrade 121
 # pm can expose the new version while PackageInstaller is still finalizing
 # the replacement. Dismiss its result before starting the cold-start check.
 sleep 5
@@ -211,7 +235,9 @@ adb shell am force-stop org.carrotbridge.paneltest
 adb shell input keyevent KEYCODE_HOME
 adb shell wm dismiss-keyguard
 sleep 3
-check_upgrade 120
+check_upgrade 121
+adb shell cmd package resolve-activity --brief --user 0 -a android.intent.action.SEND -t text/plain -c android.intent.category.DEFAULT -p "$pkg" | grep -F 'com.navipilot.obf.Share122'
+echo 'PASS text/plain Android share activity resolves'
 # A launcher resolves MAIN/LAUNCHER and then starts the explicit component.
 # An implicit am start additionally requires CATEGORY_DEFAULT.
 for app in "$old" "$pkg"; do
