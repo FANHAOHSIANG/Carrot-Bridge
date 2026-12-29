@@ -44,7 +44,7 @@ const perception116=(()=>{
    if(!packet||now<stamp||now-stamp>=800)return {};
    const p=packet,age=now-stamp;
    const meters=age<500?p.meters:null;
-   if(srPrefs.vision116===false||p.status!=='ok')return {meters,status:p.status};
+   if(srPrefs.vision116===false||p.status!=='ok')return {meters,status:p.status,reason:p.reason};
    const fresh=(key,limit)=>Number.isFinite(p[key])&&age<Math.min(limit,p[key]);
    const list=(k,n)=>Array.isArray(p[k])?p[k].slice(0,n).filter(Array.isArray):[];
    const valid=(z,x)=>Number.isFinite(z)&&Number.isFinite(x)&&z>=1&&z<=65&&Math.abs(x)<=18;
@@ -237,9 +237,12 @@ const perception116=(()=>{
    const lenses=data.lenses||[];
    const car=fresh('carState',650);
    const pause=({park:'P 檔',reverse:'R 檔',neutral:'N 檔'})[car?.gearShifter];
+   const link=globalThis.Bridge111?.status?.();
+   const waiting=link==='preview'?'尚未配對 C4':link==='bad_key'?'請重新配對 C4':
+     link&&link!=='verified'?'等待 C4 配對連線':'等待鏡頭資料';
    const sensor=srPrefs.vision116===false?'辨識已關':pause?pause+' · 前方辨識暫停':
-     !car?'等待車訊':fresh('deviceState',3000)?.started===false?'辨識暫停':data.status==='disabled'?'C4 視覺未開':data.status==='unavailable'?'辨識暫停':
-     lenses.includes('road')&&lenses.includes('wide')?'雙鏡頭':lenses.includes('road')?'前鏡頭':lenses.includes('wide')?'廣角鏡頭':'等待辨識';
+     !car?'等待車訊':fresh('deviceState',3000)?.started===false?'辨識暫停':data.status==='disabled'?(data.reason==='offroad'?'C4 尚未行駛':'C4 視覺未開'):data.status==='unavailable'?'鏡頭資料暫不可用':
+     lenses.includes('road')&&lenses.includes('wide')?'雙鏡頭':lenses.includes('road')?'前鏡頭':lenses.includes('wide')?'廣角鏡頭':waiting;
    const text=sensor+(lenses.length?' · '+data.objects.length+' 個物件':'')+
      ((data.side?.length||data.sideCells?.length)?' · 廣角取樣':(data.ground?.length||data.cells?.length)?' · 路面取樣':'');
    const badge=el('vision116');

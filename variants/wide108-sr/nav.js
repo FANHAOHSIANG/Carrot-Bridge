@@ -96,6 +96,23 @@ window.srResolved116=(id,link)=>{
 node('query').addEventListener('input',()=>{
  token++;picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();show('')
 });
+el('paste116').onclick=()=>{
+ if(!window.Places?.paste116){node('query').focus();return show('請長按搜尋欄貼上連結或座標')}
+ picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();
+ Places.paste116(++token)
+};
+window.srPaste116=(id,value)=>{
+ if(id!==token||node('panel').hidden)return;
+ const m=typeof value==='string'&&value.length<=4096&&maps116(value);
+ if(!m||m.error)return show(m?.error||'請先複製 Google 地圖地點分享連結或座標');
+ node('query').value=value;
+ search()
+};
+window.srPick116=(lat,lon)=>{
+ if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+ node('dest').click();
+ node('query').value=lat.toFixed(6)+', '+lon.toFixed(6);search()
+};
 el('google116').onclick=()=>{
  const q=node('query').value.trim();
  if(maps116(q))return search();

@@ -1,0 +1,186 @@
+package com.navipilot.obf;
+
+import android.app.Activity;
+import android.app.Application;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import org.json.*;
+import java.lang.reflect.*;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Optional MapView in the existing Android window. The pinned base already
+ * has the Google Maps SDK. Never send a key, destination or HTML to a WebView
+ * from Maps. A user pick returns just the selected latitude and longitude. */
+public final class GooglePanel116 implements Application.ActivityLifecycleCallbacks {
+  private static final String PREFIX="com.google.android.gms.maps.";
+  private final Activity host;
+  private final WebView web;
+  private final boolean enabled;
+  private boolean resumed=true, started=true, running, ready;
+  private long last, serial;
+  private FrameLayout box;
+  private View mapView;
+  private Object map, line;
+  private JSONObject frame;
+
+  GooglePanel116(Activity a,WebView w){
+    host=a;web=w;
+    boolean ok=false;
+    try{
+      Bundle meta=a.getPackageManager().getApplicationInfo(a.getPackageName(),PackageManager.GET_META_DATA).metaData;
+      String key=meta==null?null:meta.getString("com.google.android.geo.API_KEY");
+      ok=key!=null&&key.length()>=30&&type("MapView")!=null;
+    }catch(Exception|LinkageError ignored){}
+    enabled=ok;
+    if(enabled){
+      a.getApplication().registerActivityLifecycleCallbacks(this);
+      w.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+        public void onViewAttachedToWindow(View v){}
+        public void onViewDetachedFromWindow(View v){close();}
+      });
+    }
+  }
+
+  @JavascriptInterface public boolean available(){return enabled;}
+  @JavascriptInterface public void hide(){if(enabled)web.post(this::close);}
+  @JavascriptInterface public void update(String data){
+    if(!enabled||data==null||data.length()>16384)return;
+    web.post(()->{
+      if(!started||!resumed||!web.isShown()||!web.isAttachedToWindow()||host.isDestroyed()){close();return;}
+      try{
+        frame=new JSONObject(data);
+        last=SystemClock.uptimeMillis();
+        if(box==null)open();
+        layout();
+        if(map!=null)paint();
+      }catch(Exception|LinkageError e){failed();}
+    });
+  }
+
+  private static Class<?> type(String name)throws Exception{return Class.forName(PREFIX+name);}
+  private static Object call(Object o,String name,Class<?> arg,Object value)throws Exception{
+    return o.getClass().getMethod(name,arg).invoke(o,value);
+  }
+  private static Object call(Object o,String name)throws Exception{return o.getClass().getMethod(name).invoke(o);}
+  interface Listener {void receive(Object value)throws Exception;}
+  private void listen(Object target,String method,String kind,Listener handler)throws Exception{
+    Class<?> listener=type(kind);
+    final long id=serial;
+    Object proxy=Proxy.newProxyInstance(listener.getClassLoader(),new Class<?>[]{listener},(o,m,args)->{
+      if(m.getDeclaringClass()==Object.class){
+        if("hashCode".equals(m.getName()))return System.identityHashCode(o);
+        if("equals".equals(m.getName()))return o==args[0];
+        return kind;
+      }
+      try{
+        if(id==serial&&box!=null)handler.receive(args==null?null:args[0]);
+      }catch(Exception|LinkageError e){failed();}
+      return null;
+    });
+    call(target,method,listener,proxy);
+  }
+  private final Runnable watchdog=new Runnable(){
+    public void run(){
+      if(box==null)return;
+      if(!web.isShown()||SystemClock.uptimeMillis()-last>1400){close();return;}
+      web.postDelayed(this,600);
+    }
+  };
+  private void open()throws Exception{
+    final long id=++serial;
+    box=new FrameLayout(host);
+    mapView=(View)type("MapView").getConstructor(Context.class).newInstance(host);
+    box.addView(mapView,new FrameLayout.LayoutParams(-1,-1));
+    // Leave all attribution and controls unobscured. Load behind the local map.
+    box.setAlpha(0);
+    ((ViewGroup)host.findViewById(android.R.id.content)).addView(box,new FrameLayout.LayoutParams(1,1));
+    call(mapView,"onCreate",Bundle.class,null);
+    call(mapView,"onStart");call(mapView,"onResume");running=true;
+    listen(mapView,"getMapAsync","OnMapReadyCallback",g->{
+      map=g;
+      Object settings=call(g,"getUiSettings");
+      for(String name:new String[]{"setAllGesturesEnabled","setMapToolbarEnabled","setCompassEnabled"})
+        call(settings,name,boolean.class,false);
+      listen(g,"setOnMapLongClickListener","GoogleMap$OnMapLongClickListener",this::pick);
+      listen(g,"setOnPoiClickListener","GoogleMap$OnPoiClickListener",p->pick(p.getClass().getField("latLng").get(p)));
+      listen(g,"setOnMapLoadedCallback","GoogleMap$OnMapLoadedCallback",x->{ready=true;box.setAlpha(1);});
+      Object options=type("model.PolylineOptions").getConstructor().newInstance();
+      call(options,"color",int.class,0xff007bf5);
+      call(options,"width",float.class,5f*web.getResources().getDisplayMetrics().density);
+      line=call(g,"addPolyline",type("model.PolylineOptions"),options);
+      paint();
+    });
+    web.postDelayed(()->{if(serial==id&&!ready)failed();},12000);
+    web.postDelayed(watchdog,600);
+  }
+  private void layout()throws Exception{
+    int w=web.getWidth(),h=web.getHeight();
+    int x=(int)Math.round(frame.getDouble("x")*w), y=(int)Math.round(frame.getDouble("y")*h);
+    int a=(int)Math.round(frame.getDouble("w")*w), b=(int)Math.round(frame.getDouble("h")*h);
+    if(x<0||y<0||x+a>w+1||y+b>h+1||a<100||b<96||a>w*.51)throw new IllegalArgumentException();
+    int[] pos=new int[2],root=new int[2];
+    web.getLocationInWindow(pos);host.findViewById(android.R.id.content).getLocationInWindow(root);
+    FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)box.getLayoutParams();
+    int left=pos[0]-root[0]+x,top=pos[1]-root[1]+y;
+    if(p.leftMargin!=left||p.topMargin!=top||p.width!=a||p.height!=b){
+      p.gravity=Gravity.TOP|Gravity.LEFT;p.width=a;p.height=b;p.leftMargin=left;p.topMargin=top;box.setLayoutParams(p);
+    }
+  }
+  private static Object point(double lat,double lon)throws Exception{
+    if(!(lat>=21&&lat<=27&&lon>=118&&lon<=123))throw new IllegalArgumentException();
+    return type("model.LatLng").getConstructor(double.class,double.class).newInstance(lat,lon);
+  }
+  private void paint()throws Exception{
+    Object center=point(frame.getDouble("lat"),frame.getDouble("lon"));
+    Object camera=type("model.CameraPosition").getConstructor(type("model.LatLng"),float.class,float.class,float.class)
+        .newInstance(center,16.7f,0f,(float)frame.getDouble("bearing"));
+    Object update=type("CameraUpdateFactory").getMethod("newCameraPosition",camera.getClass()).invoke(null,camera);
+    call(map,"moveCamera",type("CameraUpdate"),update);
+    JSONArray path=frame.getJSONArray("path");
+    List<Object> points=new ArrayList<>();
+    for(int i=0;i<Math.min(path.length(),100);i++){
+      JSONArray p=path.getJSONArray(i);points.add(point(p.getDouble(0),p.getDouble(1)));
+    }
+    call(line,"setPoints",List.class,points);
+    if(box.getChildCount()==1){
+      TextView pin=new TextView(host);pin.setGravity(Gravity.CENTER);pin.setText("▲");
+      pin.setTextColor(0xff0074dc);pin.setShadowLayer(5,0,0,0xffffffff);pin.setTextSize(25);
+      box.addView(pin,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
+    }
+  }
+  private void pick(Object pos)throws Exception{
+    if(!ready||!web.isShown())return;
+    double lat=pos.getClass().getField("latitude").getDouble(pos),lon=pos.getClass().getField("longitude").getDouble(pos);
+    if(!Double.isFinite(lat)||!Double.isFinite(lon))return;
+    close();
+    web.evaluateJavascript("srPick116("+lat+","+lon+")",null);
+  }
+  private void failed(){
+    close();
+    if(web.isAttachedToWindow())web.evaluateJavascript("srMapFailed116()",null);
+  }
+  private void close(){
+    ++serial;web.removeCallbacks(watchdog);
+    if(mapView!=null){
+      if(running)for(String op:new String[]{"onPause","onStop"})try{call(mapView,op);}catch(Exception|LinkageError ignored){}
+      try{call(mapView,"onDestroy");}catch(Exception|LinkageError ignored){}
+    }
+    if(box!=null&&box.getParent() instanceof ViewGroup)((ViewGroup)box.getParent()).removeView(box);
+    box=null;mapView=null;map=null;line=null;frame=null;running=ready=false;
+  }
+  public void onActivityStarted(Activity a){if(a==host)started=true;}
+  public void onActivityResumed(Activity a){if(a==host)resumed=true;}
+  public void onActivityPaused(Activity a){if(a==host){resumed=false;close();}}
+  public void onActivityStopped(Activity a){if(a==host){started=false;close();}}
+  public void onActivityCreated(Activity a,Bundle b){}
+  public void onActivitySaveInstanceState(Activity a,Bundle b){}
+  public void onActivityDestroyed(Activity a){
+    if(a==host){close();a.getApplication().unregisterActivityLifecycleCallbacks(this);}
+  }
+}

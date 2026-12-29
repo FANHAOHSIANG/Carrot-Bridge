@@ -11,6 +11,11 @@ public final class MapsTest116 {
       assert !Maps116.trusted(URI.create(link));
       assert "".equals(Maps116.expand(link));
     }
+    assert "24.81,121.04".equals(Maps116.pasted(" 24.81，121.04 "));
+    assert "https://maps.app.goo.gl/aZx7Yt".equals(Maps116.pasted("地點 https://maps.app.goo.gl/aZx7Yt 更多"));
+    assert Maps116.pasted("not a Maps location").isEmpty();
+    assert Maps116.pasted("https://maps.app.goo.gl.example.org/hello").isEmpty();
+    assert Maps116.pasted(null).isEmpty();
     System.out.println("PASS Maps short URL host, path, protocol, userinfo, port restrictions");
   }
 }

@@ -208,7 +208,7 @@ function unpack(buf){""")
     sub('speed?.155:.4','speed?.093:.4')
     # The two views have independent projections. The parked map stays full width.
     sub('<button id="frontButton116"', '<button id="tray116" aria-expanded="false">版面</button><button id="frontButton116"')
-    sub('<span id="gear">', '<span id="cruise116">定速<b id="set116">—</b></span><span id="gear">')
+    sub('<span id="gear">', '<span id="cruise116">定速<b id="set116">—</b></span><span id="mode116" title="C4 橫向控制來源" hidden></span><span id="gear">')
     sub('<small>km/h</small></div>', '<small>km/h</small><div id="range116">前車 <b id="lead116">—</b> 跟車 <b id="gap116">—</b></div></div>')
     sub('<small id="remainTime">','<small>行程時間</small><span id="time116">—</span></div><div><small id="remainTime">')
     sub('  if(W!==innerWidth||H!==innerHeight', """  const gearSample116=fresh('carState',800);
@@ -235,6 +235,8 @@ function unpack(buf){""")
   if(ego)perception116.lights(fresh('carState',420));""")
     sub(f'SR {VERSION} · ©', f'SR {VERSION} 測試 · ©')
     sub('view={fix,m,r,nav};','view={fix,m,r,nav,rest116};')
+    # Omit whole-line JS comments from the embedded asset, keeping line breaks.
+    s=re.sub(r'(?m)^[ \t]*//[^\n]*$', '', s)
     Path('/tmp/new.html').write_text(s)
     return s
 if __name__=='__main__':patch()

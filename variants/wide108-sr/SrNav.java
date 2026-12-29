@@ -28,7 +28,7 @@ public final class SrNav {
   private SrNav(Activity a,WebView w){
     host=a;web=w;new Shield116(w);updates=new Update116(a,w);prefs=a.getSharedPreferences("nav104",0);
   }
-  public static void bind(Activity a,WebView w){w.addJavascriptInterface(new Nearby111(a),"Bridge111");w.addJavascriptInterface(new SrNav(a,w),"Places");w.addJavascriptInterface(new SrVision(w),"Vision");w.addJavascriptInterface(new Position107(a,w),"Position107");}
+  public static void bind(Activity a,WebView w){w.addJavascriptInterface(new GooglePanel116(a,w),"GooglePanel116");w.addJavascriptInterface(new Nearby111(a),"Bridge111");w.addJavascriptInterface(new SrNav(a,w),"Places");w.addJavascriptInterface(new SrVision(w),"Vision");w.addJavascriptInterface(new Position107(a,w),"Position107");}
   @JavascriptInterface public String load(){return prefs.getString("prefs","{}");}
   @JavascriptInterface public void save(String json){
     if(json!=null&&json.length()<32768)prefs.edit().putString("prefs",json).apply();
@@ -91,6 +91,23 @@ public final class SrNav {
         report("srResolved116("+id+","+JSONObject.quote(resolved)+")");
       }finally{resolving.set(false);}
     },"sr-maps-link").start();
+  }
+  // Explicit paste only. Never read the clipboard on resume or in the background.
+  @JavascriptInterface public void paste116(int request){
+    host.runOnUiThread(()->{
+      String value="";
+      try{
+        if(web.isShown()&&web.hasWindowFocus()){
+          ClipboardManager manager=(ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE);
+          ClipData clip=manager.getPrimaryClip();
+          if(clip!=null&&clip.getItemCount()>0){
+            CharSequence raw=clip.getItemAt(0).getText();
+            value=Maps116.pasted(raw);
+          }
+        }
+      }catch(RuntimeException ignored){}
+      report("srPaste116("+request+","+JSONObject.quote(value)+")");
+    });
   }
   @JavascriptInterface public void google116(String text){
     if(text==null||text.length()>80)return;

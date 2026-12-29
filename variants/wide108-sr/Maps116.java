@@ -6,6 +6,18 @@ import javax.net.ssl.HttpsURLConnection;
 // Resolve Google Maps short URLs on an explicit search only. Read the location
 // header, never page content, never a generic redirect or a WebView navigation.
 final class Maps116 {
+  // Only hand a recognized Maps URL or coordinate pair to the SR page.
+  static String pasted(CharSequence text) {
+    if(text==null||text.length()>4096)return "";
+    String value=java.text.Normalizer.normalize(text.toString(),java.text.Normalizer.Form.NFKC).trim();
+    if(value.matches("[0-9]{1,3}(?:\\.[0-9]+)?[ ,]+[0-9]{1,3}(?:\\.[0-9]+)?"))return value;
+    java.util.regex.Matcher m=java.util.regex.Pattern.compile("https://[^\\s<>「」]+",java.util.regex.Pattern.CASE_INSENSITIVE).matcher(value);
+    while(m.find()){
+      String url=m.group();
+      try{if(trusted(URI.create(url)))return url;}catch(IllegalArgumentException ignored){}
+    }
+    return "";
+  }
   static boolean trusted(URI u) {
     if (!"https".equalsIgnoreCase(u.getScheme()) || u.getHost()==null || u.getUserInfo()!=null ||
         u.getPort()!=-1 || u.getRawPath()==null || u.toString().length()>8192) return false;

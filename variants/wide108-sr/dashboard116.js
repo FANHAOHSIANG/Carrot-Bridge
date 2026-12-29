@@ -27,7 +27,7 @@ const dashboard116=(()=>{
    el('ratio116').value=ratio();text('percent116',ratio()+'%');
    divider.setAttribute('aria-valuenow',ratio());
    el('ratio116').disabled=!showMap();
-   text('detail116',el('vision116').textContent.includes('視覺未開')?'請先在 C4 座艙的鏡頭頁開啟視覺權限，之後不必開啟預覽。':innerWidth<820||innerHeight<310?'雙畫面適用於寬度 820、高度 310 以上的橫向螢幕。':
+   text('detail116',el('vision116').textContent.includes('視覺未開')?'請在 C4 開啟鏡頭辨識權限，不必打開預覽。':innerWidth<820||innerHeight<310?'雙畫面適用於寬度 820、高度 310 以上的橫向螢幕。':
       '拖曳分隔線調整比例。配對後進入行駛畫面自動辨識，前鏡頭預覽獨立開關。')
  }
  function tray(open){
@@ -48,6 +48,56 @@ const dashboard116=(()=>{
  el('tray116').onclick=()=>tray(panel.hidden);el('done116').onclick=()=>tray(false);
  document.addEventListener('pointerdown',e=>{if(!panel.contains(e.target)&&!el('tray116').contains(e.target))tray(false)});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')tray(false)});
+ const picker=el('picker116');
+ let nativeOn=false,nativeNext=0;
+ const available=()=>!!window.GooglePanel116?.available?.();
+ function hideNative(){
+   if(nativeOn)window.GooglePanel116?.hide();
+   body.classList.remove('native116');nativeOn=false;nativeNext=0
+ }
+ function chooseSource(){
+   hideNative();
+   const ready=available(),google=ready&&srPrefs.googleMap116===true;
+   el('embedded116').disabled=!ready;
+   el('embedded116').setAttribute('aria-pressed',String(google));
+   el('localMap116').setAttribute('aria-pressed',String(!google));
+   text('providerNote116',(ready?'Google 內嵌地圖會連線並使用目前位置。點選地標或長按選點，路線全覽使用離線圖。':'尚未設定 Google 授權，可先用下方的地圖搜尋。'));
+   picker.hidden=false
+ }
+ function provider(value){
+   srPrefs.googleMap116=value;whole=false;picker.hidden=true;hideNative();prefs()
+ }
+ window.srMapFailed116=()=>{provider(false);notify('Google 地圖無法載入，已切回離線圖',clock())};
+ el('source116').onclick=()=>chooseSource();
+ el('embedded116').onclick=()=>{if(available())provider(true)};
+ el('localMap116').onclick=()=>provider(false);
+ el('closePicker116').onclick=()=>picker.hidden=true;
+ picker.onclick=e=>{if(e.target===picker)picker.hidden=true};
+ for(const [key,id] of [['openGoogle116','google116'],['import116','paste116']]){
+   el(key).onclick=()=>{
+     picker.hidden=true;el('dest104').click();
+     if(id==='google116')el('query104').value='';
+     el(id).click()
+   }
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)hideNative()});
+ function nativeMap(pos,course,path,full,c,s){
+   if(srPrefs.googleMap116!==true||!el('front116').hidden||!el('appNotice116').hidden||full||!picker.hidden||!panel.hidden||!el('panel104').hidden||
+     !available()||document.hidden||demo||paused||!pos||course==null)return hideNative();
+   const now=clock();
+   if(nativeOn&&now>=nativeNext-300&&now<nativeNext)return;
+   const b=bird.getBoundingClientRect(),y=Math.max(8,el('title').getBoundingClientRect().bottom+4);
+   const h=el('navControls116').getBoundingClientRect().top-y-6;
+   if(h<106||b.width<176)return hideNative();
+   const line=[],mx=111320*Math.cos(pos.lat*rad);
+   for(const [x,z] of path){
+     if(line.length>=100||Math.hypot(x,z)>1800)break;
+     line.push([pos.lat+(z*c-x*s)/110900,pos.lon+(x*c+z*s)/mx])
+   }
+   body.classList.add('native116');nativeOn=true;nativeNext=now+300;
+   GooglePanel116.update(JSON.stringify({x:(b.x+8)/innerWidth,y:y/innerHeight,w:(b.width-16)/innerWidth,
+     h:h/innerHeight,lat:pos.lat,lon:pos.lon,bearing:course,path:line}))
+ }
  el('hide116').onclick=()=>el('toggleMap116').click();
  el('fit116').onclick=()=>{whole=!whole;nextMap=0};
  function resize(val){
@@ -93,6 +143,8 @@ const dashboard116=(()=>{
    const k=[width,innerHeight,split,drive,mirror(),light].join('/');
    if(k!==shape){
      shape=k;nextMap=nextStatus=0;
+     hideNative();
+     if(!drive||!split)picker.hidden=true;
      body.classList.toggle('drive116',drive);
      body.classList.toggle('split116',!!split);
      body.classList.toggle('narrow116',width<790);
@@ -119,6 +171,12 @@ const dashboard116=(()=>{
    const sign=p.meters?p.meters.limit:s?.roadLimitValid?s.roadLimitKph:null;
    const limit=Number.isFinite(sign)&&sign>=10&&sign<=200?Math.round(sign):null;
    el('limit').hidden=!limit;text('limit',limit||'');
+   const source=car&&car.canValid!==false&&!car.canTimeout&&p.meters?.steer;
+   const mode=({model:'MODEL',lane:'LANE',parallax:'PARALLAX',centering:'置中',off:'待命'})[source];
+   const known=typeof mode==='string';
+   el('mode116').hidden=!known;
+   el('mode116').dataset.idle=source==='off'?'1':'0';
+   text('mode116',known?mode:'');
    const setting=p.meters?p.meters.set:car?.vCruiseCluster;
    const good=car&&setting>0&&setting<255;
    text('set116',good?Math.round(setting):'—');
@@ -175,6 +233,7 @@ const dashboard116=(()=>{
    el('fit116').hidden=!routed;
    const course=bearing116(pos);
    if(!pos||course==null){
+     hideNative();
      m.fillStyle=color('#446078','#cee3f8');m.fillText('等待行進方向與定位',w/2,h/2);return
    }
    const a=course*rad,c=Math.cos(a),s=Math.sin(a);
@@ -192,6 +251,7 @@ const dashboard116=(()=>{
      }else for(const [x,z] of view.r.path)path.push([x,z]) // already in vehicle coordinates
    }
    const full=whole&&path.length>1;
+   nativeMap(pos,course,path,full,c,s);
    text('fit116',full?'回到位置':active?'路線全覽':'前方路線');
    let u=w/2,v=h*.61,k=Math.min(w/240,h/310);
    if(full){

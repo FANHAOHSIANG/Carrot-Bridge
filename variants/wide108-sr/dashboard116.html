@@ -41,11 +41,20 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 .drive116 #speedBox>div:first-child{display:flex;align-items:center;gap:9px}
 .drive116 #gear{font-size:16px;margin:0;color:var(--muted)}
 
-.drive116 #speed{font-size:clamp(48px,12vh,78px);font-variant-numeric:tabular-nums;line-height:1.13}
+.drive116 #speed{font-size:clamp(60px,17vh,110px);letter-spacing:-.035em;font-variant-numeric:tabular-nums;line-height:1.04}
 .drive116 #limit{min-width:41px;height:41px;font:bold 18px system-ui;margin:0;border-width:4px;padding:0 2px}
 #limit[hidden]{display:none!important}
 #cruise116{display:flex;flex-direction:column;font-size:12px;color:var(--muted);font-weight:500;line-height:1.1}
 #cruise116 b{font-size:21px;color:var(--ink)}
+#mode116:not([hidden]){margin-left:auto;border-radius:7px;padding:4px 7px;background:#148b9426;color:#05646b;font:750 13px system-ui;letter-spacing:.03em}
+.night #mode116:not([hidden]){color:#71f5e0;border:1px solid #55eace40}
+#mode116[data-idle="1"]:not([hidden]){color:var(--muted);background:#7893a31c;border-color:transparent}
+.drive116 #speedBox small{font-size:13px;margin-left:6px}
+.drive116 #speedBox{white-space:nowrap}
+@media(max-height:400px),(max-width:960px){
+ .drive116 #speedBox>div:first-child{gap:6px}
+ #mode116:not([hidden]){font-size:11px;padding:3px 5px}
+}
 #cruise116.active b{color:#06947a}
 .night #cruise116.active b{color:#40f8c5}
 #range116{display:flex;font:500 13px system-ui;gap:9px;color:var(--muted);align-items:center}
@@ -94,7 +103,7 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
  .drive116 #zoom{grid-template-columns:auto auto}.drive116 #forecast{top:34%;font-size:12px}
  .drive116 #badge105{top:54%;font-size:11px}
  .drive116 #laneBar{top:43%}
- .drive116 #speed{font-size:44px}
+ .drive116 #speed{font-size:clamp(54px,16vh,77px)}
 }
 @media(max-width:960px){
  .drive116 #actions{gap:4px}.drive116 #actions button{font-size:12px;padding:4px 6px}
@@ -114,7 +123,7 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
  .drive116 #zoom button{min-height:34px;width:39px;padding:3px}
 }
 @media(max-height:375px){
- .drive116 #speedBox{padding:4px 9px}.drive116 #speed{font-size:36px}.drive116 #forecast{top:37%}
+ .drive116 #speedBox{padding:4px 9px}.drive116 #speed{font-size:48px}.drive116 #forecast{top:37%}
  .drive116 #vision116,.drive116 #signals116:not([hidden]){font-size:11px}
  .drive116 #signals116:not([hidden]){padding:5px 7px;min-height:30px}
  .drive116 #laneBar{top:49%}.drive116 #badge105{top:59%}
@@ -167,9 +176,32 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 <div id="speedAlert116" hidden></div><div id="speedGlow116" hidden></div>
 <div id="bsmL116" class="bsm116" aria-hidden="true"></div>
 <div id="bsmR116" class="bsm116" aria-hidden="true"></div>
+<style>
+#picker116{position:fixed;z-index:50;inset:0;display:grid;place-items:center;background:#010a1477}
+#picker116[hidden]{display:none}
+#picker116 section{background:#10253a;color:#f2f7fa;border:1px solid #415e72;border-radius:20px;padding:16px;width:min(460px,85vw);max-height:82vh;overflow:auto;box-shadow:0 8px 40px #0005}
+.drive116.native116 #tire{left:calc(var(--dx) + var(--side));right:auto;bottom:calc(var(--bottom) + 83px)}
+.drive116.native116.mirror116 #tire{left:auto;right:var(--side)}
+#picker116 h3{margin:2px 0 13px;font-size:19px}
+#picker116 button{padding:12px;border-radius:11px;border:1px solid #345068;background:#1d394e;color:white;font:600 15px system-ui;min-height:44px}
+#picker116 button[aria-pressed=true]{border-color:#53e8cc;background:#115650}
+#picker116 button:disabled{color:#a7bbcb;background:#1a3043}
+#picker116 div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#picker116 p{font-size:14px;line-height:1.5;color:#c4dae9;margin:12px 2px}
+#closePicker116{float:right}
+@media(max-width:960px){.drive116 #navControls116{gap:4px}.drive116 #navControls116 button{padding:8px 5px;font-size:12px;min-width:36px}}
+</style>
+<div id="picker116" role="dialog" aria-label="地圖與目的地" hidden><section>
+<h3>地圖與目的地</h3>
+<div><button id="localMap116">SR 離線地圖</button><button id="embedded116">Google 內嵌地圖</button></div>
+<p id="providerNote116"></p>
+<div><button id="openGoogle116">Google 地圖搜尋 ↗</button><button id="import116">貼上地點</button></div>
+<p>複製 Google 地圖的分享連結或座標，再貼回 SR。確認目的地後，由 SR 規劃路線。</p>
+<button id="closePicker116">關閉</button>
+</section></div>
 <canvas id="map116" aria-label="車頭朝上路線圖"></canvas>
 <div id="divider116" role="slider" aria-label="俯瞰圖寬度" aria-valuemin="25" aria-valuemax="50" tabindex="0"><span>Ⅱ</span></div>
-<div id="navControls116"><button id="fit116">路線全覽</button><button id="hide116" aria-label="關閉俯瞰圖">×</button></div>
+<div id="navControls116"><button id="source116" aria-label="選擇地圖或匯入地點">圖源</button><button id="fit116">路線全覽</button><button id="hide116" aria-label="關閉俯瞰圖">×</button></div>
 <div id="vision116">等待辨識</div><div id="signals116" aria-live="off" hidden></div>
 <button id="toast116" aria-label="收起通知" hidden></button>
 <section id="drivePanel116" aria-label="行駛顯示" hidden>
