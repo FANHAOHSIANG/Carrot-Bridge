@@ -121,7 +121,10 @@ public final class Guidance120 extends Service implements LocationListener {
         main.post(()->{
           Trip old=current;
           if(old!=null)clear(host,old,"replaced");
-          if(!Update116.foreground(host,web)||
+          // In split screen a visible SR WebView can lack focus while Maps owns the keyboard.
+          boolean visibleSplit=host.isInMultiWindowMode()&&!host.isDestroyed()&&!host.isFinishing()&&
+            web.isAttachedToWindow()&&web.isShown()&&web.getWindowVisibility()==android.view.View.VISIBLE;
+          if((!Update116.foreground(host,web)&&!visibleSplit)||
               (host.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED&&
                host.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED)||
               !host.getSystemService(LocationManager.class).isLocationEnabled()){
@@ -323,11 +326,20 @@ public final class Guidance120 extends Service implements LocationListener {
       JSONObject args=new JSONObject().put("op","route").put("style",old.getString("style"))
         .put("start",new JSONArray().put(lon).put(lat)).put("end",new JSONArray().put(d.getDouble("lon")).put(d.getDouble("lat")))
         .put("heading",Double.isFinite(dir)?Double.valueOf(dir):JSONObject.NULL);
-      JSONObject route=replacement.start(args);
+      // An imported itinerary may be for navigation only. Rerouting must
+      // preserve that choice and never acquire a progress channel.
+      boolean local=old.optBoolean("local122",false);
+      JSONObject route;
+      if(local){
+        try(RouteLink120 query=new RouteLink120()){
+          query.open(g.host);route=query.call(args.put("sync",0),true);
+          route.put("local122",true);
+        }
+      }else route=replacement.start(args);
       Guide120 next=new Guide120(route.put("dest",d).put("host",g.host).put("style",old.getString("style")).toString());
       main.post(()->{
         if(current==t&&t.g==g&&now()-t.visible>=1800&&g.deviated(now())&&now()-t.lastPlan<8000){
-          t.detach();t.routeLink=replacement;t.g=next;t.revision++;t.distance=0;t.info="已更新路線";
+          t.detach();if(local)replacement.close();else t.routeLink=replacement;t.g=next;t.revision++;t.distance=0;t.info="已更新路線";
         }else replacement.close();
       });
     }catch(Exception ignored){replacement.close();}finally{main.post(()->t.planning=false);}

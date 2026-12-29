@@ -93,6 +93,51 @@ async def exercise(app,key):
    print('touch',await page.evaluate('[bearing116(position107.q),zoom]'))
    assert await page.evaluate('zoom>1.35 && bearing116(position107.q)===null')
    await page.tap('#home107')
+   # Actual Valhalla route calls against the paired test service. Stand-ins
+   # for Android deliver a pin and record outgoing Maps requests.
+   await page.evaluate('''()=>{
+     srDual122(true,false);
+     window.pin122='https://maps.google.com/?q=24.806165,121.040605';
+     window.queue122=[];window.sent122=[];
+     Dual122.pending=()=>queue122.shift()||'';
+     Dual122.automatic=()=>true;
+     Dual122.navigate=(...args)=>sent122.push(args)
+   }''')
+   async def incoming():
+    await page.evaluate("queue122.push(pin122)")
+    await page.wait_for_selector('#timer122',timeout=18000)
+   await incoming()
+   await page.click('#keep122')
+   assert await page.evaluate("el('timer122').hidden&&!sr108.active&&!sent122.length")
+   await page.click('#close104')
+   await incoming()
+   await page.evaluate("clearInterval(gpsTimer)")
+   await page.wait_for_function("()=>el('timer122').hidden",timeout=4500)
+   assert await page.evaluate("!sr108.active&&!sent122.length")
+   await page.click('#close104')
+   await page.evaluate("phoneFix(loc);window.gpsTimer=setInterval(()=>phoneFix(loc),300)")
+   await page.wait_for_timeout(500)
+   await incoming()
+   await page.wait_for_function("()=>!!sr108.active&&!!view.nav",timeout=24000)
+   assert await page.evaluate('''()=>sr108.active.local122&&!sr108.active.session&&
+       JSON.stringify(sent122)===JSON.stringify([[24.806165,121.040605,true]])''')
+   await page.evaluate('''()=>{
+     window.snapshotAuto='';
+     Places.navCheckpoint119=x=>snapshotAuto=x;Places.navPending119=()=>snapshotAuto;
+     suspendSR()
+   }''')
+   assert await page.evaluate("JSON.parse(snapshotAuto).local122===true")
+   await page.evaluate("resumeSR()")
+   await page.wait_for_function("()=>!!sr108.active&&!!view.nav",timeout=18000)
+   assert await page.evaluate("sr108.active.local122&&!sr108.active.session&&sent122.length===1")
+   await page.click('#dest104')
+   await page.click('#link122')
+   await page.wait_for_function("()=>!!sr108.active?.session&&!!view.nav",timeout=18000)
+   await state('active')
+   await page.click('#dest104');await page.click('#end108');await page.click('#close104')
+   await state('end')
+   await page.evaluate("srDual122(false,false);delete Dual122.navigate;delete Dual122.automatic;delete Dual122.pending")
+   print('PASS SR122 timed start, cancellation, stale GPS, single Google request, navigation-only resume and confirmed C4 sync')
    await page.click('#dest104');await page.fill('#query104','https://www.google.com/maps/place/高鐵新竹站/@25,121,13z');await page.click('#go104')
    await page.wait_for_selector('.item',timeout=5500)
    assert '依地名搜尋' in await page.inner_text('#msg104')

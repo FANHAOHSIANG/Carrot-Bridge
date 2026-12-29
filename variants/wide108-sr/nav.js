@@ -84,12 +84,19 @@ function describe(p){
 }
 // This never starts Google Maps as a side effect of selecting an SR result.
 const dualAvailable122=typeof window.Dual122?.open==='function';
-window.openDual122=p=>{
+el('shareMode122').hidden=!dualAvailable122;
+const mode122=el('auto122');
+mode122.value=['sr','preview'].includes(srPrefs.auto122)?srPrefs.auto122:'both';
+mode122.onchange=()=>{srPrefs.auto122=mode122.value;commit();offer122=null;sr108.cancel122()};
+window.openDual122=(p,navigate=false,inPlace=false)=>{
  if(demo||!dualAvailable122)return show('請先退出模擬，並確認 Google 地圖已安裝');
  if(p&&(!validPlace(p)||p.lat<21||p.lat>27||p.lon<118||p.lon>123))return show('請先核對目的地');
  el('picker116').hidden=true;
  if(!node('panel').hidden)node('close').click();
- try{Dual122.open(!!p,p?.lat||0,p?.lon||0)}
+ try{
+   if(navigate&&p&&Dual122.navigate)Dual122.navigate(p.lat,p.lon,inPlace);
+   else Dual122.open(!!p,p?.lat||0,p?.lon||0)
+ }
  catch(_){node('dest').click();show('無法開啟 Google 地圖，仍可使用 SR 導航')}
 };
 for(const id of ['splitMaps122','dual122','send122','both122'])el(id).hidden=!dualAvailable122;
@@ -149,7 +156,7 @@ function saved(){
 node('saved').onclick=()=>{node('query').value='';saved()};
 node('dest').onclick=()=>{
   node('panel').classList.remove('side121');
-  node('panel').hidden=false;saved();sr108.refresh();
+  el('link122').hidden=!sr108.active?.local122;node('panel').hidden=false;saved();sr108.refresh();
   node('fix').textContent=demo?'模擬預覽中，請退出模擬再導航':srMotion.status();
 };
 node('close').onclick=()=>{hideEditor();sr108.select(null);node('panel').hidden=true;node('query').blur();token++};
@@ -167,12 +174,14 @@ window.srFound=(id,list)=>{
  show(!list?'無法開啟離線索引，請檢查可用空間':list.length?(id===googleName?'依地名搜尋，請核對地址 · ':'找到 ')+list.length+' 筆候選地點':id===googleName?'已取得地址，但圖資查無相符地點。請開啟原地點，長按入口再貼上座標。':'找不到地點，請縮短關鍵字或輸入座標');
  if(list)for(let p of list)item(p)
 };
-// A shared point can request choices only. It must never start navigation.
-let draft122=-1;
+// Only the next explicit Android share in a user-opened dual view can
+// request automatic guidance. A map tap, a paste or a name lookup cannot.
+let draft122=-1,offer122=null;
 function point122(p){
  choose(p);
  if(draft122===token&&!demo&&!paused&&!document.hidden){
-   draft122=-1;el('plan108').click()
+   const offer=offer122;draft122=-1;offer122=null;
+   sr108.plan122(offer)
  }
 }
 if(dualAvailable122)setInterval(()=>{
@@ -183,9 +192,13 @@ if(dualAvailable122)setInterval(()=>{
  const text=window.Dual122?.pending?.();
  if(typeof text!=='string'||text.length>4096||!text||!maps116(text))return;
  el('picker116').hidden=true;node('dest').click();
- node('query').value=text;search(true)
+ const armed=window.Dual122?.automatic?.()===true;
+ const offer=armed&&window.dualVisible122&&!sr108.active&&!sr108.pending&&mode122.value!=='preview'&&/^https:\/\//i.test(text)?
+   {at:performance.now(),both:mode122.value==='both',host:ip}:null;
+ node('query').value=text;search(true,offer)
 },650);
-async function search(shared=false){
+async function search(shared=false,offer=null){
+ offer122=shared===true?offer:null;
  picked=null;sr108.select(null);el('routeOptions121').hidden=true;
  let q=node('query').value.trim(),f=!demo&&(view.rest116?.point||view.fix);token++;draft122=shared===true?token:-1;
  node('query').blur();top117();node('picked').hidden=true;node('list').textContent='';

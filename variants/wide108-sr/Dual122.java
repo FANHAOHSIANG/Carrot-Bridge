@@ -60,13 +60,23 @@ public final class Dual122 implements View.OnAttachStateChangeListener {
     return String.format(Locale.US,"https://www.google.com/maps/dir/?api=1&destination=%.6f%%2C%.6f&travelmode=driving",lat,lon);
   }
   @JavascriptInterface public String pending(){return Share122.take();}
+  @JavascriptInterface public boolean automatic(){return Share122.automatic();}
   @JavascriptInterface public void open(boolean dest,double lat,double lon){
+    launch(dest,lat,lon,false,false);
+  }
+  @JavascriptInterface public void navigate(double lat,double lon,boolean inPlace){
+    launch(true,lat,lon,true,inPlace);
+  }
+  private void launch(boolean dest,double lat,double lon,boolean navigate,boolean inPlace){
     String url=url(dest,lat,lon);
     if(url.isEmpty())return;
     web.post(()->{
-      if(!live()||!web.hasWindowFocus())return;
+      if(!live()||!web.isShown()||web.getWindowVisibility()!=View.VISIBLE||
+          (!web.hasWindowFocus()&&!host.isInMultiWindowMode()))return;
+      if(inPlace&&right==null&&!host.isInMultiWindowMode())return;
+      if(!dest)Share122.arm();
       pending=null;
-      Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(url)).setPackage(MAPS);
+      Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(navigate?url+"&dir_action=navigate":url)).setPackage(MAPS);
       try{
         if(!host.isInMultiWindowMode()&&google()){
           if(right==null){
@@ -82,10 +92,11 @@ public final class Dual122 implements View.OnAttachStateChangeListener {
           }
         }
       }catch(Exception ex){restore();}
+      if(inPlace&&!host.isInMultiWindowMode())return;
       if(right!=null)restore();
       try{
         host.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT));
-        say("若只看到 Google 地圖，請從最近使用的 App 選擇分割畫面，將 SR 放在左側");
+        if(!inPlace)say("若只看到 Google 地圖，請從最近使用的 App 選擇分割畫面，將 SR 放在左側");
       }catch(RuntimeException missing){say("無法開啟 Google 地圖，請確認已安裝。SR 仍可獨立導航");}
     });
   }

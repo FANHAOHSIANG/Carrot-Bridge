@@ -16,6 +16,7 @@ public final class DualTest extends Activity {
   private WideDirect.Pane pane;
   private Dual122 dual;
   private int initial,first;
+  private String received;
   private static void check(boolean b,String reason){if(!b)throw new AssertionError(reason);}
   @Override public void onCreate(Bundle state){
     super.onCreate(state);
@@ -36,6 +37,21 @@ public final class DualTest extends Activity {
     first=web.getWidth();
     check(first<initial&&first>initial/2&&pane.body.getParent()!=pane,"not split: "+initial+" / "+first);
     check(WideDirect.last==null&&pane.handle.getVisibility()==View.GONE,"side effects on open");
+    Intent pin=new Intent(Intent.ACTION_SEND).setType("text/plain")
+      .setClass(this,Share122.class).putExtra(Intent.EXTRA_TEXT,"https://maps.google.com/?q=24.805,120.98");
+    startActivity(pin);web.postDelayed(()->afterShare(100),500);
+  }
+  private void afterShare(int attempts){
+    String pin=dual.pending();
+    if(pin.isEmpty()||!web.hasWindowFocus()){
+      if(!pin.isEmpty())received=pin;
+      if(!web.hasWindowFocus()||received==null){
+        check(attempts>0,"share delivery");web.postDelayed(()->afterShare(attempts-1),100);return;
+      }
+    }else received=pin;
+    check("https://maps.google.com/?q=24.805,120.98".equals(received)&&dual.automatic()&&
+        !dual.automatic()&&dual.pending().isEmpty(),"single-use share");
+    Log.i("SrDualTest","PASS Android ACTION_SEND to the one-shot dual navigation receiver");
     View divider=find(web.getRootView(),"Ⅱ");
     check(divider!=null,"handle missing");
     long now=android.os.SystemClock.uptimeMillis();
@@ -44,11 +60,12 @@ public final class DualTest extends Activity {
       MotionEvent ev=MotionEvent.obtain(now,now+action,action,action==0?0:-initial*.11f,1,0);
       divider.dispatchTouchEvent(ev);ev.recycle();
     }
-    dual.open(true,24.805,120.98);web.postDelayed(this::checkRoute,1250);
+    dual.navigate(24.805,120.98,true);web.postDelayed(this::checkRoute,1250);
   }
   private void checkRoute(){
     check(web.getWidth()<first&&web.getWidth()>initial*.43,"drag did not resize");
     check(WideDirect.last!=null&&"com.google.android.apps.maps".equals(WideDirect.last.getPackage())&&
+      "navigate".equals(WideDirect.last.getData().getQueryParameter("dir_action"))&&
       "24.805000,120.980000".equals(WideDirect.last.getData().getQueryParameter("destination")),"route intent");
     int saved=web.getWidth();
     find(web.getRootView(),"收合").performClick();

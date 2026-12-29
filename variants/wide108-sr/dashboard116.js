@@ -20,7 +20,9 @@ const dashboard116=(()=>{
  let dual=false;
  const showMap=()=>!dual&&srPrefs.map116!==false;
  window.srDual122=(cast,multi)=>{
-   dual=!!(cast||multi);shape='';whole=false;nextMap=atMap=0;
+   dual=!!(cast||multi);window.dualVisible122=dual;
+   if(!dual)sr108.cancel122();
+   shape='';whole=false;nextMap=atMap=0;
    hideNative();el('dual122').textContent=dual?'右側地圖':'雙導航';
    el('splitMaps122').hidden=dual||!window.Dual122?.open;
    controls()

@@ -319,8 +319,41 @@ const sr108=(()=>{
    }))
   }catch(_){return null}
  }
+ let countdown122=null,attempt122=null;
+ const timer122=el('timer122'),manual122=ui('begin').textContent;
+ function cancel122(){
+  if(countdown122!==null)clearInterval(countdown122);
+  countdown122=attempt122=null;timer122.hidden=true;
+  ui('begin').textContent=manual122
+ }
+ el('keep122').onclick=()=>{cancel122();srNotice('已取消自動開始，可以手動選路')};
+ function canAuto122(a){
+   const p=currentPoint();
+   return !!a&&a===attempt122&&a.host===ip&&window.dualVisible122&&!demo&&!paused&&!document.hidden&&
+     !active&&!saved119&&!inFlight119&&!(auto&&clock()-autoAt<4500)&&!el('panel104').hidden&&
+     el('appNotice116').hidden&&el('settings').hidden&&el('front116').hidden&&el('picker116').hidden&&
+     performance.now()-a.at<35000&&p&&p.accuracy<=25&&clock()-p.ts>=0&&clock()-p.ts<2500&&
+     (!a.from||lengths(a.from,xy(p))<50)&&
+     (!a.dest||a.dest===selected)&&connected119({host:a.host})
+ }
+ function countdown(a){
+   const end=performance.now()+5000,mode=a.both?'雙導航':'SR 導航';
+   const update=()=>{
+     if(!canAuto122(a)||performance.now()>end+1200){cancel122();return}
+     const left=Math.ceil((end-performance.now())/1000);
+     if(left>0){
+       timer122.firstElementChild.textContent=left+' 秒後啟動'+mode+' · 不同步 C4';
+       return
+     }
+     clearInterval(countdown122);countdown122=null;timer122.hidden=true;
+     startRoute122(a.both,a)
+   };
+   timer122.hidden=false;ui('begin').textContent='開始並同步 C4';
+   countdown122=setInterval(update,180);update();
+   timer122.scrollIntoView({block:'center'})
+ }
  function select(p){
-  serial++;selected=p;option=null;ui('preview').hidden=true;ui('choices').replaceChildren();
+  cancel122();el('link122').disabled=false;serial++;selected=p;option=null;ui('preview').hidden=true;ui('choices').replaceChildren();
   ui('plan').disabled=false;el('both122').disabled=ui('begin').disabled=false
  }
  function drawList(rows,n){
@@ -353,8 +386,15 @@ const sr108=(()=>{
   if(!currentPoint())throw Error('請等待精確定位，無法從上次位置算路');
   return currentPoint()
  }
- ui('plan').onclick=async()=>{
+ ui('plan').onclick=()=>plan122(null);
+ async function plan122(offer){
+  cancel122();
   const dest=selected,token=++serial;
+  if(offer){
+    offer.dest=dest;attempt122=offer;
+    if(!canAuto122(offer))cancel122();
+    else offer.from=xy(currentPoint())
+  }
   ui('preview').hidden=true;ui('plan').disabled=true;srNotice('正在計算路線…');
   try{
    const start=validate();
@@ -366,10 +406,14 @@ const sr108=(()=>{
    choices.forEach((o,i)=>{
     const b=document.createElement('button');
     b.textContent=[live&&i===0?'預估較快':'',o.style==='fast'?'一般':styles[o.style],Math.max(1,Math.ceil(o.seconds112/60))+' 分',time112(o.seconds112)+' 到',o.tag112,distance(o.distance),o.toll?'含收費路段':'',o.roads?.[0]?.name].filter(Boolean).join(' · ');
-    b.onclick=()=>drawList(choices,i);ui('choices').appendChild(b)
+    b.onclick=()=>{cancel122();drawList(choices,i)};ui('choices').appendChild(b)
    });
    drawList(choices,0);ui('preview').hidden=false;srNotice(live?'已按預估時間排序 · 路況只涵蓋部分道路':'沒有符合的即時路況，採離線估算');
-   ui('preview').scrollIntoView({block:'nearest'})
+   ui('preview').scrollIntoView({block:'nearest'});
+   if(offer&&canAuto122(offer)&&option.coordinates.length>=2&&
+      lengths(option.coordinates.at(-1),xy(dest))<=120&&lengths(offer.from,option.coordinates[0])<=120){
+     countdown(offer)
+   }else if(offer)cancel122()
   }catch(e){if(token===serial)srNotice(e.message)}
   finally{if(token===serial)ui('plan').disabled=false}
  };
@@ -383,42 +427,58 @@ const sr108=(()=>{
  }
  ui('begin').onclick=()=>startRoute122(false);
  el('both122').onclick=()=>startRoute122(true);
- async function startRoute122(dual){
+ async function startRoute122(dual,offer=null){
+  if(!offer)cancel122();
+  else if(!canAuto122(offer))return cancel122();
   if(!option||!selected||ui('begin').disabled)return;
   const token=++serial,dest=selected,style=option.style;
+  el('link122').disabled=true;
   el('both122').disabled=ui('begin').disabled=true;srNotice('正在取得完整引導…');
   try{
-   const start=validate(),r=await rpc('route',{...params(start,dest),style,sync:1});
+   // Sharesheet data is untrusted. Only a manual start can open the
+   // existing C4 progress channel. A timed start requests geometry only.
+   const start=validate(),r=await rpc('route',{...params(start,dest),style,sync:offer?0:1});
    try{
     if(token!==serial)return;
     if(lengths(xy(start),xy(validate()))>80)throw Error('位置已改變，請重新選路');
-    const next=compile(r,dest,style);forget119();
+    const next=compile(r,dest,style);
+    if(offer){
+      if(!canAuto122(offer)||r.session||lengths(next.path.at(-1),xy(dest))>120||
+          lengths(next.path[0],xy(start))>120)throw Error('條件改變，請核對路線後手動開始');
+      next.local122=true
+    }
+    forget119();
     if(active?.id120)Nav120.stop(active.id120);
     active?.session?.close('end');active=next;launch120(next);
    }finally{if(active?.session!==r.session)r.session?.close('closed')}
    finish='';ui('end').hidden=false;
    window.remember108(dest);el('close104').click();parkCache107=null;atMap=0;
-   if(dual)window.openDual122(dest)
+   if(dual)window.openDual122(dest,true,!!offer)
   }catch(e){if(token===serial)srNotice(e.message)}
-  finally{if(token===serial)el('both122').disabled=ui('begin').disabled=false}
+  finally{if(token===serial){cancel122();el('link122').disabled=el('both122').disabled=ui('begin').disabled=false}}
  };
  function end(reason='end'){
   if(active?.id120)Nav120.stop(active.id120);
   el('guide120').textContent='開始 SR 導航後可切換 App';
   forget119();
   active?.session?.close(reason);
-  active=null;current=null;finish='';ui('end').hidden=true;parkCache107=null;atMap=0;select(null);
+  active=null;current=null;finish='';el('link122').hidden=true;ui('end').hidden=true;parkCache107=null;atMap=0;select(null);
   el('picked104').hidden=true
  }
  ui('end').onclick=()=>{end();srNotice('已結束離線導航')};
+ el('link122').onclick=()=>{
+   if(!active?.local122)return;
+   const trip=active;select(trip.dest);option={style:trip.style};
+   startRoute122(false)
+ };
  async function reroute(a,f,now){
   if(a.recalculating||now-a.lastTry<14000||!validIP(ip))return;
   a.lastTry=now;a.recalculating=true;
   try{
-   journal111('replan');const data=await rpc('route',{...params(f,a.dest),style:a.style,sync:1});
+   journal111('replan');const data=await rpc('route',{...params(f,a.dest),style:a.style,sync:a.local122?0:1});
    try{
     if(active===a&&!paused&&!document.hidden&&a.bad&&currentPoint()&&lengths(xy(currentPoint()),xy(f))<120){
-     const next=compile(data,a.dest,a.style);if(a.id120)Nav120.stop(a.id120);a.session?.close('end');active=next;launch120(next);active.lastTry=clock()
+     const next=compile(data,a.dest,a.style);next.local122=!!a.local122;if(a.id120)Nav120.stop(a.id120);a.session?.close('end');active=next;launch120(next);active.lastTry=clock()
     }
    }finally{if(active?.session!==data.session)data.session?.close('closed')}
   }catch(_){/* Keep the destination but withdraw stale instructions. */}
@@ -534,7 +594,7 @@ const sr108=(()=>{
  function launch120(a){
    if(!window.Nav120||demo)return;
    const {path,steps,dest,style,host119:host}=a;
-   a.id120=Nav120.start(JSON.stringify({path,steps,dest,style,host,key121:a.session?.key121}),srPrefs.voice120!==false);
+   a.id120=Nav120.start(JSON.stringify({path,steps,dest,style,host,local122:!!a.local122,key121:a.session?.key121}),srPrefs.voice120!==false);
    if(a.id120)a.session?.bind?.(a.id120);
    else if(a.session?.key121)a.session.close();
    a.rev120=0;pulse120=0;
@@ -598,7 +658,7 @@ const sr108=(()=>{
  }
  function suspend119(){
    if(active){
-     saved119={end:xy(active.dest),style:active.style||'fast',host:active.host119||ip,time:Date.now()};
+     saved119={end:xy(active.dest),style:active.style||'fast',host:active.host119||ip,local122:active.local122||undefined,time:Date.now()};
      checkpoint119(saved119);
      if(active.id120){
        Nav120.away(active.id120);
@@ -606,7 +666,7 @@ const sr108=(()=>{
        active.check116=active.drawn116=null
      }else{active.session?.close('closed');active=null}
    }
-   serial++;ui('plan').disabled=false;inFlight119=null;current=null;parkCache107=null;parkRoute119=null;atMap=0;
+   cancel122();serial++;el('link122').disabled=el('both122').disabled=ui('begin').disabled=ui('plan').disabled=false;inFlight119=null;current=null;parkCache107=null;parkRoute119=null;atMap=0;
    if(saved119){view.nav=null;view.r=null;ui('end').hidden=false}
  }
  function connected119(saved){
@@ -619,13 +679,13 @@ const sr108=(()=>{
    let r=null;
    try{
      journal111('replan');
-     r=await rpc('route',{...params(p,dest),style:saved.style,sync:1});
+     r=await rpc('route',{...params(p,dest),style:saved.style,sync:saved.local122?0:1});
      if(task!==inFlight119||saved119!==saved||paused||demo||document.hidden||active)return;
      if(auto&&clock()-autoAt<4500){end('amap');return}
      const now=currentPoint();
      if(!connected119(saved)||!now||now.ts<boundary119||lengths(xy(p),xy(now))>120)
        throw Error('等待連線與新定位');
-     active=compile(r,dest,saved.style);active.resumed119=true;launch120(active);
+     active=compile(r,dest,saved.style);active.local122=!!saved.local122;active.resumed119=true;launch120(active);
      forget119();finish='';parkCache107=null;atMap=0;ui('end').hidden=false
    }catch(_){
      if(task===inFlight119){retry119=clock()+12000;retryMessage119='等待重新算路'}
@@ -647,7 +707,7 @@ const sr108=(()=>{
  document.addEventListener('visibilitychange',()=>document.hidden?suspend119():restore119());
  restore119();
 
- return {rpc,refresh,search,select,end,tick,caption,parked,suspend119,restore119,get pending(){return !!saved119},get active(){return active},get key(){return current?.nav?active?.key:0}}
+ return {rpc,refresh,search,select,plan122,cancel122,end,tick,caption,parked,suspend119,restore119,get pending(){return !!saved119},get active(){return active},get key(){return current?.nav?active?.key:0}}
 })();
 
 let watching111=false;

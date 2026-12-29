@@ -120,6 +120,10 @@ body.park107 #zoom{display:grid}
 #panel104 .quick119 .item small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #panel104 .quick119 button+button{color:#99e9df;white-space:nowrap}
 #panel104 #slot119{max-width:100%}
+#panel104 #shareMode122{font-size:14px;gap:12px}
+#panel104 #auto122{padding:7px;max-width:78%;border-radius:8px;color:#cdf6fa;background:#173449;border:1px solid #467282}
+#panel104 #timer122{padding:9px 10px;border:1px solid #43e6c2;background:#103c41;border-radius:10px;margin:6px 0;line-height:1.5;color:#c2f8ef;font-weight:600}
+#panel104 #keep122{margin-top:6px;width:100%;color:#ffdea6;background:#473930}
 #panel104 #error119,#panel104 #testTDX119{color:#ffcc81}
 #panel104 #chosen119{margin-bottom:9px;overflow-wrap:anywhere}
 #panel104 #remove119{color:#ffb6a6}
@@ -146,6 +150,8 @@ body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-wid
 <div class="bar"><h3>目的地</h3><button id="close104">回地圖</button></div>
 <div class="bar"><input id="query104" aria-label="搜尋台灣地點" enterkeyhint="search" placeholder="地址、座標或 Google 地圖連結" maxlength="4096" autocomplete="off"><button class="go" id="go104">搜尋</button></div>
 <div class="bar shortcuts117"><button id="dual122" hidden>雙導航</button><button id="google116">另開 Google ↗</button><button id="paste116">貼上地點</button><button id="saved104">常用與最近</button></div>
+<div class="bar" id="shareMode122" hidden><label for="auto122">分享後</label>
+<select id="auto122"><option value="both">自動開始雙導航</option><option value="sr">只自動開始 SR</option><option value="preview">只試算</option></select></div>
 <button id="original116" hidden>開啟原地點 ↗</button>
 <div id="msg104" role="status"></div>
 <div id="routeOptions121" hidden>
@@ -157,7 +163,8 @@ body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-wid
 <h3 id="name104"></h3><small id="addr104"></small>
 <div class="bar"><button id="plan108">Valhalla 選路</button><button id="route104">高德選路</button><button id="start104">高德背景導航</button></div>
 <div id="preview108" hidden><small id="trafficHint112">路線全覽</small><canvas width="720" height="260" id="overview108"></canvas>
-<div id="choices108"></div><div class="bar"><button id="begin108">開始 Valhalla 導航</button><button id="both122" hidden>開始 SR 並傳終點給 Google</button><button id="cancel108">收起</button></div></div>
+<div id="choices108"></div>
+<div id="timer122" hidden role="status"><span></span><button id="keep122">取消自動開始</button></div><div class="bar"><button id="begin108">開始 Valhalla 導航</button><button id="both122" hidden>開始雙導航</button><button id="cancel108">收起</button></div></div>
 <div class="bar"><button id="bookmark119">＋ 設為快捷地點</button><small id="count119"></small></div>
 <small>近似門牌與道路中段可能偏離入口，請先核對。</small><hr>
 </div>
@@ -169,7 +176,7 @@ body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-wid
 <div class="bar"><button id="save119" class="go">儲存</button><button id="remove119">移除</button><small id="error119" role="status"></small></div>
 </section>
 <div id="list104" aria-label="候選地點"></div>
-<div id="navTools117" class="bar"><small>短連結會連線 Google，請核對目的地。</small><button id="stop104">結束高德導航</button><button id="end108" hidden>結束 Valhalla 導航</button></div>
+<div id="navTools117" class="bar"><small>短連結會連線 Google，請核對目的地。</small><button id="stop104">結束高德導航</button><button id="link122" hidden>同步目前路線到 C4</button><button id="end108" hidden>結束 Valhalla 導航</button></div>
 <hr>
 <h3 class="section117">設定與維護</h3>
 <details id="updates116"><summary id="appSummary116">更新圖資與 App</summary>
