@@ -94,8 +94,10 @@ with sync_playwright() as p:
  assert page.evaluate('!view.fix&&!view.nav')
  assert not errors,errors
  page.evaluate('''()=>{
+  // Click polls synchronously. Model two distinct frames 200 ms apart even
+  // when the browser assigns both calls the same performance.now() value.
   let seq=0;
-  window.Vision={start(){},poll(s){return JSON.stringify({age:16,status:"TEST",data:{rgb:true,lines:[],curves:[],boxes:[[120,100,156,210,.8,0]],src:0,seq:++seq}})},stop(){}};
+  window.Vision={start(){},poll(s){return JSON.stringify({age:seq===0?216:16,status:"TEST",data:{rgb:true,lines:[],curves:[],boxes:[[120,100,156,210,.8,0]],src:0,seq:++seq}})},stop(){}};
   ip='192.168.1.12';socket={readyState:1,close(){}};lease=clock();el('start106').click();poll106()
  }''')
  assert page.evaluate("seen106?.boxes[0].label==='行人'")
