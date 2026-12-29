@@ -124,13 +124,50 @@ const sr108=(()=>{
   if(window.Bridge111){note('正在搜尋 C4…');Bridge111.retry('')}else note('需要 SR111 App')
  };
  el('export111').onclick=()=>window.Bridge111?.export();
- const roadStatus=s=>{
-  if(!s)return 'C4 需更新 SR112 · 離線估算';
-  const source=(s.sources||[]).includes('Public')?'高公局公開資料':s.mode==='tdx'?'TDX':'國道';
-  return s.mode==='off'?'已選純離線':source+' · '+({idle:'等待連線',live:'已取得路況，依路段套用',loading:'更新中',stale:'已過期 · 離線估算',unavailable:'暫無路況 · 離線估算'})[s.state]+(s.tdx==='failed'?' · TDX 失敗，請檢查帳號與額度':s.tdx==='partial'?' · TDX 部分可用':'')
+ const mode112=el('mode112');let savedTDX='',supports113=false,reading119=0;
+ const probe=el('checkTDX119'),probeText=el('testTDX119');
+ function roadStatus(s,missing='C4 未回報路況，請檢查配對或版本'){
+  const sources=Array.isArray(s?.sources)?s.sources:[];
+  const live=s?.state==='live',fallback=live&&sources.includes('Public');
+  const routes=[['Freeway','國道'],['Highway','省道']].filter(([k])=>sources.includes(k));
+  let msg=missing,tone='idle';
+  if(s?.mode==='off')msg='未啟用 · 純離線';
+  else if(s?.mode==='public')msg='未啟用 · 高公局公開資料'+(fallback?'可用':'');
+  else if(s?.mode==='tdx'){
+    if(s.state==='loading')msg='正在取得路況…';
+    else if(s.tdx==='failed'){msg='未取得 TDX 路況，請檢查網路、金鑰與額度';tone='warn'}
+    else if(live&&routes.length&&['ok','partial'].includes(s.tdx)){
+      tone=routes.length===2&&s.tdx==='ok'?'ok':'warn';
+      msg=(tone==='ok'?'已取得':'部分可用 · ')+routes.map(p=>p[1]).join('、')+'路況'
+    }else if(s.state==='stale'||s.state==='unavailable'){tone='warn';msg='未取得最新路況，請重新測試'}
+    else msg='已儲存，尚未取得 TDX 路況';
+    if(fallback)msg+=' · 高公局備援'
+  }
+  for(const id of ['trafficStatus112','roadNote119']){
+    el(id).textContent='TDX · '+msg;el(id).dataset.tone=tone
+  }
+  return msg
+ }
+ function unavailable119(msg){
+   savedTDX='';supports113=false;probe.hidden=true;probeText.textContent='';
+   el('stored113').textContent='尚未確認 C4 的金鑰狀態';roadStatus(null,msg)
+ }
+ probe.onclick=async()=>{
+   if(probe.disabled||!supports113||ip!==savedTDX||!ip)return;
+   if(active||view.nav||!stationary116()){probeText.textContent='請先停妥並結束導航';return}
+   if(el('id112').value||el('secret112').value){probeText.textContent='請先儲存剛輸入的金鑰';return}
+   if(!confirm('沿用 C4 已存金鑰及更新間隔，重新取得國道與省道路況。會使用 TDX 額度。'))return;
+   const host=ip;probe.disabled=true;probeText.textContent='確認 C4 設定中…';
+   try{
+     const {roadState:s}=await rpc('status',{},3600);
+     if(host!==ip||s?.mode!=='tdx'||![60,120].includes(s.interval)||!stationary116()||active)throw Error('狀態已改變，請重新讀取');
+     if(s.state!=='loading')await rpc('traffic_settings',{mode:'tdx',client_id:'',client_secret:'',reuse:true,interval:s.interval});
+     if(ip!==host)return;
+     probeText.textContent='正在讀取 TDX 路況…';await refresh()
+   }catch(e){if(ip===host){roadStatus(null,'無法測試，請確認 C4 連線');probeText.textContent=e.message}}
+   finally{probe.disabled=false}
  };
- const mode112=el('mode112');let savedTDX='',supports113=false;
- mode112.onchange=()=>{el('credentials112').hidden=mode112.value!=='tdx'};
+ mode112.onchange=()=>{el('credentials112').hidden=mode112.value!=='tdx';probe.hidden=!supports113||!ip||savedTDX!==ip||mode112.value!=='tdx'};
  el('setting112').ontoggle=()=>{if(!el('setting112').open){el('secret112').value='';el('id112').value=''}};
  el('save112').onclick=async()=>{
   const mode=mode112.value, client_id=el('id112').value.trim(),client_secret=el('secret112').value.trim();
@@ -146,29 +183,37 @@ const sr108=(()=>{
   }catch(e){note(e.message)}
  };
  async function refresh(){
+  const generation=++reading119;
   clearTimeout(poll);
   ui('install').hidden=true;
   if(window.Bridge111&&Bridge111.status()!=='verified'){
    note(Bridge111.status()==='preview'?'地圖唯讀 · Valhalla 與設定需首次授權':'地圖可用 · 正在連線或等待授權');
-   el('trafficStatus112').textContent='連線授權後自動讀取 C4 路況設定';return
+   unavailable119('等待 C4 配對');return
   }
-  if(demo||!validIP(ip)){note('本機搜尋可用 · 使用離線選路請先連線 C4');return}
+  if(demo||!validIP(ip)){unavailable119('等待 C4 導航服務連線');note('本機搜尋可用 · 使用離線選路請先連線 C4');return}
   const host=ip;
   try{
    const s=await rpc('status',{},3600);
-   if(host!==ip)return;
-   el('trafficStatus112').textContent=roadStatus(s.roadState);
+   if(generation!==reading119)return;
+   if(host!==ip||window.Bridge111&&Bridge111.status()!=='verified')return unavailable119('等待 C4 重新連線');
+   if(!s.roadState)unavailable119();
+   const report=roadStatus(s.roadState);
+   if(probeText.textContent)probeText.textContent=report;
    if(s.roadState){
     supports113=!!s.roadState.interval;
     savedTDX=s.roadState.mode==='tdx'?host:'';
     el('stored113').textContent=!supports113?'請更新 C4 以支援省額模式':savedTDX?'C4 已儲存金鑰 · 留空即沿用':'首次設定請輸入金鑰';
     el('cadence113').disabled=!supports113;
+    probe.hidden=!supports113||!savedTDX||mode112.value!=='tdx';
     if(!el('setting112').open){
      mode112.value=s.roadState.mode;mode112.onchange();
      el('cadence113').value=String(savedTDX?s.roadState.interval||60:120)
     }
    }
-   if(s.roadState?.state==='loading'&&!el('panel104').hidden)poll=setTimeout(refresh,3500);
+   if(!el('panel104').hidden||!el('picker116').hidden){
+     const delay=s.roadState?.state==='loading'?3200:30000;
+     if(!['downloading','verifying'].includes(s.stage))poll=setTimeout(()=>{if(!el('panel104').hidden||!el('picker116').hidden)refresh()},delay)
+   }
    if(['downloading','verifying'].includes(s.stage)){
     note(s.stage==='verifying'?'C4 正在驗證圖資':'C4 下載中 · '+Math.floor(s.received/1e6)+' / '+(Math.ceil(s.total/1e6)||'…')+' MB');
     if(!el('panel104').hidden)poll=setTimeout(refresh,2000);
@@ -180,7 +225,9 @@ const sr108=(()=>{
     ui('install').hidden=false;ui('install').textContent='下載到 C4 · 約 202 MB';
     note(({space:'C4 空間不足，請保留至少 1.6 GB',failed:'下載或驗證失敗，請重試',unavailable:'請確認 C4 網路後重試'})[s.stage]||'本機可搜尋 · 首次離線算路請先在停車時下載')
    }
-  }catch(e){if(host===ip)note(e.message)}
+  }catch(e){
+    if(generation===reading119){unavailable119('C4 連線中斷，無法確認路況');if(host===ip)note(e.message)}
+  }
  }
  ui('install').onclick=async()=>{
   if(clock()>confirmed){confirmed=clock()+8000;ui('install').textContent='確認使用 C4 網路下載';return}
@@ -251,12 +298,12 @@ const sr108=(()=>{
   finally{if(token===serial)ui('plan').disabled=false}
  };
  ui('cancel').onclick=()=>select(selected);
- function compile(r,dest){
+ function compile(r,dest,style){
   if(!Array.isArray(r.path)||r.path.length<2||r.path.length>65000||!r.path.every(valid)||!r.steps?.length)throw Error('路線格式不符');
   const m=[0];for(let i=1;i<r.path.length;i++)m.push(m[i-1]+lengths(r.path[i-1],r.path[i]));
   if(m.at(-1)<2||r.steps.some((s,i)=>!Number.isInteger(s.at)||!isFinite(m[s.at])||s.at<0||i&&s.at<r.steps[i-1].at||!Number.isFinite(s.seconds)))throw Error('路線資料不足');
   let seconds=0;for(let i=r.steps.length-1;i>=0;i--){let s=r.steps[i];s.after=seconds;seconds+=s.seconds}
-  return {...r,dest,m,index:0,progress:0,bad:0,lastTry:-Infinity,recalculating:false,key:++routeKey}
+  return {...r,style:style||r.style||'fast',host119:ip,dest,m,index:0,progress:0,bad:0,lastTry:-Infinity,recalculating:false,key:++routeKey}
  }
  ui('begin').onclick=async()=>{
   if(!option||!selected)return;
@@ -267,7 +314,7 @@ const sr108=(()=>{
    try{
     if(token!==serial)return;
     if(lengths(xy(start),xy(validate()))>80)throw Error('位置已改變，請重新選路');
-    const next=compile(r,dest);
+    const next=compile(r,dest,style);forget119();
     active?.session?.close('end');active=next;
    }finally{if(active?.session!==r.session)r.session?.close('closed')}
    finish='';ui('end').hidden=false;
@@ -276,6 +323,7 @@ const sr108=(()=>{
   finally{ui('begin').disabled=false}
  };
  function end(reason='end'){
+  forget119();
   active?.session?.close(reason);
   active=null;current=null;finish='';ui('end').hidden=true;parkCache107=null;atMap=0;select(null);
   el('picked104').hidden=true
@@ -288,7 +336,7 @@ const sr108=(()=>{
    journal111('replan');const data=await rpc('route',{...params(f,a.dest),style:a.style,sync:1});
    try{
     if(active===a&&a.bad&&currentPoint()&&lengths(xy(currentPoint()),xy(f))<120){
-     const next=compile(data,a.dest);a.session?.close('end');active=next;active.lastTry=clock()
+     const next=compile(data,a.dest,a.style);a.session?.close('end');active=next;active.lastTry=clock()
     }
    }finally{if(active?.session!==data.session)data.session?.close('closed')}
   }catch(_){/* Keep the destination but withdraw stale instructions. */}
@@ -296,8 +344,10 @@ const sr108=(()=>{
  }
  function tick(f,q,now,external,display=f){
   current=null;
-  if(!active)return null;
+  if(!active&&!saved119)return null;
   if(external){end('amap');return null}
+  if(paused||document.hidden||demo)return null;
+  if(!active)return current=pending119(now,f||q);
   const a=active,p=f||q;
   const wait=(status,mode='waiting')=>{
    a.check116=a.drawn116=null;
@@ -348,6 +398,10 @@ const sr108=(()=>{
     }
    }
   }
+  if(a.resumed119&&!a.announced119){
+    a.announced119=true;
+    if(position107&&srPrefs.notice116!==false)parkNotice119('已接續原目的地導航')
+  }
   return current={nav,line,status:(line?.held?'核對路線中 · ':'')+time112(seconds)+' 到 · '+distance(remaining)+' · '+Math.ceil(seconds/60)+' 分 · '+info}
  }
  function caption(){
@@ -372,8 +426,76 @@ const sr108=(()=>{
   c.stroke();c.restore();
   paint112(c,active.path,coords,active.m,active.session?.traffic?.get(clock()),active.index,active.index+650)
  }
- window.addEventListener('pagehide',()=>end('closed'));
- return {rpc,refresh,search,select,end,tick,caption,parked,get active(){return active},get key(){return current?.nav?active?.key:0}}
+ // Suspend the live session, never persist a route, instructions, GPS trail or pairing secret.
+ const ttl119=2*60*60*1000;
+ let saved119=null,boundary119=clock(),inFlight119=null,retry119=0,retryMessage119='';
+ function checkpoint119(data){
+   try{window.Places?.navCheckpoint119?.(data?JSON.stringify(data):'')}catch(_){}
+ }
+ function forget119(){
+   saved119=null;inFlight119=null;retry119=0;retryMessage119='';checkpoint119(null)
+ }
+ function restore119(){
+   if(!saved119&&!active){
+     try{
+       const data=JSON.parse(window.Places?.navPending119?.()||'null');
+       if(data&&valid(data.end)&&Object.hasOwn(styles,data.style)&&Number.isSafeInteger(data.time)&&
+           Date.now()>=data.time&&Date.now()-data.time<ttl119&&validIP(data.host))saved119=data;
+       else if(data)forget119()
+     }catch(_){forget119()}
+   }
+   if(!saved119)return;
+   boundary119=clock();retry119=boundary119+500;retryMessage119='';
+   ui('end').hidden=false;atMap=0
+ }
+ function suspend119(){
+   if(active){
+     saved119={end:xy(active.dest),style:active.style||'fast',host:active.host119||ip,time:Date.now()};
+     checkpoint119(saved119);
+     active.session?.close('closed');active=null
+   }
+   serial++;ui('plan').disabled=false;inFlight119=null;current=null;parkCache107=null;parkRoute119=null;atMap=0;
+   if(saved119){view.nav=null;view.r=null;ui('end').hidden=false}
+ }
+ function connected119(saved){
+   return saved.host===ip&&window.Places?.paired110?.()&&
+     (!window.Bridge111||Bridge111.status()==='verified'&&Bridge111.address()===ip)
+ }
+ async function resumePlan119(saved,p){
+   const task={};inFlight119=task;
+   const dest={lon:saved.end[0],lat:saved.end[1],name:'接續目的地'};
+   let r=null;
+   try{
+     journal111('replan');
+     r=await rpc('route',{...params(p,dest),style:saved.style,sync:1});
+     if(task!==inFlight119||saved119!==saved||paused||demo||document.hidden||active)return;
+     if(auto&&clock()-autoAt<4500){end('amap');return}
+     const now=currentPoint();
+     if(!connected119(saved)||!now||now.ts<boundary119||lengths(xy(p),xy(now))>120)
+       throw Error('等待連線與新定位');
+     active=compile(r,dest,saved.style);active.resumed119=true;
+     forget119();finish='';parkCache107=null;atMap=0;ui('end').hidden=false
+   }catch(_){
+     if(task===inFlight119){retry119=clock()+12000;retryMessage119='等待重新算路'}
+   }finally{
+     if(r?.session&&active?.session!==r.session)r.session.close('closed');
+     if(inFlight119===task)inFlight119=null
+   }
+ }
+ function pending119(now,p){
+   if(Date.now()<saved119.time||Date.now()-saved119.time>=ttl119){end('closed');return null}
+   const wait=msg=>({nav:null,line:null,status:'接續導航 · '+msg});
+   if(!connected119(saved119))return wait('等待原 C4 連線');
+   if(!freshPoint(p)||p.ts<boundary119||now-p.ts>=1500)return wait('等待新定位');
+   if(!inFlight119&&now>=retry119){retryMessage119='';resumePlan119(saved119,p)}
+   return wait(retryMessage119||'正在重新算路')
+ }
+ window.addEventListener('pagehide',suspend119);
+ window.addEventListener('pageshow',restore119);
+ document.addEventListener('visibilitychange',()=>document.hidden?suspend119():restore119());
+ restore119();
+
+ return {rpc,refresh,search,select,end,tick,caption,parked,suspend119,restore119,get pending(){return !!saved119},get active(){return active},get key(){return current?.nav?active?.key:0}}
 })();
 
 let watching111=false;
@@ -389,7 +511,7 @@ function watch111(){
   const addr=Bridge111.address(),state=Bridge111.status();
   if(validIP(addr)&&(addr!==ip||last!==addr)){
    if(ip!==addr){
-    if(ip){if(state!=='verified')sr108.end();disconnect()}
+    if(ip){if(sr108.active)sr108.suspend119();disconnect()}
     ip=addr;el('ip').value=addr;Local.save(ip);connect()
    }
    journal111('connect');last=addr;
@@ -401,7 +523,7 @@ function watch111(){
   if(state!==status){
    status=state;
    el('pair108').textContent=state==='verified'?'重新連線':'授權導航';
-   if(state==='verified'&&!el('panel104').hidden)sr108.refresh();
+   if(!el('panel104').hidden||!el('picker116').hidden)sr108.refresh();
    const msg={preview:'地圖唯讀已連線 · 使用 Valhalla 請先授權',multiple:'找到多台 C4，請選擇裝置',offline:'找不到 C4，請確認 Wi-Fi，或在連線診斷輸入位址',pairing:'請核對數字，在 C4 按 Allow',bad_key:'未通過認證，可按「授權導航」重新配對',
     discover:'正在搜尋 C4…',busy:'C4 忙碌，請稍後重試',denied:'配對已拒絕',failed:'連線失敗，請重新搜尋',expired:'配對逾時，請重新搜尋'};
    if(msg[state])el('osm108').textContent=msg[state]

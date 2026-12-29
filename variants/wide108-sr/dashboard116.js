@@ -53,11 +53,28 @@ const dashboard116=(()=>{
  const available=()=>!!window.GooglePanel116?.available?.();
  function hideNative(){
    if(nativeOn)window.GooglePanel116?.hide();
-   body.classList.remove('native116');nativeOn=false;nativeNext=0
+   body.classList.remove('native116');nativeOn=false;nativeNext=0;
+   if(loadingMap){loadingMap=false;mapReport()}
  }
  function keyState(){
    return window.GooglePanel116?.keyState?.()||(available()?'stored':'unsupported')
  }
+ let mapLoaded=0,mapFault=false,loadingMap=false;
+ function mapReport(){
+   const state=keyState(),stamp=mapLoaded?new Date(mapLoaded).toTimeString().slice(0,5):'';
+   let msg=({empty:'尚未設定金鑰',restart:'換過金鑰，請完整關閉並重開 App',unsupported:'此版本不支援',error:'初始化失敗，請檢查金鑰'})[state];
+   if(!msg)msg=mapFault?'地圖未載入，請檢查網路、金鑰與授權':loadingMap?'載入地圖中…':
+     stamp?'地圖最近載入成功 '+stamp:'已儲存，請選「Google 內嵌地圖」確認載入';
+   const tone=mapFault||state==='error'||state==='restart'?'warn':stamp&&!loadingMap&&available()?'ok':'idle';
+   for(const id of ['googleState119','providerNote116']){
+     text(id,'Google · '+msg);
+     el(id).dataset.tone=tone
+   }
+ }
+ window.srMapLoaded119=()=>{
+   if(!nativeOn||!available())return;
+   mapLoaded=Date.now();mapFault=loadingMap=false;mapReport()
+ };
  function refreshSource(){
    const state=keyState(),ready=available(),google=ready&&srPrefs.googleMap116===true;
    el('embedded116').disabled=!ready;
@@ -67,31 +84,33 @@ const dashboard116=(()=>{
    el('keyInfo116').disabled=!settings;
    el('searchKey116').disabled=!settings;
    text('keyLabel116',({empty:'尚未設定',restart:'請重新啟動',error:'請檢查金鑰',unsupported:'此版本不支援'})[state]||'已儲存');
-   text('providerNote116',({
-     empty:'與本 App 的 Google 導航 NOO 共用金鑰。請停車後設定。',
-     restart:'金鑰已更換。請完整關閉 App 再開啟，以套用新金鑰。',
-     error:'無法初始化 Google 地圖，請檢查 NOO 金鑰或重新啟動 App。',
-     unsupported:'無法開啟 NOO 金鑰設定，可使用離線地圖。'
-   })[state]||'沿用 Google 導航 NOO 金鑰。內嵌地圖會連線並使用目前位置。')
+   mapReport()
  }
- function chooseSource(){hideNative();refreshSource();picker.hidden=false}
+ function chooseSource(){
+   hideNative();refreshSource();picker.hidden=false;sr108.refresh()
+ }
+ el('openSource119').onclick=()=>{el('close104').click();chooseSource()};
+ el('refresh119').onclick=()=>{refreshSource();sr108.refresh()};
  window.srKeyChanged116=()=>{
+   if(keyState()!=='active'){mapLoaded=0;mapFault=false}
    if(!available()&&srPrefs.googleMap116===true){
      srPrefs.googleMap116=false;hideNative();prefs()
    }
    refreshSource()
  };
  function editKey(){
-   hideNative();
+   mapLoaded=0;mapFault=false;hideNative();
    window.GooglePanel116?.editKey?.()
  }
  el('keyInfo116').onclick=el('searchKey116').onclick=editKey;
  refreshSource();
  function provider(value){
-   srPrefs.googleMap116=value;whole=false;picker.hidden=true;hideNative();prefs()
+   srPrefs.googleMap116=value;whole=false;parkFit119=false;picker.hidden=true;hideNative();prefs()
  }
  window.srMapFailed116=()=>{
+   mapLoaded=0;loadingMap=false;mapFault=true;
    provider(false);refreshSource();
+   if(position107)parkNotice119('Google 地圖未載入，已切回離線圖');
    notify(keyState()==='restart'?'金鑰已更換，請完整關閉 App 再開啟':'Google 地圖無法載入，已切回離線圖',clock())
  };
  el('source116').onclick=()=>chooseSource();
@@ -107,8 +126,31 @@ const dashboard116=(()=>{
    }
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)hideNative()});
+ function sendNative119(data){
+   if(!nativeOn){loadingMap=true;mapFault=false;mapReport()}
+   body.classList.add('native116');nativeOn=true;nativeNext=clock()+300;
+   GooglePanel116.update(JSON.stringify(data))
+ }
+ function parkMap119(){
+   const q=position107?.q;
+   if(!srPrefs.googleMap116||parkFit119||!q||q.last||!el('settings').hidden||!el('front116').hidden||
+      !el('appNotice116').hidden||!picker.hidden||!panel.hidden||!el('panel104').hidden||
+      document.hidden||demo||paused||!available())return hideNative();
+   if(nativeOn&&clock()<nativeNext&&clock()>=nativeNext-300)return;
+   const top=Math.max(...['title','actions'].map(k=>el(k).getBoundingClientRect().bottom))+5;
+   const h=el('park107').getBoundingClientRect().top-6-top,z=el('zoom').getBoundingClientRect();
+   const left=z.left<innerWidth/2?z.right+6:5;
+   const w=(z.left<innerWidth/2?innerWidth-5:z.left-6)-left;
+   if(w<155||h<96)return hideNative();
+   const path=[],start=sr108.active?.index||0;
+   if(parkRoute119)for(let i=start;i<parkRoute119.length&&path.length<100;i++){
+     const p=parkRoute119[i];path.push([p[1],p[0]])
+   }
+   sendNative119({park:true,center:center119,zoom,x:left/innerWidth,y:top/innerHeight,w:w/innerWidth,
+       h:h/innerHeight,lat:q.lat,lon:q.lon,bearing:bearing116(q)??0,path})
+ }
  function nativeMap(pos,course,path,full,c,s){
-   if(srPrefs.googleMap116!==true||!el('front116').hidden||!el('appNotice116').hidden||full||!picker.hidden||!panel.hidden||!el('panel104').hidden||
+   if(srPrefs.googleMap116!==true||!el('front116').hidden||!el('appNotice116').hidden||!el('settings').hidden||full||!picker.hidden||!panel.hidden||!el('panel104').hidden||
      !available()||document.hidden||demo||paused||!pos||course==null)return hideNative();
    const now=clock();
    if(nativeOn&&now>=nativeNext-300&&now<nativeNext)return;
@@ -120,12 +162,17 @@ const dashboard116=(()=>{
      if(line.length>=100||Math.hypot(x,z)>1800)break;
      line.push([pos.lat+(z*c-x*s)/110900,pos.lon+(x*c+z*s)/mx])
    }
-   body.classList.add('native116');nativeOn=true;nativeNext=now+300;
-   GooglePanel116.update(JSON.stringify({x:(b.x+8)/innerWidth,y:y/innerHeight,w:(b.width-16)/innerWidth,
-     h:h/innerHeight,lat:pos.lat,lon:pos.lon,bearing:course,path:line}))
+   sendNative119({x:(b.x+8)/innerWidth,y:y/innerHeight,w:(b.width-16)/innerWidth,
+     h:h/innerHeight,lat:pos.lat,lon:pos.lon,bearing:course,path:line})
  }
  el('hide116').onclick=()=>el('toggleMap116').click();
- el('fit116').onclick=()=>{whole=!whole;nextMap=0};
+ el('fit116').onclick=()=>{
+   if(position107){
+     if(parkFit119)recenter108();else if(parkRoute119){parkFit119=true;clearTimeout(return108);hideNative()}
+     atMap=0;return
+   }
+   whole=!whole;nextMap=0
+ };
  function resize(val){
    srPrefs.split116=Math.round(Math.max(25,Math.min(50,val)));
    shape='';nextMap=0;controls()
@@ -170,7 +217,9 @@ const dashboard116=(()=>{
    if(k!==shape){
      shape=k;nextMap=nextStatus=0;
      hideNative();
-     if(!drive||!split)picker.hidden=true;
+     if(!position107&&!split)picker.hidden=true;
+     const dock=el('navControls116'),parent=position107?el('park107'):body;
+     if(dock.parentElement!==parent)parent.appendChild(dock);
      body.classList.toggle('drive116',drive);
      body.classList.toggle('split116',!!split);
      body.classList.toggle('narrow116',width<790);
@@ -189,6 +238,7 @@ const dashboard116=(()=>{
        bird.getContext('2d').setTransform(d,0,0,d,0,0)
      }
    }
+   if(position107)parkMap119();
    return width
  }
  function gauges116(p,radar,now){
@@ -233,10 +283,10 @@ const dashboard116=(()=>{
         action&&action!=='直行'&&[50,200].some(d=>lastDistance>d&&meters<=d))
        notify('前方 '+distance(meters)+' '+action,now);
      turn=step;lastDistance=meters;
-     if(key&&oldRoute!==key)notify('開始導航',now);
+     if(key&&oldRoute!==key)notify(sr108.active?.resumed119?'已接續原目的地導航':'開始導航',now);
      if(view.r?.held&&!oldHeld)notify('等待路線更新',now);
      if(oldHeld&&view.r&&!view.r.held)notify('路線已更新',now);
-     if(oldRoute&&!key){whole=false;notify('導航已暫停或結束',now)}
+     if(oldRoute&&!key){whole=false;notify(sr108.pending?'接續導航中…':'導航已暫停或結束',now)}
      oldRoute=key;oldHeld=!!view.r?.held;
      if(expireNotice(now))el('toast116').hidden=true;
      else{text('toast116',flash+'  ×');el('toast116').hidden=false}

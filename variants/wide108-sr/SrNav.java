@@ -33,6 +33,35 @@ public final class SrNav {
   @JavascriptInterface public void save(String json){
     if(json!=null&&json.length()<32768)prefs.edit().putString("prefs",json).apply();
   }
+  // One short-lived destination in private, non-backed-up storage. No route history.
+  private android.util.AtomicFile checkpoint(){
+    return new android.util.AtomicFile(new File(host.getNoBackupFilesDir(),"resume119.json"));
+  }
+  @JavascriptInterface public void navCheckpoint119(String json){
+    synchronized(lock){
+      android.util.AtomicFile file=checkpoint();
+      if(json==null||json.isEmpty()){file.delete();return;}
+      if(json.length()>512)return;
+      FileOutputStream out=null;
+      try{
+        out=file.startWrite();
+        out.write(json.getBytes("UTF-8"));
+        file.finishWrite(out);
+      }catch(IOException e){if(out!=null)file.failWrite(out);}
+    }
+  }
+  @JavascriptInterface public String navPending119(){
+    synchronized(lock){
+      android.util.AtomicFile file=checkpoint();
+      try{
+        if(!file.getBaseFile().exists())return "";
+        String data=new String(file.readFully(),"UTF-8");
+        long age=System.currentTimeMillis()-new JSONObject(data).getLong("time");
+        if(age>=0&&age<7200000L&&data.length()<=512)return data;
+      }catch(Exception ignored){}
+      file.delete();return "";
+    }
+  }
   static final String KEY="bridge.sr110";
   static java.security.KeyStore store() throws Exception {
     java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");
@@ -125,6 +154,23 @@ public final class SrNav {
       try{
         host.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(safe)).setPackage("com.google.android.apps.maps"));
       }catch(RuntimeException e){report("srNotice('無法開啟 Google 地圖，請貼上目的地座標')");}
+    });
+  }
+  // Only copy the selected coordinate pair in response to an explicit tap.
+  @JavascriptInterface public void copyCoords119(double lat,double lon){
+    host.runOnUiThread(()->{
+      boolean ok=false;
+      try{
+        if(Update116.foreground(host,web)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180){
+          ClipData clip=ClipData.newPlainText("SR",String.format(Locale.US,"%.5f, %.5f",lat,lon));
+          android.os.PersistableBundle flags=new android.os.PersistableBundle();
+          flags.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE,true);
+          clip.getDescription().setExtras(flags);
+          host.getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+          ok=true;
+        }
+      }catch(RuntimeException ignored){}
+      report("window.srCopied119("+ok+")");
     });
   }
   // Explicit paste only. Never read the clipboard on resume or in the background.

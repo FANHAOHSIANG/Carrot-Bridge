@@ -24,7 +24,7 @@ let updateVehicleSeen116=false;
 function stationary116(){
  const c=fresh('carState',1100);
  if(frames.carState||fresh('deviceState',2000)?.started)updateVehicleSeen116=true;
- if(demo||sr108.active||view.nav||typeof paused!=='undefined'&&paused)return false;
+ if(demo||sr108.active||sr108.pending||view.nav||typeof paused!=='undefined'&&paused)return false;
  if(c)return c.gearShifter==='park'&&Number.isFinite(c.vEgo)&&Math.abs(c.vEgo)<.2;
  // Standalone update at home. Do not assume a lost drive feed means parked.
  return !updateVehicleSeen116&&!frames.carState&&!fresh('deviceState',2000)?.started&&!(view.fix?.speed>.5)

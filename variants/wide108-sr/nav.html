@@ -108,6 +108,28 @@ body.park107 #zoom{display:grid}
 @media(max-width:610px){#front116{top:140px;right:10px;width:min(92vw,300px)}}
 @media(max-height:360px){#front116{top:55px;right:10px}.front116-on #forecast,.front116-on #zoom{visibility:hidden}}
 @media(max-width:610px){.front116-on #forecast,.front116-on #zoom{visibility:hidden}}
+#panel104 :is(#connections119,#edit119){background:#102c40;padding:12px;border:1px solid #275066;border-radius:15px;margin:8px 0 12px}
+#panel104 #connections119 small{margin:8px 0;overflow-wrap:anywhere}
+#panel104 #connections119 [data-tone]:before,#picker116 [data-tone]:before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:#93a9b9}
+#panel104 [data-tone=ok]:before,#picker116 [data-tone=ok]:before{background:#56dfbd!important}
+#panel104 [data-tone=warn]:before,#picker116 [data-tone=warn]:before{background:#ffbd62!important}
+#connections119 .bar:first-child,#edit119 .bar:first-child{justify-content:space-between}
+#panel104 #connections119 .bar:last-child{margin:0}
+#panel104 .quick119{display:flex;align-items:center;gap:6px}
+#panel104 .quick119 .item{flex:1;min-width:0;overflow-wrap:anywhere;border-left:3px solid #45d9c0}
+#panel104 .quick119 .item small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel104 .quick119 button+button{color:#99e9df;white-space:nowrap}
+#panel104 #slot119{max-width:100%}
+#panel104 #error119,#panel104 #testTDX119{color:#ffcc81}
+#panel104 #chosen119{margin-bottom:9px;overflow-wrap:anywhere}
+#panel104 #remove119{color:#ffb6a6}
+#panel104 #suggest119 button{font-size:14px}
+#park107 #address107{background:var(--paper);color:var(--ink);font-variant-numeric:tabular-nums}
+#park107 #address107:enabled:after{content:" 複製";color:#33bfcb;margin-left:5px;font-size:12px}
+#park107 #address107:disabled{opacity:1}
+#park107 #copied119{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#102a40;color:white;padding:6px 12px;border-radius:12px;width:max-content;max-width:92vw;text-align:center}
+body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-width:97vw;flex-wrap:wrap}
+@media(max-width:570px){#park107 #address107{flex-basis:100%;max-width:100%}}
 </style>
 <section id="front116" aria-label="前鏡頭預覽" hidden>
 <div class="picture"><img hidden id="frontImg116" alt="C4 前鏡頭"><span id="camWait116" role="status">連接前鏡頭</span><span id="camCaption116" hidden></span></div>
@@ -115,7 +137,7 @@ body.park107 #zoom{display:grid}
 </section>
 <span id="watch106" hidden></span>
 <span id="badge105" hidden></span>
-<div id="park107"><div id="address107"></div><button id="home107" hidden>回到位置</button><button id="locate107" hidden>定位授權</button></div>
+<div id="park107"><button id="address107" aria-label="複製顯示的座標" disabled></button><span id="copied119" role="status" hidden></span><button id="home107" hidden>回到位置</button><button id="locate107" hidden>定位授權</button></div>
 <aside id="appNotice116" hidden aria-live="polite" aria-label="App 更新">
 <strong id="appTitle116"></strong><small id="appDetail116"></small>
 <div><button id="laterApp116">明天提醒</button><button id="applyApp116">立即更新</button></div>
@@ -131,9 +153,16 @@ body.park107 #zoom{display:grid}
 <div class="bar"><button id="plan108">Valhalla 選路</button><button id="route104">高德選路</button><button id="start104">高德背景導航</button></div>
 <div id="preview108" hidden><small id="trafficHint112">路線全覽</small><canvas width="720" height="260" id="overview108"></canvas>
 <div id="choices108"></div><div class="bar"><button id="begin108">開始 Valhalla 導航</button><button id="cancel108">收起</button></div></div>
-<div class="bar"><button id="home104">設為住家</button><button id="work104">設為公司</button></div>
+<div class="bar"><button id="bookmark119">＋ 設為快捷地點</button><small id="count119"></small></div>
 <small>近似門牌與道路中段可能偏離入口，請先核對。</small><hr>
 </div>
+<section id="edit119" hidden aria-label="編輯快捷地點">
+<div class="bar"><strong id="editTitle119">新增快捷地點</strong><button id="cancel119">取消</button></div>
+<small id="chosen119"></small>
+<div class="bar"><select id="slot119" aria-label="新增或取代快捷地點"></select><input id="label119" aria-label="快捷名稱" placeholder="自訂名稱" maxlength="16" autocomplete="off"></div>
+<div class="bar" id="suggest119"><button>住家</button><button>公司</button><button>充電站</button></div>
+<div class="bar"><button id="save119" class="go">儲存</button><button id="remove119">移除</button><small id="error119" role="status"></small></div>
+</section>
 <div id="list104" aria-label="候選地點"></div>
 <div id="navTools117" class="bar"><small>短連結會連線 Google，請核對目的地。</small><button id="stop104">結束高德導航</button><button id="end108" hidden>結束 Valhalla 導航</button></div>
 <hr>
@@ -146,16 +175,20 @@ body.park107 #zoom{display:grid}
 <small id="autoNote116">包含 SR 台灣測試版。只有按下更新後才會下載。</small>
 <button id="allowApp116" hidden>開啟系統通知</button>
 </details>
-<div class="bar"><button id="searchKey116">我的 Google 金鑰</button><button id="pair108">授權導航</button><button id="install108" hidden>下載離線圖資</button></div>
+<section id="connections119" aria-label="連線狀態">
+<div class="bar"><strong>連線狀態</strong><button id="refresh119">重新讀取</button></div>
+<small id="googleState119" role="status"></small><small id="trafficStatus112" role="status">TDX · 等待 C4 回報</small>
+<div class="bar"><button id="searchKey116">我的 Google 金鑰</button><button id="openSource119">圖源</button></div></section>
+<div class="bar"><button id="pair108">授權導航</button><button id="install108" hidden>下載離線圖資</button></div>
 <small id="osm108" role="status">台灣離線搜尋 · 連線 C4 可使用 Valhalla</small>
 <label><input type="checkbox" id="review116"> 顯示導航核對數值（唯讀）</label>
-<small id="trafficStatus112">無即時資料時使用離線估算</small>
+
 <details id="setting112"><summary>路況設定</summary>
 <select id="mode112" aria-label="路況來源"><option value="public">高公局公開資料 · 國道</option><option value="tdx">TDX · 國道＋省道</option><option value="off">純離線</option></select>
 <div id="credentials112" hidden>
 <select id="cadence113" aria-label="TDX 更新間隔"><option value="120">省額 · 每 2 分鐘</option><option value="60">每 1 分鐘</option></select><small id="stored113"></small><input id="id112" autocomplete="off" placeholder="TDX Client ID" maxlength="256"><input id="secret112" type="password" autocomplete="new-password" placeholder="TDX Client Secret" maxlength="256"></div>
 <small>只傳給配對的 C4。儲存其他模式會移除舊金鑰。TDX 依帳號方案計量。</small>
-<button id="save112" type="button">儲存路況設定</button></details>
+<button id="save112" type="button">儲存路況設定</button> <button id="checkTDX119" hidden>測試已存 TDX</button><small id="testTDX119" role="status"></small></details>
 <div id="paneltools108" class="bar"><button id="frontOpen116">前鏡頭</button><button id="export111">行車日誌</button><button id="lite104"></button></div>
 <hr><div class="bar"><button id="toggle105">車道穩定</button><small id="info105"></small></div>
 <div class="bar"><button id="lanes113">車道線 關</button><button id="road106"></button><button id="start106" class="go"></button></div>

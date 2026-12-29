@@ -14,7 +14,7 @@ def patch():
     sub('const n=text?JSON.parse(text):null;', 'const n=text?JSON.parse(text):null;if(n||auto)autoSeen116=true;')
     sub('function autoLanes(flags){','function autoLanes(flags){received105=clock();')
     sub('function disconnect(){','function disconnect(){lane105.clear();received105=-Infinity;')
-    sub("el('leave').onclick=()=>{disconnect();", "el('leave').onclick=()=>{locations107.leave();lastBearing116=null;disconnect();")
+    sub("el('leave').onclick=()=>{disconnect();", "el('leave').onclick=()=>{locations107.leave();lastBearing116=null;sr108.suspend119();disconnect();")
     sub('const roadInk=new Path2D();','if((srLight()||unified106()&&demo)&&srCamera){srInk(m)}else{const roadInk=new Path2D();')
     sub('ctx.fill(roadInk);','ctx.fill(roadInk);}')
     sub('return;frameAt=now;', 'return;frameAt=now;srCount(now);')
@@ -114,8 +114,8 @@ function unpack(buf){""")
       if(window.Bridge111){watch111()}else if(validIP(saved)){ip=saved;el('ip').value=ip;connect()}
       heartbeat107()
     }""")
-    sub('function suspendSR(){stop106();','function suspendSR(){journal111("sr_close");sr108.end();if(window.Position107)Position107.pause();stop106();')
-    sub('function resumeSR(){paused=false;', 'function resumeSR(){paused=false;journal111("sr_open");heartbeat107();')
+    sub('function suspendSR(){stop106();','function suspendSR(){journal111("sr_close");sr108.suspend119();if(window.Position107)Position107.pause();stop106();')
+    sub('function resumeSR(){paused=false;', 'function resumeSR(){paused=false;journal111("sr_open");sr108.restore119();heartbeat107();')
     sub('const fix=goodFix(f)?f:null;',"""locate107(now,g,fromC4);
   const live107=goodFix(f)&&f.speed>=1.3;
   const vehicle116=fresh('carState',800);
@@ -223,6 +223,12 @@ function unpack(buf){""")
   if(W!==driveWidth116||H!==innerHeight""")
     sub('W=innerWidth;H=innerHeight;', 'W=driveWidth116;H=innerHeight;')
     sub('  if(now-statsAt>200||!atMap){update(now);if(!demo){updatePark107(now);sr108.caption()}atMap=statsAt=now}\n  const {m,r}=view', '  const {m,r}=view')
+    # Keep a still-current Amap broadcast on brief interruptions. Neither the
+    # monotonic timestamp nor the wall-clock deadline is renewed on resume.
+    sub("lanes='';auto=null;disconnect();","lanes='';disconnect();")
+    sub('auto=null,autoAt=0,','auto=null,autoAt=0,autoWall119=0,')
+    sub('auto=n;autoAt=clock()-age;', 'auto=n;autoAt=clock()-age;autoWall119=Date.now()-age;')
+    sub('paused=false;journal111("sr_open");','paused=false;if(auto&&(clock()-autoAt>=4500||Date.now()-autoWall119>=4500||Date.now()<autoWall119))auto=null;journal111("sr_open");')
     sub('function suspendSR(){','function suspendSR(){speedAlerts116.stop();')
     sub('  if(radar&&showCars){', """  const data116=perception116.read(now),targets116=[];
   dashboard116.frame(now,data116,radar);

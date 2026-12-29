@@ -1,3 +1,29 @@
+let parkFit119=false,parkRoute119=null,center119=0,copyTimer119;
+function parkLine119(q){
+ if(!q||q.last)return null;
+ if(sr108.active)return sr108.key?sr108.active.path:null;
+ const c=fresh('carrotNavi',2500),s=c?.navigationStatus,r=c?.route;
+ if(!view.nav||!c?.connected||!s?.guidanceActive||s.offRoute||!s.routePresent||
+    !r?.present||!(r.remainingDistanceM>0)||!(Math.abs(r.remainingDistanceM-view.nav.remaining)<=100))return null;
+ const path=r.polyline;
+ return Array.isArray(path)&&path.length>1&&path.length<=8192&&path.every(p=>Array.isArray(p)&&
+   Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[0]>=118&&p[0]<=123&&p[1]>=21&&p[1]<=27)?path:null
+}
+function parkNotice119(msg){
+ const n=el('copied119');n.textContent=msg;n.hidden=false;
+ clearTimeout(copyTimer119);copyTimer119=setTimeout(()=>n.hidden=true,2400)
+}
+window.srCopied119=ok=>parkNotice119(ok?'座標已複製':'複製失敗，請回到地圖再試');
+el('address107').onclick=async()=>{
+ const b=el('address107');
+ if(!position107?.q||b.disabled)return;
+ const pair=b.textContent.match(/^(\-?\d+\.\d{5}), (\-?\d+\.\d{5})$/);
+ if(!pair)return;
+ try{
+  if(window.Places?.copyCoords119)return Places.copyCoords119(+pair[1],+pair[2]);
+  await navigator.clipboard.writeText(pair[0]);srCopied119(true)
+ }catch(_){srCopied119(false)}
+};
 // Keep the last reliable orientation local to the map, never to route matching.
 let lastBearing116=null;
 function bearing116(p){
@@ -21,6 +47,8 @@ function updatePark107(now){
  const course=bearing116(park?park.q:view.fix);
  document.body.classList.toggle('park107',!!park);
  if(!park){
+   parkFit119=false;parkRoute119=null;
+   el('copied119').hidden=true;
    if(parkCache107||pointers108.size)recenter108()
    return
  }
@@ -46,7 +74,14 @@ function updatePark107(now){
  el('locate107').hidden=!!q&&!q.last;
  el('locate107').textContent=grant107===false?'允許定位':!enabled107?'開啟定位':q?'更新位置':'定位設定';
  el('home107').hidden=!q;
- el('address107').textContent=!q?detail:q.lat.toFixed(5)+' , '+q.lon.toFixed(5);
+ const b=el('address107');
+ b.disabled=!q||!Number.isFinite(q.lat)||!Number.isFinite(q.lon);
+ b.textContent=b.disabled?detail:q.lat.toFixed(5)+', '+q.lon.toFixed(5);
+ b.setAttribute('aria-label',b.disabled?detail:'複製'+mode+'座標 '+b.textContent);
+ parkRoute119=parkLine119(q);
+ if(!parkRoute119)parkFit119=false;
+ el('fit116').hidden=!parkRoute119;
+ el('fit116').textContent=parkFit119?'回到位置':sr108.active?'路線全覽':'前方路線';
  if(!el('settings').hidden)el('diag').textContent+='\n地圖　'+mode+' · '+detail;
  if(!el('panel104').hidden)el('fix104').textContent=detail;
  if(parkCache107?.q&&q&&Math.hypot((q.lat-parkCache107.q.lat)*110900,(q.lon-parkCache107.q.lon)*101000)>60)pan107=[0,0];
@@ -62,6 +97,7 @@ el('locate107').onclick=()=>{
 let return108=0;
 const pointers108=new Map();
 function recenter108(){
+ parkFit119=false;center119++;atMap=0;
  clearTimeout(return108);pan107=[0,0];zoom=srPrefs.driveZoom||1;
  drag107=null;pointers108.clear();parkCache107=null
 }
@@ -70,7 +106,7 @@ function later108(){
  if(!pointers108.size)return108=setTimeout(()=>{if(position107&&!demo)recenter108()},12000)
 }
 el('home107').onclick=()=>{recenter108();heartbeat107()};
-for(const k of ['plus','minus'])el(k).addEventListener('click',()=>{if(position107)later108()});
+for(const k of ['plus','minus'])el(k).addEventListener('click',()=>{if(position107){parkFit119=false;atMap=0;later108()}});
 function gesture108(){
  const [a,b]=pointers108.values();
  if(!a)return null;
@@ -79,7 +115,7 @@ function gesture108(){
 }
 cv.addEventListener('pointerdown',e=>{
  if(!position107?.q||demo||pointers108.size>=2)return;
- clearTimeout(return108);cv.setPointerCapture(e.pointerId);
+ parkFit119=false;atMap=0;clearTimeout(return108);cv.setPointerCapture(e.pointerId);
  pointers108.set(e.pointerId,{x:e.clientX,y:e.clientY});drag107=gesture108()
 });
 cv.addEventListener('pointermove',e=>{
@@ -99,14 +135,27 @@ for(const name of ['lostpointercapture','pointerup','pointercancel'])cv.addEvent
 function drawPark107(){
  const {q,hasArea}=position107;
  const rotation108=-(bearing116(q)??0)*rad;
- const key=[W,H,zoom,rotation108,sr108.key,light,q?.lat,q?.lon,q?.last,q?.accuracy,hasArea,...pan107].join('/');
- if(parkCache107?.key===key&&parkCache107.rows===rows&&parkCache107.city===nearby3d&&parkCache107.canvasWidth===cv.width)return;
- parkCache107={key,rows,city:nearby3d,q,canvasWidth:cv.width};
+ const key=[W,H,zoom,parkFit119,rotation108,sr108.key,light,q?.lat,q?.lon,q?.last,q?.accuracy,hasArea,...pan107].join('/');
+ if(parkCache107?.route===parkRoute119&&parkCache107?.key===key&&parkCache107.rows===rows&&parkCache107.city===nearby3d&&parkCache107.canvasWidth===cv.width)return;
+ parkCache107={route:parkRoute119,key,rows,city:nearby3d,q,canvasWidth:cv.width};
  const color=(sun,moon)=>light?sun:moon;
  ctx.save();
  ctx.fillStyle=color('#e7eee9','#152738');ctx.fillRect(0,0,W,H);
- const cx=W*.5+pan107[0],cy=H*.535+pan107[1],scale=Math.max(.85,Math.min(W/355,H/254))*zoom;
+ let cx=W*.5+pan107[0],cy=H*.535+pan107[1],scale=Math.max(.85,Math.min(W/355,H/254))*zoom;
  const co=Math.cos(rotation108),si=Math.sin(rotation108);
+ if(parkFit119&&parkRoute119){
+   let l=0,r=0,t=0,b=0;
+   const mx=111320*Math.cos(q.lat*rad);
+   for(let i=sr108.active?.index||0;i<parkRoute119.length;i++){
+     const pt=parkRoute119[i],dx=(pt[0]-q.lon)*mx,dy=(q.lat-pt[1])*110900;
+     const x=dx*co-dy*si,y=dx*si+dy*co;
+     l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)
+   }
+   const top=document.querySelector('header').getBoundingClientRect().bottom+26;
+   const bottom=Math.max(top+32,el('park107').getBoundingClientRect().top-24);
+   scale=Math.min(scale,(W-150)/Math.max(r-l,1),(bottom-top)/Math.max(b-t,1));
+   cx=W/2-(l+r)*scale/2;cy=(top+bottom)/2-(t+b)*scale/2
+ }
  const coords=pt=>{
    const x=(pt[0]-q.lon)*111320*Math.cos(q.lat*rad)*scale,y=(q.lat-pt[1])*110900*scale;
    return [cx+x*co-y*si,cy+x*si+y*co]
@@ -166,7 +215,11 @@ function drawPark107(){
  }
  painted107=count;
  if(q){
-   if(!q.last)sr108.parked(ctx,coords);
+   if(parkRoute119&&(parkFit119||!sr108.active)){
+     ctx.beginPath();ctx.strokeStyle='#1581ef';ctx.lineWidth=5;ctx.lineJoin='round';
+     for(let i=sr108.active?.index||0;i<parkRoute119.length;i++)ctx.lineTo(...coords(parkRoute119[i]));
+     ctx.stroke()
+   }else if(!q.last)sr108.parked(ctx,coords);
    const accent=q.last?color('#ae6614','#e89d3f'):'#1676ef';
    function circle(r,fill,stroke,width){
      ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
@@ -184,7 +237,7 @@ function drawPark107(){
    ctx.fillStyle=accent;ctx.fillRect(-9,0,5,2.5);ctx.fillRect(4,0,5,2.5);
    ctx.fillStyle='#ffffff';ctx.fillRect(-10,5,4,4);ctx.fillRect(6,5,4,4);ctx.restore();
    ctx.font='600 12px system-ui';ctx.textAlign='left';ctx.fillStyle=color('#325268','#d3e6f2');
-   const metres=scale>2?20:50;
+   const metres=[20,50,100,200,500,1000,2000,5000,10000,20000,50000].find(m=>m*scale>=38)||50000;
    ctx.fillText(metres+' m',17,H-49);ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=2;
    ctx.beginPath();ctx.moveTo(17,H-42);ctx.lineTo(17+metres*scale,H-42);ctx.stroke();
    if(!count){

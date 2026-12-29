@@ -22,6 +22,11 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 #divider116 span{position:absolute;padding:0 5px;height:68px;background:#122c42;border:1px solid #7898af;color:#cee8f8;border-radius:9px;line-height:64px;font-weight:bold;font-size:17px}
 .split116 #navControls116{position:fixed;display:flex;gap:7px;bottom:var(--bottom);right:var(--side);z-index:2}
 .split116.mirror116 #navControls116{left:var(--side);right:auto}
+.park107 #navControls116{display:flex;gap:5px}
+.park107 #navControls116 #hide116,#navControls116 [hidden]{display:none!important}
+.park107 #navControls116 button{padding:7px 11px}
+#park107 #source116{background:#08758a;color:white}
+#picker116 #roadNote119{font-size:14px;color:#c4dae9}
 #navControls116 button{background:var(--paper);color:var(--ink);font:600 14px system-ui;border:1px solid var(--edge);min-width:43px;border-radius:12px;padding:9px}
 .drive116 #vision116,.drive116 #signals116:not([hidden]),.drive116 #toast116:not([hidden]){
  display:flex;position:fixed;align-items:center;gap:7px;z-index:2;padding:7px 12px;border-radius:12px;
@@ -204,7 +209,7 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 <div id="picker116" role="dialog" aria-label="地圖與目的地" hidden><section>
 <h3>地圖與目的地</h3>
 <div><button id="localMap116">SR 離線地圖</button><button id="embedded116">Google 內嵌地圖</button></div>
-<p id="providerNote116"></p>
+<p id="providerNote116"></p><p id="roadNote119" role="status">TDX · 等待 C4 回報</p>
 <button id="keyInfo116"><span>我的 Google 金鑰</span><small id="keyLabel116"></small></button>
 <div><button id="openGoogle116">Google 地圖搜尋 ↗</button><button id="import116">貼上地點</button></div>
 <p id="importHelp116">貼上分享連結或座標免金鑰。確認目的地後，由 SR 規劃路線。</p>

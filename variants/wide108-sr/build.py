@@ -46,7 +46,7 @@ p.write_text(s+"""
 from shield_hooks116 import patch as patch_shield116
 patch_shield116(primary, '/tmp/dex')
 html=Path('/tmp/new.html').read_text()
-assert 'srMotion' in html and len(html)<260000
+assert 'srMotion' in html and len(html.encode('utf-8'))<300000
 with TemporaryDirectory() as tmp:
     w=Path(tmp);classes=w/'classes';dex=w/'dex';dex.mkdir()
     journal=Path("Journal111.java").read_text().replace("@SR_VERSION@",str(VERSION))

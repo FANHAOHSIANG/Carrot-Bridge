@@ -27,7 +27,10 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
   private long last, serial;
   private FrameLayout box;
   private View mapView;
-  private Object map, line;
+  private Object map, line, marker;
+  private int centered=-1;
+  private double appliedZoom;
+  private boolean parking;
   private JSONObject frame;
 
   GooglePanel116(Activity a,WebView w){
@@ -78,7 +81,11 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
     web.post(()->{
       if(editing||!available()||!started||!resumed||!web.isShown()||!web.isAttachedToWindow()||host.isDestroyed()){close();return;}
       try{
-        frame=new JSONObject(data);
+        JSONObject next=new JSONObject(data);
+        boolean park=next.optBoolean("park");
+        if(box!=null&&park!=parking)close();
+        parking=park;
+        frame=next;
         last=SystemClock.uptimeMillis();
         if(box==null){
           if(!noo.activate(host)){failed();return;}
@@ -126,7 +133,10 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
     box.addView(mapView,new FrameLayout.LayoutParams(-1,-1));
     // Leave all attribution and controls unobscured. Load behind the local map.
     box.setAlpha(0);
-    ((ViewGroup)host.findViewById(android.R.id.content)).addView(box,new FrameLayout.LayoutParams(1,1));
+    // SrTw is a Dialog above the Activity. Its content owns the MapView too.
+    FrameLayout root=web.getRootView().findViewById(android.R.id.content);
+    if(root==null||root.getWindowToken()!=web.getWindowToken())throw new IllegalStateException();
+    root.addView(box,new FrameLayout.LayoutParams(1,1));
     call(mapView,"onCreate",Bundle.class,null);
     call(mapView,"onStart");call(mapView,"onResume");running=true;
     listen(mapView,"getMapAsync","OnMapReadyCallback",g->{
@@ -134,9 +144,16 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
       Object settings=call(g,"getUiSettings");
       for(String name:new String[]{"setAllGesturesEnabled","setMapToolbarEnabled","setCompassEnabled"})
         call(settings,name,boolean.class,false);
+      if(parking){
+        call(settings,"setScrollGesturesEnabled",boolean.class,true);
+        call(settings,"setZoomGesturesEnabled",boolean.class,true);
+      }
       listen(g,"setOnMapLongClickListener","GoogleMap$OnMapLongClickListener",this::pick);
       listen(g,"setOnPoiClickListener","GoogleMap$OnPoiClickListener",p->pick(p.getClass().getField("latLng").get(p)));
-      listen(g,"setOnMapLoadedCallback","GoogleMap$OnMapLoadedCallback",x->{ready=true;box.setAlpha(1);});
+      listen(g,"setOnMapLoadedCallback","GoogleMap$OnMapLoadedCallback",x->{
+        ready=true;box.setAlpha(1);
+        web.evaluateJavascript("window.srMapLoaded119?.()",null);
+      });
       Object options=type("model.PolylineOptions").getConstructor().newInstance();
       call(options,"color",int.class,0xff007bf5);
       call(options,"width",float.class,5f*web.getResources().getDisplayMetrics().density);
@@ -150,9 +167,9 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
     int w=web.getWidth(),h=web.getHeight();
     int x=(int)Math.round(frame.getDouble("x")*w), y=(int)Math.round(frame.getDouble("y")*h);
     int a=(int)Math.round(frame.getDouble("w")*w), b=(int)Math.round(frame.getDouble("h")*h);
-    if(x<0||y<0||x+a>w+1||y+b>h+1||a<100||b<96||a>w*.51)throw new IllegalArgumentException();
+    if(x<0||y<0||x+a>w+1||y+b>h+1||a<100||b<96||(!parking&&a>w*.51))throw new IllegalArgumentException();
     int[] pos=new int[2],root=new int[2];
-    web.getLocationInWindow(pos);host.findViewById(android.R.id.content).getLocationInWindow(root);
+    web.getLocationInWindow(pos);((View)box.getParent()).getLocationInWindow(root);
     FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)box.getLayoutParams();
     int left=pos[0]-root[0]+x,top=pos[1]-root[1]+y;
     if(p.leftMargin!=left||p.topMargin!=top||p.width!=a||p.height!=b){
@@ -165,17 +182,30 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
   }
   private void paint()throws Exception{
     Object center=point(frame.getDouble("lat"),frame.getDouble("lon"));
-    Object camera=type("model.CameraPosition").getConstructor(type("model.LatLng"),float.class,float.class,float.class)
-        .newInstance(center,16.7f,0f,(float)frame.getDouble("bearing"));
-    Object update=type("CameraUpdateFactory").getMethod("newCameraPosition",camera.getClass()).invoke(null,camera);
-    call(map,"moveCamera",type("CameraUpdate"),update);
+    double zoom=parking?Math.max(.65,Math.min(2.4,frame.optDouble("zoom",1))):1;
+    int request=frame.optInt("center",0);
+    // A parked map may be explored. Do not snap it back on every heartbeat.
+    if(!parking||centered!=request||appliedZoom!=zoom){
+      Object camera=type("model.CameraPosition").getConstructor(type("model.LatLng"),float.class,float.class,float.class)
+          .newInstance(center,(float)(16.7+Math.log(zoom)/Math.log(2)),0f,(float)frame.getDouble("bearing"));
+      Object update=type("CameraUpdateFactory").getMethod("newCameraPosition",camera.getClass()).invoke(null,camera);
+      call(map,"moveCamera",type("CameraUpdate"),update);
+      appliedZoom=zoom;centered=request;
+    }
+    if(parking){
+      if(marker==null){
+        Object options=type("model.MarkerOptions").getConstructor().newInstance();
+        call(options,"position",type("model.LatLng"),center);
+        marker=call(map,"addMarker",type("model.MarkerOptions"),options);
+      }else call(marker,"setPosition",type("model.LatLng"),center);
+    }
     JSONArray path=frame.getJSONArray("path");
     List<Object> points=new ArrayList<>();
     for(int i=0;i<Math.min(path.length(),100);i++){
       JSONArray p=path.getJSONArray(i);points.add(point(p.getDouble(0),p.getDouble(1)));
     }
     call(line,"setPoints",List.class,points);
-    if(box.getChildCount()==1){
+    if(!parking&&box.getChildCount()==1){
       TextView pin=new TextView(host);pin.setGravity(Gravity.CENTER);pin.setText("▲");
       pin.setTextColor(0xff0074dc);pin.setShadowLayer(5,0,0,0xffffffff);pin.setTextSize(25);
       box.addView(pin,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
@@ -199,7 +229,7 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
       try{call(mapView,"onDestroy");}catch(Exception|LinkageError ignored){}
     }
     if(box!=null&&box.getParent() instanceof ViewGroup)((ViewGroup)box.getParent()).removeView(box);
-    box=null;mapView=null;map=null;line=null;frame=null;running=ready=false;
+    box=null;mapView=null;map=null;marker=null;centered=-1;line=null;frame=null;running=ready=false;
   }
   public void onActivityStarted(Activity a){if(a==host)started=true;}
   public void onActivityResumed(Activity a){if(a==host)resumed=true;}

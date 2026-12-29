@@ -10,33 +10,107 @@ function mapLink(value=''){
  original=value;el('original116').hidden=!original||!window.Places?.openMapLink116
 }
 el('original116').onclick=()=>{if(original)Places.openMapLink116(original)};
-function commit(){if(window.Places)Places.save(JSON.stringify(srPrefs))}
+function commit(){
+ try{
+   const json=JSON.stringify(srPrefs);
+   if(!window.Places?.save||json.length>=32768)return false;
+   Places.save(json);return true
+ }catch(_){return false}
+}
+const validPlace=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
+if(!Array.isArray(srPrefs.quick119)){
+ srPrefs.quick119=[];
+ for(const [k,label] of [['home','住家'],['work','公司']]){
+   if(validPlace(srPrefs[k]))srPrefs.quick119.push({label,place:srPrefs[k]});
+   delete srPrefs[k]
+ }
+}
+const quick=srPrefs.quick119=srPrefs.quick119.filter(v=>v&&typeof v.label==='string'&&validPlace(v.place)).slice(0,5);
+const editor=el('edit119'),slots=el('slot119'),input=el('label119'),error=el('error119');
+let target119=null,editing119=false;
+function hideEditor(){editor.hidden=true;target119=null;input.value='';error.textContent=''}
+function editPlace(place,index=-1){
+ hideEditor();target119=place;editing119=index>=0;
+ el('editTitle119').textContent=editing119?'編輯快捷地點':quick.length>=5?'已滿 5 個，請選擇要取代的地點':'新增快捷地點';
+ el('chosen119').textContent=place.name+' · '+place.lat.toFixed(5)+', '+place.lon.toFixed(5);
+ slots.replaceChildren();
+ if(!editing119)slots.add(new Option(quick.length<5?'新增地點':'選擇要取代的地點','-1'));
+ quick.forEach((q,i)=>slots.add(new Option('取代「'+q.label+'」',String(i))));
+ slots.value=String(index);slots.hidden=editing119||!quick.length;
+ el('remove119').hidden=!editing119;
+ el('remove119').textContent='移除';
+ input.value=editing119?quick[index].label:String(place.name||'').slice(0,16);
+ editor.hidden=false;
+ slots.onchange();
+ editor.scrollIntoView({block:'nearest'})
+}
+slots.onchange=()=>{
+ error.textContent='';
+ el('save119').disabled=slots.value==='-1'&&quick.length>=5;
+ el('save119').textContent=editing119?'儲存名稱':slots.value==='-1'?'儲存':'確認取代';
+ if(!editing119)input.value=quick[+slots.value]?.label||String(target119.name||'').slice(0,16)
+};
+el('suggest119').onclick=e=>{if(e.target.tagName==='BUTTON')input.value=e.target.textContent};
+el('bookmark119').onclick=()=>{if(validPlace(picked))editPlace(picked)};
+el('cancel119').onclick=hideEditor;
+el('save119').onclick=()=>{
+ const label=input.value.trim(),i=Number(slots.value);
+ if(!target119||editor.hidden)return;
+ if(!label||label.length>16)return error.textContent='請輸入 1 至 16 字';
+ if(quick.some((v,j)=>i!==j&&v.label===label))return error.textContent='名稱已使用，請換個名稱或選擇取代';
+ if(i<0&&quick.length>=5)return error.textContent='最多 5 個，請先選擇要取代的地點';
+ if(!Number.isInteger(i)||i< -1||i>=quick.length)return;
+ const previous=quick.slice();
+ quick[i<0?quick.length:i]={label,place:target119};
+ if(!commit()){quick.splice(0,quick.length,...previous);error.textContent='無法儲存，請稍後再試';return}
+ const edited=editing119||node('list').querySelector('.quick119');
+ hideEditor();
+ if(edited)saved();else el('count119').textContent=quick.length+' / 5';
+ show('已儲存「'+label+'」')
+};
+el('remove119').onclick=()=>{
+ if(editor.hidden||!editing119)return;
+ const b=el('remove119');
+ if(b.textContent==='移除'){b.textContent='確認移除';return}
+ const i=+slots.value,removed=quick.splice(i,1);
+ if(!commit()){quick.splice(i,0,...removed);error.textContent='無法儲存變更';return}
+ saved()
+};
+
 function describe(p){
  let f=!demo&&(view.rest116?.point||view.fix);
  const distance=f?Math.hypot((f.lat-p.lat)*110.9,(f.lon-p.lon)*101):null;
  return [p.kind,p.addr===p.name?'':p.addr,distance==null?'':distance.toFixed(1)+' km',p.lat.toFixed(5)+', '+p.lon.toFixed(5)].filter(Boolean).join(' · ')
 }
 function choose(p){
+ hideEditor();el('count119').textContent=quick.length+' / 5';
  sr108.select(p);picked=p;node('picked').hidden=false;node('name').textContent=p.name;
  node('addr').textContent=describe(p);node('panel').scrollTop=0;show('');
 }
-function item(p,prefix=''){
+function item(p,prefix='',index=-1){
  let b=document.createElement('button'),s=document.createElement('small');
- b.className='item';b.textContent=prefix+p.name;s.textContent=describe(p);b.appendChild(s);
- b.onclick=()=>choose(p);node('list').appendChild(b)
+ b.className='item';b.textContent=index>=0&&p.name?.startsWith('座標 · ')?quick[index].label:prefix+p.name;
+ s.textContent=describe(p);b.appendChild(s);
+ b.onclick=()=>choose(p);
+ if(index<0){node('list').appendChild(b);return}
+ const row=document.createElement('div'),edit=document.createElement('button');
+ row.className='quick119';edit.textContent='編輯';edit.setAttribute('aria-label','編輯'+quick[index].label);
+ edit.onclick=()=>{node('picked').hidden=true;picked=null;sr108.select(null);editPlace(p,index)};
+ row.append(b,edit);node('list').appendChild(row)
 }
 function top117(){
+ hideEditor();
  node('panel').scrollTop=0;node('list').scrollTop=0
 }
 function saved(){
  top117();picked=null;
  mapLink();sr108.select(null);token++;node('list').textContent='';node('picked').hidden=true;show('');
- for(let [k,n] of [['home','住家'],['work','公司']])if(srPrefs[k])item(srPrefs[k],n+' · ');
+ quick.forEach((v,i)=>item(v.place,v.label+' · ',i));
  for(let p of srPrefs.recent)item(p,'最近 · ');
- if(!node('list').children.length)show('搜尋後可將地點設為住家或公司');
- else{
-   let b=document.createElement('button');b.textContent='清除收藏和紀錄';
-   b.onclick=()=>{if(b.dataset.ok){srPrefs.recent=[];delete srPrefs.home;delete srPrefs.work;commit();saved()}else{b.dataset.ok='1';b.textContent='再次點選確認清除'}};
+ if(!node('list').children.length)show('選擇地點後，最多可以設定 5 個自訂快捷地點');
+ if(srPrefs.recent.length){
+   let b=document.createElement('button');b.textContent='清除最近紀錄';
+   b.onclick=()=>{if(b.dataset.ok){srPrefs.recent=[];commit();saved()}else{b.dataset.ok='1';b.textContent='再次點選確認清除'}};
    node('list').appendChild(b)
  }
 }
@@ -45,7 +119,7 @@ node('dest').onclick=()=>{
   node('panel').hidden=false;saved();sr108.refresh();
   node('fix').textContent=demo?'模擬預覽中，請退出模擬再導航':srMotion.status();
 };
-node('close').onclick=()=>{sr108.select(null);node('panel').hidden=true;node('query').blur();token++};
+node('close').onclick=()=>{hideEditor();sr108.select(null);node('panel').hidden=true;node('query').blur();token++};
 function label(){node('lite').textContent=srPrefs.lite?'輕量 ✓':'建物 3D'}
 label();
 node('lite').onclick=()=>{srPrefs.lite=!srPrefs.lite;label();commit();atMap=0;W=0;
@@ -103,7 +177,7 @@ window.srResolved116=(id,link)=>{
  show(m?.error||'短連結無法展開，請檢查網路，或開啟原地點後複製座標。')
 };
 node('query').addEventListener('input',()=>{
- mapLink();token++;picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();show('')
+ hideEditor();mapLink();token++;picked=null;sr108.select(null);node('picked').hidden=true;node('list').replaceChildren();show('')
 });
 el('paste116').onclick=()=>{
  top117();
@@ -130,7 +204,6 @@ el('google116').onclick=()=>{
  Places.google116(q)
 };
 node('go').onclick=search;node('query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)search()};
-for(let k of ['home','work'])node(k).onclick=()=>{if(picked){srPrefs[k]=picked;commit();show(k==='home'?'已儲存住家':'已儲存公司')}};
 window.remember108=p=>{srPrefs.recent=[p,...srPrefs.recent.filter(t=>p.lat!==t.lat||p.lon!==t.lon)].slice(0,10);commit()};
 for(let action of ['start','route','stop'])node(action).onclick=()=>{
  if(demo)return show('請先退出模擬');
@@ -138,6 +211,6 @@ for(let action of ['start','route','stop'])node(action).onclick=()=>{
  if(action==='stop'){Places.send(action,'',23,121,0);return}
  if(!picked)return;
  srPrefs.recent=[picked,...srPrefs.recent.filter(p=>p.lat!==picked.lat||p.lon!==picked.lon)].slice(0,10);commit();
- if(sr108.active)sr108.end('amap');Places.send(action,picked.name,picked.lat,picked.lon,0)
+ if(sr108.active||sr108.pending)sr108.end('amap');Places.send(action,picked.name,picked.lat,picked.lon,0)
 };
 })();

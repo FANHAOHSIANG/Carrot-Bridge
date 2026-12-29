@@ -49,10 +49,11 @@ async def exercise(app,key):
    await page.goto('http://localhost/')
    with zipfile.ZipFile('/tmp/counts.zip') as z:
     roads=[t for y in (1239,1240) for t in json.loads(gzip.decompress(z.read(f'assets/tw_hcop/6048_{y}.json.gz')))['r']]
-   await page.evaluate("""async ([port,roads,hex])=>{
+   mount="""async ([port,roads,hex])=>{
     const Native=window.WebSocket;
     window.WebSocket=class extends Native{constructor(addr,proto){super(addr.replace('192.168.1.128:7000','127.0.0.1:'+port),proto)}};
-    window.Local={roads(x,y){mapRows(x,y,roads,"")},save(){}};window.Places={save(){},find(id){srFound(id,[])}};
+    window.Local={roads(x,y){mapRows(x,y,roads,"")},save(){}};
+    window.Places={...window.Places,save(){},find(id){srFound(id,[])}};
     const key=await crypto.subtle.importKey('raw',new Uint8Array(hex.match(/../g).map(h=>parseInt(h,16))),'AES-GCM',false,['encrypt','decrypt']);
     Places.paired110=()=>true;
     Places.frame110=async(aad,value)=>{
@@ -66,7 +67,10 @@ async def exercise(app,key):
     boot('');ip='192.168.1.128';permit107(true,true,true);
     window.loc={lat:24.804,lon:120.968,speed:0,age:0,accuracy:6};
     window.gpsTimer=setInterval(()=>phoneFix(loc),300)
-   }""",[runner.addresses[0][1],roads,key])
+   }"""
+   async def bind():
+    await page.evaluate(mount,[runner.addresses[0][1],roads,key])
+   await bind()
    await page.wait_for_timeout(650)
    await page.evaluate("""async()=>{
     if(!sr108.rpc)throw Error("missing secure settings interface");
@@ -110,6 +114,10 @@ async def exercise(app,key):
    await page.wait_for_function("()=>!!sr108.active?.session?.traffic?.get(clock())")
    print('PASS simulated TDX speed overlay on real Hsinchu road',await page.evaluate("el('source').textContent"))
    await page.screenshot(path='/tmp/guidance.png')
+   await page.tap('#fit116')
+   assert await page.evaluate("parkFit119 && parkRoute119===sr108.active.path")
+   await page.tap('#home107')
+   assert await page.evaluate("!parkFit119")
    # Withdraw both display fields during a GPS outage, even if the App stays connected.
    await page.evaluate("clearInterval(gpsTimer)")
    waiting=await state('waiting')
@@ -117,9 +125,47 @@ async def exercise(app,key):
    await page.evaluate("phoneFix(loc);window.gpsTimer=setInterval(()=>phoneFix(loc),300)")
    recovered=await state('active')
    assert recovered['generation']==live['generation']
+   # Match Android's pause/resume callbacks. Never reuse stale C4 instructions.
+   await page.evaluate("""()=>{
+     window.snapshot119='';
+     Places.navCheckpoint119=x=>snapshot119=x;Places.navPending119=()=>snapshot119;
+     window.dest119=[sr108.active.dest.lon,sr108.active.dest.lat,sr108.active.style];
+     clearInterval(gpsTimer);suspendSR()
+   }""")
+   assert await page.evaluate("!sr108.active&&sr108.pending&&!view.r&&!view.nav&&snapshot119.length<512")
+   await page.evaluate("resumeSR()")
+   await page.wait_for_timeout(1050)
+   assert await page.evaluate("sr108.pending&&!sr108.active&&!view.nav")
+   await page.screenshot(path='/tmp/SR-Resume-Wait.png')
+   await page.evaluate("phoneFix(loc);window.gpsTimer=setInterval(()=>phoneFix(loc),300)")
+   await page.wait_for_function("()=>!!sr108.active&&!!view.nav&&!sr108.pending",timeout=16000)
+   resumed=await state('active')
+   assert resumed['generation']>live['generation']
+   assert await page.evaluate("!snapshot119&&JSON.stringify(dest119)===JSON.stringify([sr108.active.dest.lon,sr108.active.dest.lat,sr108.active.style])")
+   print('PASS SR background, fresh GPS required, same destination/style and new C4 session')
+   await page.wait_for_timeout(550)
+   assert await page.evaluate("!el('copied119').hidden && el('copied119').textContent.includes('已接續')")
+   await page.screenshot(path='/tmp/SR-Resumed.png')
+   # Rebuild the page from scratch. Only the short-lived private checkpoint is available.
+   data=await page.evaluate("()=>{suspendSR();return JSON.parse(snapshot119)}")
+   assert sorted(data)==['end','host','style','time']
+   await page.add_init_script(script='window.snapshot119='+json.dumps(json.dumps(data))+
+      ';window.Places={navPending119:()=>snapshot119,navCheckpoint119:s=>snapshot119=s}')
+   await page.reload()
+   assert await page.evaluate('sr108.pending&&!sr108.active&&!view.nav')
+   await bind()
+   await page.wait_for_function("()=>!!sr108.active&&!!view.nav&&!sr108.pending",timeout=16000)
+   rebuilt=await state('active')
+   assert rebuilt['generation']>resumed['generation']
+   assert await page.evaluate("()=>!snapshot119")
+   assert await page.evaluate('[sr108.active.dest.lon,sr108.active.dest.lat]')==data['end']
+   print('PASS full WebView page reload and paired C4 route recovery')
    # Explicit stop should remove the old plan immediately and permit a new session.
    await page.click('#dest104');await page.click('#end108')
    assert await state('end')=={'state':'end'}
+   await page.evaluate("suspendSR();resumeSR()")
+   await page.wait_for_timeout(900)
+   assert await page.evaluate("!sr108.active&&!sr108.pending&&!snapshot119")
    await page.fill('#query104','高鐵新竹站');await page.click('#go104')
    await page.wait_for_selector('.item',timeout=5500)
    await page.locator('.item').first.click()
@@ -133,6 +179,11 @@ async def exercise(app,key):
    await page.wait_for_timeout(700)
    print('moving',await page.evaluate('[!!view.r,view.nav?.distance,el("source").textContent]'),errors)
    assert await page.evaluate('!!view.r')
+   await page.evaluate("suspendSR();resumeSR()")
+   await page.wait_for_function('k=>sr108.active?.key>k&&!!view.r&&!!view.nav',arg=key,timeout=16000)
+   assert (await state('active'))['generation']>restarted['generation']
+   key=await page.evaluate('sr108.key')
+   print('PASS moving SR, new session and projected route')
    await page.evaluate('Object.assign(loc,{lon:120.983,lat:24.817,speed:8,heading:90})')
    paused=await state('off_route')
    assert 'naviV2' not in paused and 'navInstructionCarrot' not in paused

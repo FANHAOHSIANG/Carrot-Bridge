@@ -79,7 +79,7 @@ with sync_playwright() as p:
  assert not page.evaluate('lane105.info(clock()).active')
  page.click('#dest104')
  page.fill('#query104','台北車站')
- page.click('#go104');page.click('.item');page.click('#home104')
+ page.click('#go104');page.click('.item');page.click('#bookmark119');page.click('#suggest119 button:first-child');page.click('#save119')
  page.click('#route104');page.click('#start104');page.click('#stop104')
  assert page.evaluate('calls.map(c=>c[0])')==['route','start','stop']
  page.click('#saved104')
