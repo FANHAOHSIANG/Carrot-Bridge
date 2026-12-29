@@ -31,6 +31,7 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
   private int centered=-1;
   private double appliedZoom;
   private boolean parking;
+  private Boolean dark;
   private JSONObject frame;
 
   GooglePanel116(Activity a,WebView w){
@@ -181,6 +182,19 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
     return type("model.LatLng").getConstructor(double.class,double.class).newInstance(lat,lon);
   }
   private void paint()throws Exception{
+    boolean night=frame.optBoolean("dark");
+    if(dark==null||night!=dark){
+      dark=night;
+      try{
+        Class<?> style=type("model.MapStyleOptions");
+        String json="[{\"elementType\":\"geometry\",\"stylers\":[{\"color\":\"#20394d\"}]},"+
+          "{\"elementType\":\"labels.text.fill\",\"stylers\":[{\"color\":\"#d6e6f5\"}]},"+
+          "{\"elementType\":\"labels.text.stroke\",\"stylers\":[{\"color\":\"#102638\"}]},"+
+          "{\"featureType\":\"road\",\"elementType\":\"geometry\",\"stylers\":[{\"color\":\"#4a647e\"}]},"+
+          "{\"featureType\":\"water\",\"elementType\":\"geometry\",\"stylers\":[{\"color\":\"#115273\"}]}]";
+        call(map,"setMapStyle",style,night?style.getConstructor(String.class).newInstance(json):null);
+      }catch(Exception|LinkageError ignored){}
+    }
     Object center=point(frame.getDouble("lat"),frame.getDouble("lon"));
     double zoom=parking?Math.max(.65,Math.min(2.4,frame.optDouble("zoom",1))):1;
     int request=frame.optInt("center",0);
@@ -198,6 +212,7 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
         call(options,"position",type("model.LatLng"),center);
         marker=call(map,"addMarker",type("model.MarkerOptions"),options);
       }else call(marker,"setPosition",type("model.LatLng"),center);
+      call(marker,"setVisible",boolean.class,!frame.optBoolean("uncertain"));
     }
     JSONArray path=frame.getJSONArray("path");
     List<Object> points=new ArrayList<>();
@@ -223,13 +238,14 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
     if(web.isAttachedToWindow())web.evaluateJavascript("srMapFailed116()",null);
   }
   private void close(){
+    if(ready&&web.isAttachedToWindow())web.evaluateJavascript("document.body.classList.remove('nativeReady120')",null);
     ++serial;web.removeCallbacks(watchdog);
     if(mapView!=null){
       if(running)for(String op:new String[]{"onPause","onStop"})try{call(mapView,op);}catch(Exception|LinkageError ignored){}
       try{call(mapView,"onDestroy");}catch(Exception|LinkageError ignored){}
     }
     if(box!=null&&box.getParent() instanceof ViewGroup)((ViewGroup)box.getParent()).removeView(box);
-    box=null;mapView=null;map=null;marker=null;centered=-1;line=null;frame=null;running=ready=false;
+    box=null;mapView=null;map=null;marker=null;dark=null;centered=-1;line=null;frame=null;running=ready=false;
   }
   public void onActivityStarted(Activity a){if(a==host)started=true;}
   public void onActivityResumed(Activity a){if(a==host)resumed=true;}

@@ -183,11 +183,13 @@ body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-wid
 <small id="osm108" role="status">台灣離線搜尋 · 連線 C4 可使用 Valhalla</small>
 <label><input type="checkbox" id="review116"> 顯示導航核對數值（唯讀）</label>
 
+<div class="bar"><button id="voice120">導航語音</button><small id="guide120" role="status">開始 SR 導航後可切換 App</small></div>
 <details id="setting112"><summary>路況設定</summary>
 <select id="mode112" aria-label="路況來源"><option value="public">高公局公開資料 · 國道</option><option value="tdx">TDX · 國道＋省道</option><option value="off">純離線</option></select>
 <div id="credentials112" hidden>
 <select id="cadence113" aria-label="TDX 更新間隔"><option value="120">省額 · 每 2 分鐘</option><option value="60">每 1 分鐘</option></select><small id="stored113"></small><input id="id112" autocomplete="off" placeholder="TDX Client ID" maxlength="256"><input id="secret112" type="password" autocomplete="new-password" placeholder="TDX Client Secret" maxlength="256"></div>
-<small>只傳給配對的 C4。儲存其他模式會移除舊金鑰。TDX 依帳號方案計量。</small>
+<small>新金鑰請按「儲存路況設定」。由車機加密保留，僅供原配對 C4 使用。切換來源可沿用。TDX 依帳號方案計量。</small>
+<button id="forget120" hidden>移除車機備份</button><small id="backup120" role="status"></small>
 <button id="save112" type="button">儲存路況設定</button> <button id="checkTDX119" hidden>測試已存 TDX</button><small id="testTDX119" role="status"></small></details>
 <div id="paneltools108" class="bar"><button id="frontOpen116">前鏡頭</button><button id="export111">行車日誌</button><button id="lite104"></button></div>
 <hr><div class="bar"><button id="toggle105">車道穩定</button><small id="info105"></small></div>

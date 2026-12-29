@@ -90,11 +90,16 @@ with sync_playwright() as pw:
             (x*innerWidth>el('zoom').getBoundingClientRect().right||
              (x+w)*innerWidth<el('zoom').getBoundingClientRect().left)}""")
     js("mapState='active';srMapLoaded119()")
+    assert js("getComputedStyle(el('screen')).visibility==='hidden'")
+    js("()=>{position107.q.last=true;position107.q.accuracy=97}")
+    page.wait_for_timeout(420)
+    assert js("document.body.classList.contains('nativeReady120')&&srPrefs.googleMap116")
     click('#source116')
     assert js("el('googleState119').dataset.tone==='ok'&&el('providerNote116').textContent.includes('載入成功')")
     click('#closePicker116')
     wait("document.body.classList.contains('native116')")
     js('srMapFailed116()')
+    assert js("getComputedStyle(el('screen')).visibility==='visible'")
     assert js("!srPrefs.googleMap116&&el('googleState119').dataset.tone==='warn'")
     js("mapState='empty';srKeyChanged116()")
     print('PASS parked buttons at six sizes, copy, Google bounds, loaded and failure callbacks')
@@ -138,6 +143,7 @@ with sync_playwright() as pw:
         pairedSocket110=()=>{
          const ws={close(){},send(data){
           const q=JSON.parse(data);calls.push(q);
+          if(q.op==='traffic_settings')road.mode=q.mode;
           setTimeout(()=>ws.onmessage({data:JSON.stringify({id:q.id,ready:true,roadState:road})}),1)
          }};
          setTimeout(()=>ws.onopen(),1);return ws
@@ -159,6 +165,32 @@ with sync_playwright() as pw:
     assert js("""()=>{const q=calls.find(v=>v.op==='traffic_settings');
         return q.reuse===true&&!q.client_secret&&!q.client_id&&q.interval===120}""")
     print('PASS TDX fallback, partial, stale, loading, success and explicit test consent')
+    js('''()=>{
+       window.hasBackup=false;
+       Places.kept120=()=>hasBackup;
+       Places.store120=(host,id,sec)=>hasBackup=id==='dummy'&&sec==='dummy-test';
+       Places.forgetTDX120=()=>hasBackup=false
+    }''')
+    wait("!el('checkTDX119').disabled")
+    page.select_option('#mode112','off')
+    page.once('dialog',lambda d:d.dismiss())
+    click('#save112')
+    assert js("road.mode==='tdx'")
+    page.select_option('#mode112','tdx')
+    page.fill('#id112','dummy')
+    page.fill('#secret112','dummy-test')
+    page.once('dialog',lambda d:d.accept())
+    click('#save112')
+    wait("hasBackup&&!el('setting112').open")
+    for mode in ['public','off','tdx']:
+        click('#setting112>summary')
+        page.select_option('#mode112',mode)
+        page.once('dialog',lambda d:d.accept())
+        click('#save112')
+        wait(f"road.mode==='{mode}'&&!el('setting112').open")
+        assert js("hasBackup&&!JSON.stringify(savedPrefs).includes('dummy')")
+    assert js("calls.filter(q=>q.op==='traffic_settings').at(-1).restoreTDX120===ip")
+    print('PASS TDX encrypted backup bridge, public/off and explicit restore without plaintext preferences')
     js("ip='';autoNav(JSON.stringify({road:'開封街',gen:3,distance:250,remaining:1200}),0)")
     assert js("()=>{const before=autoAt;suspendSR();resumeSR();return auto?.gen===3&&autoAt===before}")
     assert js("()=>{suspendSR();autoWall119-=5000;resumeSR();return auto===null}")

@@ -52,9 +52,20 @@ def with_install_permission(blob):
 
 
 def with_update_job(blob):
+    return _add_service(blob, False)
+
+
+def with_guidance(blob):
+    return _add_service(blob, True)
+
+
+def _add_service(blob, location):
     """Copy the base app's non-exported, system-bound JobService declaration."""
     job = 'com.navipilot.obf.UpdateJob116'
     template = 'com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService'
+    if location:
+        job = 'com.navipilot.obf.Guidance120'
+        template = 'com.navdashn.navigation.NavService'
     if struct.unpack_from('<HHI', blob) != (3, 8, len(blob)):
         raise ValueError('unknown AXML')
     kind, header, size, count, styles, flags, start, style_start = struct.unpack_from('<HHIIIIII', blob, 8)
@@ -85,7 +96,8 @@ def with_update_job(blob):
                     if key == 'name':
                         name_pos = pos
                 if values.get('name') in (template, job):
-                    if values.get('permission') != 'android.permission.BIND_JOB_SERVICE' or values.get('exported') != 0:
+                    expected = {'foregroundServiceType': 8} if location else {'permission': 'android.permission.BIND_JOB_SERVICE'}
+                    if values != dict(expected, name=values['name'], exported=0):
                         raise ValueError('unsafe job template')
                     if values['name'] == job:
                         present = True

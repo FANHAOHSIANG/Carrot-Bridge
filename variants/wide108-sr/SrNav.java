@@ -25,10 +25,10 @@ public final class SrNav {
   private volatile int active;
   private static final Object lock=new Object();
   private static final String AMAP="com.autonavi.amapauto";
-  private SrNav(Activity a,WebView w){
+  SrNav(Activity a,WebView w){
     host=a;web=w;new Shield116(w);updates=new Update116(a,w);prefs=a.getSharedPreferences("nav104",0);
   }
-  public static void bind(Activity a,WebView w){w.addJavascriptInterface(new GooglePanel116(a,w),"GooglePanel116");w.addJavascriptInterface(new Nearby111(a),"Bridge111");w.addJavascriptInterface(new SrNav(a,w),"Places");w.addJavascriptInterface(new SrVision(w),"Vision");w.addJavascriptInterface(new Position107(a,w),"Position107");}
+  public static void bind(Activity a,WebView w){w.addJavascriptInterface(new Guidance120.Bridge(a,w),"Nav120");w.addJavascriptInterface(new GooglePanel116(a,w),"GooglePanel116");w.addJavascriptInterface(new Nearby111(a),"Bridge111");w.addJavascriptInterface(new SrNav(a,w),"Places");w.addJavascriptInterface(new SrVision(w),"Vision");w.addJavascriptInterface(new Position107(a,w),"Position107");}
   @JavascriptInterface public String load(){return prefs.getString("prefs","{}");}
   @JavascriptInterface public void save(String json){
     if(json!=null&&json.length()<32768)prefs.edit().putString("prefs",json).apply();
@@ -75,6 +75,44 @@ public final class SrNav {
     if(aad==null||data==null||!aad.matches("sr110/[a-f0-9]{32}/[a-f0-9]{32}/[cs]/[0-9]{1,12}"))return "";
     boolean send=aad.contains("/c/");
     if(data.length()>(send?4096:9500000))return "";
+    if(send&&data.contains("restoreTDX120")){
+      try{
+        JSONObject req=new JSONObject(data);
+        if(!"traffic_settings".equals(req.getString("op"))||!"tdx".equals(req.getString("mode")))return "";
+        JSONObject saved=localTDX120(req.getString("restoreTDX120"));
+        req.remove("restoreTDX120");
+        data=req.put("client_id",saved.getString("id")).put("client_secret",saved.getString("secret")).toString();
+      }catch(Exception e){return "";}
+    }
+    return seal120(aad,data,send);
+  }
+  // Only paired protocol frames can leave the bridge. The vault has a distinct
+  // authenticated context, never accepted as a JS frame or returned to the UI.
+  private File vault120(){return new File(host.getNoBackupFilesDir(),"tdx120.bin");}
+  private JSONObject localTDX120(String addr)throws Exception{
+    if(!Nearby111.local(addr)||!addr.equals(Nearby111.verified))throw new IOException();
+    String data=new String(new android.util.AtomicFile(vault120()).readFully(),"US-ASCII");
+    return new JSONObject(seal120("local/tdx/120",data,false));
+  }
+  @JavascriptInterface public boolean kept120(String addr){
+    try{return localTDX120(addr).has("secret");}catch(Exception e){return false;}
+  }
+  @JavascriptInterface public boolean store120(String addr,String id,String secret){
+    if(!Nearby111.local(addr)||!addr.equals(Nearby111.verified)||id==null||secret==null||
+       id.isEmpty()||id.length()>256||secret.isEmpty()||secret.length()>256)return false;
+    android.util.AtomicFile f=new android.util.AtomicFile(vault120());
+    FileOutputStream out=null;
+    try{
+      String raw=new JSONObject().put("id",id).put("secret",secret).toString();
+      String sealed=seal120("local/tdx/120",raw,true);
+      if(sealed.isEmpty())return false;
+      out=f.startWrite();out.write(sealed.getBytes("US-ASCII"));f.finishWrite(out);out=null;
+      JSONObject check=localTDX120(addr);
+      return id.equals(check.getString("id"))&&secret.equals(check.getString("secret"));
+    }catch(Exception e){if(out!=null)f.failWrite(out);return false;}
+  }
+  @JavascriptInterface public void forgetTDX120(){new android.util.AtomicFile(vault120()).delete();}
+  static String seal120(String aad,String data,boolean send){
     try{
       java.security.Key key=store().getKey(KEY,null);
       javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");

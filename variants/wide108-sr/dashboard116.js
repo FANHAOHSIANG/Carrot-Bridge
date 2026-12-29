@@ -53,7 +53,7 @@ const dashboard116=(()=>{
  const available=()=>!!window.GooglePanel116?.available?.();
  function hideNative(){
    if(nativeOn)window.GooglePanel116?.hide();
-   body.classList.remove('native116');nativeOn=false;nativeNext=0;
+   body.classList.remove('native116');nativeOn=false;nativeNext=0;body.classList.remove('nativeReady120');
    if(loadingMap){loadingMap=false;mapReport()}
  }
  function keyState(){
@@ -73,7 +73,7 @@ const dashboard116=(()=>{
  }
  window.srMapLoaded119=()=>{
    if(!nativeOn||!available())return;
-   mapLoaded=Date.now();mapFault=loadingMap=false;mapReport()
+   body.classList.add('nativeReady120');mapLoaded=Date.now();mapFault=loadingMap=false;mapReport()
  };
  function refreshSource(){
    const state=keyState(),ready=available(),google=ready&&srPrefs.googleMap116===true;
@@ -129,11 +129,11 @@ const dashboard116=(()=>{
  function sendNative119(data){
    if(!nativeOn){loadingMap=true;mapFault=false;mapReport()}
    body.classList.add('native116');nativeOn=true;nativeNext=clock()+300;
-   GooglePanel116.update(JSON.stringify(data))
+   GooglePanel116.update(JSON.stringify({...data,dark:!light}))
  }
  function parkMap119(){
    const q=position107?.q;
-   if(!srPrefs.googleMap116||parkFit119||!q||q.last||!el('settings').hidden||!el('front116').hidden||
+   if(!srPrefs.googleMap116||parkFit119||!q||!el('settings').hidden||!el('front116').hidden||
       !el('appNotice116').hidden||!picker.hidden||!panel.hidden||!el('panel104').hidden||
       document.hidden||demo||paused||!available())return hideNative();
    if(nativeOn&&clock()<nativeNext&&clock()>=nativeNext-300)return;
@@ -146,7 +146,7 @@ const dashboard116=(()=>{
    if(parkRoute119)for(let i=start;i<parkRoute119.length&&path.length<100;i++){
      const p=parkRoute119[i];path.push([p[1],p[0]])
    }
-   sendNative119({park:true,center:center119,zoom,x:left/innerWidth,y:top/innerHeight,w:w/innerWidth,
+   sendNative119({park:true,uncertain:!!q.last||q.accuracy>25,center:center119,zoom,x:left/innerWidth,y:top/innerHeight,w:w/innerWidth,
        h:h/innerHeight,lat:q.lat,lon:q.lon,bearing:bearing116(q)??0,path})
  }
  function nativeMap(pos,course,path,full,c,s){

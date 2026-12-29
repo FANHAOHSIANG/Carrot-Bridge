@@ -170,6 +170,13 @@ async def exercise(app,key):
    await page.wait_for_selector('.item',timeout=5500)
    await page.locator('.item').first.click()
    await page.click('#plan108');await page.wait_for_selector('#choices108 button',timeout=20000)
+   # The native service owns the in-memory plan. No second route request on return.
+   await page.evaluate('''()=>{
+     window.Nav120={revision:0,n:0,state(){return JSON.stringify(this.info||{})},
+       start(s){this.saved=s;this.info={id:'unit'+(++this.n),at:0,revision:0,live:true,ready:true};return this.info.id},
+       route(){return this.saved},position(){this.fixed=true},voice(){},here(){this.visible=true},
+       away(){this.visible=false},stop(){this.info=null}}
+   }''')
    await page.click('#begin108');await page.wait_for_function('()=>!!view.nav&&!!sr108.active',timeout=18000)
    restarted=await state('active')
    assert restarted['generation']>live['generation']
@@ -179,11 +186,15 @@ async def exercise(app,key):
    await page.wait_for_timeout(700)
    print('moving',await page.evaluate('[!!view.r,view.nav?.distance,el("source").textContent]'),errors)
    assert await page.evaluate('!!view.r')
-   await page.evaluate("suspendSR();resumeSR()")
-   await page.wait_for_function('k=>sr108.active?.key>k&&!!view.r&&!!view.nav',arg=key,timeout=16000)
-   assert (await state('active'))['generation']>restarted['generation']
-   key=await page.evaluate('sr108.key')
-   print('PASS moving SR, new session and projected route')
+   await page.evaluate("window.previousPath=sr108.active.path;suspendSR()")
+   assert await page.evaluate("sr108.active.id120&&!Nav120.visible&&Nav120.fixed&&!view.nav")
+   await state('waiting')
+   await page.wait_for_timeout(700)
+   await page.evaluate("resumeSR()")
+   await page.wait_for_function('k=>sr108.active?.key===k&&!!view.r&&!!view.nav&&Nav120.visible',arg=key,timeout=16000)
+   assert (await state('active'))['generation']==restarted['generation']
+   assert await page.evaluate('previousPath===sr108.active.path&&Nav120.n===1')
+   print('PASS moving SR120 suspend/resume, same route object, C4 generation and projected route')
    await page.evaluate('Object.assign(loc,{lon:120.983,lat:24.817,speed:8,heading:90})')
    paused=await state('off_route')
    assert 'naviV2' not in paused and 'navInstructionCarrot' not in paused
@@ -198,6 +209,7 @@ async def exercise(app,key):
    await page.evaluate("autoNav(JSON.stringify({road:'光復路',gen:2,distance:250,remaining:1200}),0)")
    await page.wait_for_timeout(400)
    assert await page.evaluate("!sr108.active&&view.nav.road==='光復路'")
+   assert await page.evaluate("!Nav120.info")
    assert await state('amap')=={'state':'amap'}
    await page.evaluate("window.courseBeforeStop=bearing116(view.fix);autoNav('',0);Object.assign(loc,{speed:0})")
    await page.wait_for_timeout(700)

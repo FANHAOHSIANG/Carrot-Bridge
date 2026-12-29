@@ -1,4 +1,9 @@
 <style>
+/* Keep the SR controls interactive outside the Google viewport. */
+.park107.nativeReady120 #screen,.drive116.nativeReady120 #map116{visibility:hidden}
+.park107.nativeReady120{background:#102638}
+#source116::after{content:' · SR'}
+.nativeReady120 #source116::after{content:' · Google'}
 #map116,#divider116,#navControls116,#drivePanel116,#toast116,#signals116,#vision116,#tray116{display:none}
 body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;--dx:0px;--badgeTop:74px}
 .drive116 #screen{width:var(--driveW);left:var(--dx);right:auto}
