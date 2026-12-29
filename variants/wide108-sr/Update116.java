@@ -34,8 +34,13 @@ final class Update116 {
   private final WebView web;
   private final AtomicBoolean busy=new AtomicBoolean();
   private volatile Offer offer;
-  private volatile Uri ready;
-  private volatile long readyAt;
+  private volatile Pending ready;
+  private static final class Pending {
+    final Offer offer;
+    final Uri uri;
+    final long verifiedAt=SystemClock.elapsedRealtime();
+    Pending(Offer offer,Uri uri){this.offer=offer;this.uri=uri;}
+  }
   Update116(Activity a,WebView w){
     host=a;web=w;UpdateJob116.configure(a,UpdateJob116.enabled(a));
   }
@@ -189,6 +194,19 @@ final class Update116 {
   private void result(String message,int v){
     web.post(()->{if(!host.isDestroyed())web.evaluateJavascript("window.updateStatus116("+JSONObject.quote(message)+","+v+")",null);});
   }
+  // SrTw displays the WebView in a Dialog. The Activity's own window loses
+  // focus precisely when that dialog becomes the active input window.
+  static boolean foreground(Activity host,WebView web){
+    return !host.isDestroyed()&&!host.isFinishing()&&web.isAttachedToWindow()
+      &&web.isShown()&&web.getWindowVisibility()==android.view.View.VISIBLE&&web.hasWindowFocus();
+  }
+  void prepareInstall(Offer candidate)throws Exception{
+    Pending confirmed=new Pending(candidate,download(candidate));
+    ready=confirmed;
+    web.post(()->{
+      if(ready==confirmed&&!host.isDestroyed())web.evaluateJavascript("window.installReady116()",null);
+    });
+  }
   void start(int v){
     if(!busy.compareAndSet(false,true)){result("正在檢查版本，請稍候再試。",0);return;}
     new Thread(()->{
@@ -206,6 +224,7 @@ final class Update116 {
         if(!host.getPackageManager().canRequestPackageInstalls()){
           offer=x;
           host.runOnUiThread(()->{
+            if(!foreground(host,web)){result("請回到 SR 更新畫面，再按一次更新以確認安裝權限。",v);return;}
             try{host.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+PACKAGE)));}
             catch(RuntimeException ignored){}
             result("請確認系統允許安裝此來源，回來後再點一次更新。",v);
@@ -219,8 +238,7 @@ final class Update116 {
           result(latest==null?"此版本已撤回，已停止更新。":"版本資料已變更，請重新確認 SR"+latest.version+" · "+latest.label(),latest==null?0:latest.version);
           return;
         }
-        readyAt=0;ready=download(x);readyAt=SystemClock.elapsedRealtime();
-        web.post(()->{if(!host.isDestroyed())web.evaluateJavascript("window.installReady116()",null);});
+        prepareInstall(x);
       }catch(SecurityException e){result("版本、套件、檔案或 SR116 系列簽章驗證不符，已停止。",0);}
        catch(Exception e){result("無法完成更新，請檢查網路、下載管理員與儲存空間。",0);}
        finally{busy.set(false);}
@@ -229,12 +247,18 @@ final class Update116 {
 
   void install(){
     host.runOnUiThread(()->{
-      Uri uri=ready;ready=null;
-      if(uri==null||!web.isShown()||!host.hasWindowFocus()||SystemClock.elapsedRealtime()-readyAt>15000){
-        result("請停車並保持更新面板開啟，再試一次。",0);return;
+      Pending p=ready;ready=null;
+      if(p==null){result("沒有待安裝的更新，請重新檢查版本。",0);return;}
+      boolean expired=SystemClock.elapsedRealtime()-p.verifiedAt>15000;
+      if(expired||!foreground(host,web)){
+        // Restore only the offer. A new tap must recheck the release and APK.
+        offer=p.offer;
+        result(expired?"安裝確認已逾時，請再按更新重新驗證。":
+          "已驗證下載檔。請回到 SR 畫面，關閉遮住畫面的視窗後再按更新。",p.offer.version);
+        return;
       }
       try{
-        host.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+        host.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(p.uri,"application/vnd.android.package-archive")
           .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
         result("已交由 Android 確認安裝，若取消則繼續沿用舊版。",0);
       }catch(RuntimeException ex){result("車機未開放系統安裝程式。",0);}

@@ -17,7 +17,7 @@ public final class SrNav {
   @JavascriptInterface public boolean autoUpdates116(){return UpdateJob116.enabled(host);}
   @JavascriptInterface public void setAutoUpdates116(boolean enabled){updates.auto(enabled);}
   @JavascriptInterface public boolean updateAlerts116(){return UpdateJob116.allowed(host);}
-  @JavascriptInterface public void allowUpdateAlerts116(){UpdateJob116.request(host);}
+  @JavascriptInterface public void allowUpdateAlerts116(){UpdateJob116.request(host,web);}
   @JavascriptInterface public void update116(int version){updates.start(version);}
   @JavascriptInterface public void install116(){updates.install();}
   private final WebView web;

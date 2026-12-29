@@ -58,9 +58,9 @@ public final class UpdateJob116 extends JobService {
       return m.areNotificationsEnabled()&&(ch==null||ch.getImportance()!=NotificationManager.IMPORTANCE_NONE);
     }catch(RuntimeException unavailable){return false;}
   }
-  static void request(Activity host){
+  static void request(Activity host,android.webkit.WebView web){
     host.runOnUiThread(()->{
-      if(host.isDestroyed()||!host.hasWindowFocus()||!enabled(host))return;
+      if(!Update116.foreground(host,web)||!enabled(host))return;
       try{
         if(Build.VERSION.SDK_INT>=33&&!host.getSystemService(NotificationManager.class).areNotificationsEnabled()
             &&!prefs(host).getBoolean("asked",false)){
