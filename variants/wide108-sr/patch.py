@@ -140,7 +140,7 @@ function unpack(buf){""")
     # A WebView can paint between the two scripts while parsing the page.
     # Start after the dashboard, trip log and update callbacks have registered.
     sub('\nrequestAnimationFrame(render);\n</script>', '\n</script>')
-    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','speedAlerts116','dashboard116','updates116'])+'\nrequestAnimationFrame(render);\n</script></html>')
+    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','speedAlerts116','dashboard116','updates116','map_ui124'])+'\nrequestAnimationFrame(render);\n</script></html>')
     sub("folded&&road106?.painted?", "folded&&road106?.wait?'wait':folded&&road106?.painted?")
     sub("lane:'車道示意'", "wait:'近端車道示意',lane:'車道示意'")
     # Patch only this generated variant. 106 uses the same base detector.

@@ -1,0 +1,85 @@
+name: SR Taiwan map data only
+on:
+  push:
+    branches: [test/sr-navigation-display]
+    paths: [variants/wide108-sr/map_source124.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sr-tw-map-data
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/sr-navigation-display'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: variants/wide108-sr
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: variants/wide108-sr
+      - name: Build data from pinned upstream sources
+        run: |
+          set -euo pipefail
+          python -m pip install osmium==4.4.0 zstandard==0.25.0
+          python map_fetch124.py map_source124.json /tmp/sr-map-data
+      - name: Test release format and real downloaded map
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/json/json/20250107/json-20250107.jar -o /tmp/map-json.jar
+          mkdir -p /tmp/map-tests
+          javac --release 8 -cp /tmp/map-json.jar -d /tmp/map-tests MapPack124.java MapPackTest124.java
+          java -cp /tmp/map-tests:/tmp/map-json.jar com.navipilot.obf.MapPackTest124 /tmp/sr-map-data/taiwan-sr-map-*.zip
+          python verify_map124.py /tmp/sr-map-data/taiwan-sr-map-*.zip map_source124.json
+          node test_map_ui124.js
+          mkdir -p /tmp/sr-map-out
+          cp /tmp/sr-map-data/taiwan-sr-map-*.zip /tmp/sr-map-out/
+          (cd /tmp/sr-map-out && sha256sum taiwan-sr-map-*.zip > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sr-map-data
+          path: /tmp/sr-map-out
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+  publish-data:
+    needs: build
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.ref == 'refs/heads/test/sr-navigation-display'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sr-map-data
+          path: map-out
+      - name: Publish only the verified data ZIP, never an APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: FANHAOHSIANG/Carrot-Bridge
+        run: |
+          set -euo pipefail
+          cd map-out
+          shopt -s nullglob
+          packs=(taiwan-sr-map-*.zip)
+          test "${#packs[@]}" = 1
+          file="${packs[0]}"
+          [[ "$file" =~ ^taiwan-sr-map-20[0-9]{8}[.]zip$ ]]
+          sha256sum -c SHA256SUMS.txt
+          hash="$(sha256sum "$file" | cut -d' ' -f1)"
+          tag=sr-tw-map-data
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title 'SR Taiwan independent map data' --notes 'SR display and search indexes only. © OpenStreetMap contributors, ODbL 1.0. No APK or vehicle control changes.'
+          fi
+          present="$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq ".assets[] | select(.name == \"$file\") | .digest")"
+          if [ -z "$present" ]; then
+            gh release upload "$tag" "$file"
+          elif [ "$present" != "sha256:$hash" ]; then
+            echo 'Existing version has a different digest; increment map version.' >&2
+            exit 1
+          fi
+          test "$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq ".assets[] | select(.name == \"$file\") | .digest")" = "sha256:$hash"

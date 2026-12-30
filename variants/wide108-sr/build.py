@@ -46,6 +46,8 @@ p.write_text(s+"""
     return-void
 .end method
 """)
+from map_hooks124 import patch as patch_map124
+patch_map124(p)
 from shield_hooks116 import patch as patch_shield116
 patch_shield116(primary, '/tmp/dex')
 html=Path('/tmp/new.html').read_text()
@@ -54,7 +56,7 @@ with TemporaryDirectory() as tmp:
     w=Path(tmp);classes=w/'classes';dex=w/'dex';dex.mkdir()
     journal=Path("Journal111.java").read_text().replace("@SR_VERSION@",str(VERSION))
     (w/"Journal111.java").write_text(journal)
-    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','Dual122.java','Share122.java','Guide120.java','RouteLink120.java','Guidance120.java','House116.java','Noo116.java','GooglePanel116.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
+    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','MapPack124.java','MapUpdate124.java','Dual122.java','Share122.java','Guide120.java','RouteLink120.java','Guidance120.java','House116.java','Noo116.java','GooglePanel116.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
     run(bt/'d8','--min-api','31','--lib',lib,'--output',dex,'/tmp/classes.jar',*classes.rglob('*.class'))
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble',primary,w/'bridge.dex')
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble','/tmp/dex',w/'sr.dex')

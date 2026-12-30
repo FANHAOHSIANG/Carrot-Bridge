@@ -64,6 +64,9 @@ jobs:
           node test_fusion113.js
           node test_scene114.js
           node test_search116.js
+          node test_map_ui124.js
+          javac --release 8 -cp /tmp/json.jar -d /tmp/tests MapPack124.java MapPackTest124.java
+          java -cp /tmp/tests:/tmp/json.jar com.navipilot.obf.MapPackTest124
           javac --release 8 -d /tmp/tests Noo116.java NooTest116.java ../google-navdash/app/src/main/java/com/navipilot/google/GoogleKeyGate.java
           java -ea -cp /tmp/tests com.navipilot.obf.NooTest116
           javac --release 8 -d /tmp/tests Maps116.java MapsTest116.java House116.java HouseTest116.java
