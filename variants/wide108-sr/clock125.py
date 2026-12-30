@@ -33,7 +33,9 @@ def patch(base):
     iget-object v0, p0, Lcom/navipilot/obf/WideDirect$Pane;->state:Landroid/widget/LinearLayout;
     const/16 v1, 0x8
     invoke-virtual {v0,v1}, Landroid/view/View;->setVisibility(I)V
+    # The SR103 base omits the header and initializes title to null.
     iget-object v0, p0, Lcom/navipilot/obf/WideDirect$Pane;->title:Landroid/widget/TextView;
+    if-eqz v0, :done125
     const-string v1, "靜謐時鐘"
     invoke-virtual {v0,v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
     :done125
