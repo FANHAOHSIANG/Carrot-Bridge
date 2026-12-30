@@ -5,12 +5,16 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 .drive116 header,.drive116 footer{z-index:3}
 .drive116 header{left:var(--side);width:calc(100% - 2 * var(--side));top:var(--side)}
 .drive116 #actions button{white-space:nowrap;min-height:41px;font-size:14px;padding:8px 12px}
-.drive116 #tray116{display:inline-block}
 .drive116 #tray116[aria-expanded=true],#drivePanel116 button[aria-pressed=true]{background:#066e79;color:#fff;border-color:#41b5bb}
 :is(.drive116,.park107) #drivePanel116:not([hidden]){display:grid;position:fixed;top:calc(var(--side) + 50px);left:var(--side);width:min(402px,96vw);max-height:calc(100vh - 78px);overflow:auto;z-index:6;padding:12px;gap:10px;background:#0e2338;color:#e1eef9;box-shadow:0 14px 56px #07152880;border-radius:18px;border:1px solid #325066}
 .mirror116 #drivePanel116{left:auto;right:var(--side)}
 #drivePanel116 button{background:#1d394f;border-radius:12px;border:1px solid #325269;font:600 15px system-ui;min-height:44px;padding:8px 10px;color:#e3f2ff}
 #drivePanel116>div{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#drivePanel116 #sense116{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#drivePanel116 #sense116 button{padding:6px 2px;font-size:clamp(12px,3.8vw,15px)}
+#drivePanel116 #visionTitle127{grid-template-columns:auto 1fr;align-items:center}
+#source127{text-align:right;color:#82e6d9;font-size:14px}
+#drivePanel116 #modeNote127{margin-top:-4px}
 #drivePanel116 label{display:flex;align-items:center;padding:4px 6px;gap:10px}
 #drivePanel116 input{flex:1;min-width:0;accent-color:#3ad5cb;height:30px}
 #drivePanel116 small{color:#bfd3e2;line-height:1.6}
@@ -113,7 +117,6 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
  .drive116:not(.split116) #zoom{top:132px;grid-template-columns:auto auto}
  .drive116:not(.split116) #forecast{top:44%}
 }
-@media(min-width:820px){.park107 #tray116{display:inline-block}}
 @media(max-width:1100px),(max-height:430px){
  body.drive116{--bottom:36px;--side:10px;--badgeTop:59px}
  .drive116 #actions button{padding:5px 8px;font-size:13px}
@@ -229,12 +232,21 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 <div id="navControls116"><button id="source116" aria-label="SR 離線地圖與地點匯入">SR 地圖</button><button id="fit116">路線全覽</button><button id="hide116" aria-label="關閉俯瞰圖">×</button></div>
 <div id="vision116">等待辨識</div><div id="signals116" aria-live="off" hidden></div>
 <button id="toast116" aria-label="收起通知" hidden></button>
+<button id="more127" type="button" aria-label="更多" aria-controls="tools127" aria-expanded="false">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><circle cx="2.5" cy="9" r="1.8"/><circle cx="9" cy="9" r="1.8"/><circle cx="15.5" cy="9" r="1.8"/></svg><span>更多</span>
+</button>
+<div id="tools127" role="group" aria-label="視角與版面" hidden>
+<button id="closeTools127" type="button" aria-label="收起更多"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5 15 15M15 5 5 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+</div>
 <section id="drivePanel116" aria-label="行駛顯示" hidden>
+<div id="visionTitle127"><strong id="visionLabel127">物件辨識</strong><span id="source127" role="status"></span></div>
+<div id="sense116" role="group" aria-labelledby="visionLabel127" aria-describedby="modeNote127"></div>
+<small id="modeNote127"></small>
 <div><button id="enhance125">SR 3D 增強</button><button id="classic125">原版 3D</button></div>
 <small id="state125" role="status">行駛視角</small>
 <div><button id="toggleMap116"></button><button id="mirror116">左右對調</button></div>
 <label for="ratio116">俯瞰圖 <input type="range" min="25" max="50" step="1" id="ratio116"><output id="percent116"></output></label>
-<div><button id="notify116"></button><button id="sense116"></button><button id="depth116"></button><button id="bsmOpt116"></button><button id="done116">完成</button></div>
+<div><button id="notify116"></button><button id="depth116"></button><button id="bsmOpt116"></button><button id="done116">完成</button></div>
 <div><button id="cameraOpt116"></button><button id="voiceOpt116"></button></div>
 <small id="cameraState116"></small>
 <small id="detail116"></small>
@@ -265,3 +277,112 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
  <div><b id="preCap121"></b><small>›</small><b id="preGoal121"></b><small id="preUnit121">km/h</small></div>
  <div class="preRail121"><span id="preBar121"></span></div>
 </section>
+
+<section id="c4Sources125" aria-label="C4 即時來源">
+ <div><small>C4 調速</small><b id="pace125">—</b></div>
+ <div><small>路線預測</small><b id="mode116" hidden></b><b class="noMode125">—</b></div>
+</section>
+<style>
+/* Keep actions in the SR pane. Park and modal surfaces retain their own layout. */
+#actions #more127{display:inline-flex;gap:5px;align-items:center;justify-content:center;min-width:40px}
+#actions #more127[aria-expanded=true],#tools127 button[aria-pressed=true]{background:#087582;color:#fff;border-color:#3ec6c6}
+#tools127{position:fixed;z-index:14;left:var(--side,10px);display:flex;align-items:center;gap:5px;
+ max-width:calc(100vw - 20px);padding:6px;border-radius:16px;background:#fff;
+ color:var(--ink);border:1px solid var(--edge);box-shadow:0 6px 24px #06142355}
+body.night #tools127{background:#0b2036}
+@media(min-width:611px){.mirror116 #tools127{left:auto;right:var(--side,10px)}}
+#tools127 button{display:flex;align-items:center;justify-content:center;gap:6px;color:inherit;background:transparent;
+ min-height:44px;padding:7px 13px;font:600 15px/1.1 Arial,"Noto Sans CJK TC",sans-serif;border:1px solid var(--edge);border-radius:11px}
+#tools127 #tray116{display:none}
+.drive116 #tools127 #tray116{display:flex}
+@media(min-width:820px){.park107 #tools127 #tray116{display:flex}}
+#tools127 #closeTools127{min-width:42px;border-color:transparent;color:var(--muted);padding:4px}
+#tools127 button:active{background:#198b9f45}
+.drive116.narrow116 #more127 span{display:none}
+@media(max-width:820px){#actions #more127 span{display:none}}
+@media(max-width:420px){#tools127 button{padding:6px 10px;font-size:14px}}
+#c4Sources125{display:none}
+.drive116 #c4Sources125{
+ position:fixed;z-index:1;pointer-events:none;display:flex;gap:15px;bottom:var(--bottom);left:calc(var(--dx) + var(--side));
+ padding:10px 15px;align-items:center;border-radius:15px;box-shadow:var(--shadow);background:var(--paper);border:1px solid var(--edge);
+ color:var(--ink);font:600 clamp(20px,4.5vh,28px)/1.18 system-ui,sans-serif;white-space:nowrap
+}
+.drive116 #c4Sources125 div{min-width:3.3em}
+.drive116 #c4Sources125 div+div{padding-left:15px;border-left:1px solid var(--edge)}
+#c4Sources125 small{display:block;font:550 clamp(12px,2.6vh,15px)/1.3 system-ui,sans-serif;margin-bottom:4px;color:var(--muted)}
+#c4Sources125 b{font:750 1em/1.16 system-ui,sans-serif}
+#c4Sources125 #mode116:not([hidden]){border:0;background:none;padding:0;color:#115baf;letter-spacing:.012em}
+.night #c4Sources125 #mode116:not([hidden]){color:#94d9ff}
+#c4Sources125 #mode116:not([hidden])+.noMode125{display:none}
+#c4Sources125 #pace125[data-active="1"]{color:#007564}
+.night #c4Sources125 #pace125[data-active="1"]{color:#61f4d5}
+#c4Sources125 #mode116[data-idle="1"],#c4Sources125 #pace125[data-active="0"],#c4Sources125 .noMode125{color:var(--muted)}
+@media(min-width:611px){
+ .drive116:not(.split116) #trip,.drive116.free #trip{bottom:calc(var(--bottom) + clamp(70px,15vh,98px))}
+ .drive116:not(.split116) #tire{bottom:calc(var(--bottom) + clamp(135px,26vh,185px))}
+ .drive116.split116:not(.free) #trip{
+  top:var(--side);bottom:auto;left:auto;right:calc(100vw - var(--driveW) - var(--dx) + 18px);
+  width:auto;max-width:none;z-index:3;pointer-events:none;gap:12px; padding:6px 12px;align-items:center;line-height:1.13
+ }
+ .drive116.split116:not(.free) #trip div{font:700 clamp(17px,3.8vh,22px)/1.12 system-ui,sans-serif;letter-spacing:-.02em}
+ .drive116.split116:not(.free) #trip div+div{padding:0 0 0 12px}
+ .drive116.split116:not(.free) #trip div:nth-child(2){padding-left:0}
+ .drive116.split116:not(.free) #trip small{font:500 12px/1.3 system-ui,sans-serif;letter-spacing:0;margin-bottom:2px}
+ .drive116.split116:not(.free) #zoom{top:max(calc(var(--side) + 67px),var(--badgeTop))}
+ .drive116.split116.slim125 #actions button{padding:6px 8px;font-size:13px}
+ .drive116.split116.slim125 #actions{gap:4px}
+ .drive116.split116.narrow116:not(.free) #trip{gap:8px;padding:5px 9px}
+ .drive116.split116.narrow116:not(.free) #trip div{font-size:16px}
+ .drive116.split116.narrow116:not(.free) #trip small{font-size:11px}
+ .drive116.split116.narrow116:not(.free) #trip div+div{padding-left:8px}
+ .drive116.split116.narrow116:not(.free) #trip div:nth-child(2){padding-left:0}
+ .drive116.split116.narrow116 #actions #dest104 span{display:none}
+ .drive116.split116.narrow116 #actions button{padding:5px 6px;font-size:12px}
+ /* Allow the ETA strip to show hours and three-digit distances. */
+ .drive116.split116.stack125:not(.free) #actions{display:flex;flex-wrap:wrap;max-width:calc(var(--driveW) - 284px)}
+ .drive116.split116.stack125:not(.free) #actions button{min-height:40px;padding:4px 6px}
+ .drive116.split116.stack125:not(.free) #vision116{top:max(var(--badgeTop),calc(var(--side) + 90px))}
+ .drive116.split116.stack125:not(.free) #signals116{top:max(var(--badgeTop),calc(var(--side) + 90px))}
+ .drive116.split116.tight125:not(.free) #actions{max-width:calc(var(--driveW) - 235px)}
+ .drive116.split116.tight125:not(.free) #trip{gap:5px;padding:5px 7px;right:calc(100vw - var(--driveW) - var(--dx) + 10px)}
+ .drive116.split116.tight125:not(.free) #trip div{font-size:14px}
+ .drive116.split116.tight125:not(.free) #trip small{font-size:10px}
+ .drive116.split116.tight125:not(.free) #trip div+div{padding-left:5px}
+ .drive116.split116.tight125:not(.free) #trip div:nth-child(2){padding-left:0}
+ .drive116.split116.narrow116 #c4Sources125{font-size:18px}
+ .drive116.split116.stack125 #c4Sources125{font-size:16px;padding:6px 8px;gap:8px}
+ .drive116.split116.stack125 #c4Sources125 div+div{padding-left:8px}
+}
+@media(max-height:435px),(max-width:955px){
+ .drive116 #c4Sources125{font-size:17px;padding:6px 9px;gap:10px}
+ .drive116 #c4Sources125 div+div{padding-left:10px}
+ #c4Sources125 small{font-size:11px}
+}
+@media(max-width:610px){
+ .drive116 #c4Sources125{bottom:calc(var(--bottom) + 66px);font-size:14px;padding:4px 6px;gap:6px}
+ .drive116 #c4Sources125 div+div{padding-left:6px}
+}
+</style>
+<style>
+.drive116 #c4Sources125 #mode116:not([hidden]),.drive116 #c4Sources125 #pace125{
+ font:750 1em/1.16 Arial,"Noto Sans CJK TC",sans-serif
+}
+.drive116 #c4Sources125 small,.drive116 #trip div,.drive116 #trip small,.drive116 #speedBox,.drive116 #speedBox b,.drive116 #range116 b,.drive116 #gapLabel121,.drive116 #actions button,.drive116 #title #road{
+ font-family:Arial,"Noto Sans CJK TC",sans-serif
+}
+.drive116 #speed{font-family:Arial,"Noto Sans CJK TC",sans-serif;display:inline-block;line-height:1.08}
+.drive116.split116:not(.free) #trip div,.drive116.split116:not(.free) #trip small{font-family:Arial,"Noto Sans CJK TC",sans-serif}
+.drive116.split116:not(.free) #trip small{margin-bottom:4px}
+.drive116.split116:not(.free) #trip{padding-top:8px;padding-bottom:8px}
+.drive116 #c4Sources125 div{min-width:3.6em}
+.drive116 #c4Sources125 div+div{min-width:4.6em}
+@media(min-width:611px){.drive116.split116:not(.free) #zoom{top:max(calc(var(--side) + 72px),var(--badgeTop))}}
+</style>
+<style>
+@media(min-width:611px){
+ .drive116.mirror116 #c4Sources125{right:var(--side);left:auto}
+ .drive116.split116.mirror116:not(.free) #trip{left:calc(var(--birdW) + 18px);right:auto}
+ .drive116.split116.mirror116.tight125:not(.free) #trip{left:calc(var(--birdW) + 10px);right:auto}
+ .drive116.split116.mirror116.stack125:not(.free) #actions{justify-content:flex-end}
+}
+</style>

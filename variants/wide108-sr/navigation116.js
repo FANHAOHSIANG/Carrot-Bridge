@@ -5,7 +5,7 @@ function pairedHost116(){
    window.Bridge111?.status()==='verified'&&Bridge111.address()===ip?ip:''
 }
 const receiver116=(()=>{
- let stream=null,host='',next=0,waiting=0,sent=0,serial=0,latest=null;
+ let stream=null,host='',next=0,waiting=0,sent=0,sentMode,serial=0,latest=null;
  function close(ms=0){
    const old=stream;
    if(typeof perception116!=='undefined')perception116.clear();
@@ -28,7 +28,7 @@ const receiver116=(()=>{
        return
      }
      const options=typeof perception116==='undefined'?{}:perception116.request();
-     sent=now;waiting=++serial;
+     sent=now;sentMode=options.visionMode;waiting=++serial;
      next=now+(options.scene?135:options.instruments?200:380);
      try{stream.send(JSON.stringify({id:waiting,op:'gps116',...options}))}catch{close(2500)}
      return
@@ -44,7 +44,11 @@ const receiver116=(()=>{
          const r=JSON.parse(e.data),at=clock();
          if(!waiting||r.id!==waiting||r.error||!('fix' in r))return close(60000);
          waiting=0;
-         if(typeof perception116!=='undefined')perception116.accept(r.display,sent);
+         if(typeof perception116!=='undefined'&&sentMode===visionMode127())perception116.accept(r.display,sent);
+         // Only newer paired C4 builds send the short-lived cluster source.
+         // Do not extend the lifetime of a previous reading.
+         if(Number.isFinite(r.display?.meters?.steerMs)&&r.display.meters.steerMs>0)
+           next=Math.min(next,sent+65);
          const g=r.fix;
          if(!g||!Number.isFinite(g.ageMs)||g.ageMs<0||g.ageMs>=2000||at-sent>600){latest=null;return}
          if(latest&&g.receiver===latest.receiver&&g.unixTimestampMillis<=latest.unixTimestampMillis)return;
@@ -71,7 +75,7 @@ const receiver116=(()=>{
    }
    return pick
  }
- setInterval(poll,150);
+ setInterval(poll,75);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)close();else poll()});
  return {fix,close}
 })();
@@ -201,15 +205,31 @@ function routeSimilar116(a,b){
  return true
 }
 function routeMemory116(){
- let saved=null,pending=null,key=null,session=null,stationaryChange=false;
- function clear(){saved=pending=key=session=null;stationaryChange=false}
+ let saved=null,pending=null,key=null,session=null,initialTotal=null,stationaryChange=false;
+ function clear(){saved=pending=key=session=initialTotal=null;stationaryChange=false}
+ // A C4-only cue uses the session as its generation. A few metres of
+ // distance jitter may accompany a byte-for-byte identical route shape.
+ // Compare to the first total so repeated small changes cannot accumulate.
+ function sameC4Route(c,nav){
+   const previous=saved||pending,pts=c?.route?.polyline;
+   return previous?.fromC4&&nav.fromC4===true&&session&&c?.sessionId===session&&nav.gen===session&&
+     Number.isSafeInteger(nav.total)&&nav.total>0&&Number.isSafeInteger(initialTotal)&&
+     Math.abs(nav.total-initialTotal)<=5&&c.route?.present&&c.route.totalDistanceM===nav.total&&
+     previous.road===nav.road&&previous.next===nav.next&&Math.abs(previous.remaining-nav.remaining)<=100&&
+     Array.isArray(pts)&&pts.length===previous.input.length&&
+     (pts===previous.input||pts.every((p,i)=>Array.isArray(p)&&p[0]===previous.input[i][0]&&p[1]===previous.input[i][1]))
+ }
  function read(c,fix,nav,now,received,m){
    if(!nav||!fix||!(fix.accuracy>0&&fix.accuracy<=15)||!Number.isFinite(fix.ts)||
       now-fix.ts>2300||fix.ts>now+50||!(nav.remaining>0)){clear();return null}
-   const id=JSON.stringify([nav.fromC4===true,nav.gen,nav.total]);
-   if(id!==key||c&&session!==c.sessionId){clear();key=id;session=c?.sessionId}
    if(saved&&(now<saved.at||now-saved.at>=3000))saved=null;
    if(pending&&(now<pending.at||now-pending.at>=1600))pending=null;
+   const id=JSON.stringify([nav.fromC4===true,nav.gen,nav.total]);
+   if(id!==key||c&&session!==c.sessionId){
+     if(!sameC4Route(c,nav))clear();
+     key=id;session=c?.sessionId
+   }
+   if(!saved&&!pending)initialTotal=nav.total;
    const project=(world,strict)=>projectRoute116(world,fix,strict,m,nav,saved?.follow,now);
    const restore=()=>{
      if(!saved||saved.next!==nav.next||saved.road!==nav.road||
@@ -254,7 +274,7 @@ function routeMemory116(){
    if(gcj)world=saved?.input===pts?saved.world:pts.map(wgs116);
    const line=project(world,strict);
    if(!line){clear();return null}
-   const sample={world,input:pts,gcj,strict,follow:line.follow??saved?.follow,at:received,ts:fix.ts,road:nav.road,next:nav.next,remaining:nav.remaining};
+   const sample={world,input:pts,gcj,strict,follow:line.follow??saved?.follow,at:received,ts:fix.ts,road:nav.road,next:nav.next,remaining:nav.remaining,fromC4:nav.fromC4===true};
    const prior=saved&&(saved.world===world&&saved.strict===strict?line:project(saved.world,saved.strict));
    // No one-packet lane jump. Compare both routes in the *current* pose.
    // Repeated drawing of a single measurement must never confirm a change.

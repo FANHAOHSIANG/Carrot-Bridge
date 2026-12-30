@@ -65,9 +65,9 @@ with sync_playwright() as pw:
     opted.close()
     page=open_page(legacy)
     assert page.evaluate("perception116.request().scene && el('front116').hidden")
-    page.evaluate("el('sense116').click()")
+    page.evaluate("el('sense116').querySelector('[data-mode=off]').click()")
     assert page.evaluate("!perception116.request().scene && savedPrefs.vision116===false")
-    page.evaluate("el('sense116').click()")
+    page.evaluate("el('sense116').querySelector('[data-mode=auto]').click()")
     assert page.evaluate("perception116.request().scene && savedPrefs.vision116===true")
     js, click=page.evaluate,page.click
     def wait(expression):

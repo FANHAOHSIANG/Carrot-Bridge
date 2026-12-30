@@ -11,6 +11,7 @@ final class Detector124 implements AutoCloseable {
   private final OrtSession model;
   private final int side,rows,area;
   private int[] lookup=new int[0];
+  private float[] predictions;
   private final FloatBuffer input;
   private final Map<Integer,List<Track>> tracks=new HashMap<>();
   private int seq=0;
@@ -29,12 +30,13 @@ final class Detector124 implements AutoCloseable {
       opt.addConfigEntry("session.intra_op.allow_spinning","0");
       model=env.createSession(f.getPath(),opt);
     }
-    side=(int)((TensorInfo)model.getInputInfo().get("images").getInfo()).getShape()[3];
-    rows=(int)((TensorInfo)model.getInputInfo().get("images").getInfo()).getShape()[2];
-    int width=(int)((TensorInfo)model.getInputInfo().get("images").getInfo()).getShape()[3];
-    area=width*rows;
-    if(!(width==640&&(rows==416||rows==640)||width==512&&rows==320||width==448&&rows==288||width==416&&rows==416)){model.close();throw new IOException("input");}
-    input=ByteBuffer.allocateDirect(area*12).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    try{
+      long[] shape=((TensorInfo)model.getInputInfo().get("images").getInfo()).getShape();
+      side=(int)shape[3];rows=(int)shape[2];area=side*rows;
+      if(!(side==640&&(rows==416||rows==640)||side==512&&rows==320||side==448&&rows==288||side==416&&rows==416))
+        throw new IOException("input");
+      input=ByteBuffer.allocateDirect(area*12).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    }catch(Exception|OutOfMemoryError failure){close();throw failure;}
   }
   void reset(){tracks.clear();}
   private static float limit(float v){return Math.max(0,Math.min(416,v));}
@@ -109,9 +111,12 @@ final class Detector124 implements AutoCloseable {
   }
   JSONObject infer(int[] pixels,int w,int h,int source,long ms)throws Exception{
     if(w<1||h<1||pixels.length!=w*h)throw new IllegalArgumentException("frame");
-    float scale=Math.min((float)side/w,(float)rows/h);
-    int sw=side==416?416:Math.max(1,Math.min(side,Math.round(scale*w)));
-    int sh=side==416?260:Math.max(1,Math.min(rows,Math.round(scale*h)));
+    // The packaged 416 model first resizes the square input to 640x480.
+    // Fit in that space, then invert its resize when filling the input buffer.
+    int netW=side==416?640:side,netH=side==416?480:rows;
+    float scale=Math.min((float)netW/w,(float)netH/h);
+    int sw=Math.max(1,Math.min(side,Math.round(scale*w*side/netW)));
+    int sh=Math.max(1,Math.min(rows,Math.round(scale*h*rows/netH)));
     int px=(side-sw)/2,py=(rows-sh)/2;
     int sum=0,count=0;
     for(int y=h/6;y<h*2/3;y+=8)for(int x=w/8;x<w*7/8;x+=8){sum+=(pixels[y*w+x]>>8)&255;count++;}
@@ -119,7 +124,7 @@ final class Detector124 implements AutoCloseable {
     input.clear();
     if(lookup.length!=sw)lookup=new int[sw];
     for(int j=0;j<sw;j++)lookup[j]=(int)((j+.5)*w/sw);
-    final float pad=side==416?136f/255f:114f/255f;
+    final float pad=114f/255f;
     // One pass over the RGB source, reuse the direct CHW tensor.
     for(int y=0;y<rows;y++){
       final int base=((int)((y-py+.5)*h/sh))*w;
@@ -136,7 +141,8 @@ final class Detector124 implements AutoCloseable {
     try(OnnxTensor t=OnnxTensor.createTensor(env,input,new long[]{1,3,rows,side});
         OrtSession.Result r=model.run(Collections.singletonMap("images",t))){
       FloatBuffer f=((OnnxTensor)r.get(0)).getFloatBuffer();
-      float[] a=new float[f.remaining()];f.get(a);
+      if(predictions==null||predictions.length!=f.remaining())predictions=new float[f.remaining()];
+      float[] a=predictions;f.get(a);
       JSONArray boxes=associate(decode(a,side,px,py,sw,sh),source,ms);
       for(int j=0;j<boxes.length();j++){
         JSONArray row=boxes.getJSONArray(j);row.put(tail(pixels,w,h,row));

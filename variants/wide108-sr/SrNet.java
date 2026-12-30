@@ -25,7 +25,7 @@ final class SrNet implements AutoCloseable {
         try{net[i]=env.createSession(file.getPath(),setup);}
         catch(OrtException failure){if(i==2)throw failure;}
       }
-    }catch(Exception e){close();throw e;}
+    }catch(Exception|OutOfMemoryError e){close();throw e;}
   }
   boolean segmentation(){return net[0]!=null;}
   boolean lstr(){return net[1]!=null;}

@@ -136,8 +136,21 @@ final class Update116 {
     if(!signed(app)||app.getLongVersionCode()<BASE+116||app.getLongVersionCode()>BASE+999)throw new SecurityException();
     return (int)(app.getLongVersionCode()-BASE);
   }
+  // Byte counts are informational only. The release size remains authoritative
+  // when DownloadManager has no Content-Length or reports an unexpected size.
+  static String progressScript(Offer candidate,String phase,long bytes){
+    long done=Math.max(0L,Math.min(bytes,candidate.size));
+    return "window.srAppProgress125?.("+candidate.version+","+JSONObject.quote(phase)+","+done+","+candidate.size+")";
+  }
+  private void progress(Offer candidate,String phase,long bytes){
+    String js=progressScript(candidate,phase,bytes);
+    web.post(()->{
+      if(!host.isDestroyed()&&web.isAttachedToWindow())web.evaluateJavascript(js,null);
+    });
+  }
   private void verify(File file,Offer candidate)throws Exception{
     if(!file.isFile()||file.length()!=candidate.size)throw new SecurityException();
+    progress(candidate,"verify",candidate.size);
     MessageDigest md=MessageDigest.getInstance("SHA-256");
     try(InputStream in=new FileInputStream(file)){
       byte[] buf=new byte[131072];int n;
@@ -172,6 +185,7 @@ final class Update116 {
       .setDestinationInExternalFilesDir(host,dir,name).setTitle("Carrot Bridge SR"+candidate.version)
       .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE));
     prefs.edit().putLong("last",id).putInt("version",candidate.version).apply();
+    progress(candidate,"queued",0);
     long deadline=SystemClock.elapsedRealtime()+1800000;
     try{
       while(!host.isDestroyed()&&SystemClock.elapsedRealtime()<deadline){
@@ -186,6 +200,11 @@ final class Update116 {
             if(uri==null||!"content".equals(uri.getScheme()))throw new IOException();
             return uri;
           }
+          int column=cur.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
+          long bytes=column<0||cur.isNull(column)?0L:cur.getLong(column);
+          if(state==DownloadManager.STATUS_RUNNING)progress(candidate,"download",bytes);
+          else if(state==DownloadManager.STATUS_PAUSED)progress(candidate,"paused",bytes);
+          else if(state==DownloadManager.STATUS_PENDING)progress(candidate,"queued",bytes);
         }
       }
       throw new IOException();
@@ -203,6 +222,7 @@ final class Update116 {
   void prepareInstall(Offer candidate)throws Exception{
     Pending confirmed=new Pending(candidate,download(candidate));
     ready=confirmed;
+    progress(candidate,"install",candidate.size);
     web.post(()->{
       if(ready==confirmed&&!host.isDestroyed())web.evaluateJavascript("window.installReady116()",null);
     });

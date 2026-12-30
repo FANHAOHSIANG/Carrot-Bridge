@@ -260,6 +260,7 @@ const sr108=(()=>{
  };
  async function refresh(){
   const generation=++reading119;
+  if(demo||!validIP(ip)||window.Bridge111&&Bridge111.status()!=='verified')window.srTransfer125?.('roadMap');
   clearTimeout(poll);
   ui('install').hidden=true;
   if(window.Bridge111&&Bridge111.status()!=='verified'){
@@ -290,6 +291,7 @@ const sr108=(()=>{
      const delay=s.roadState?.state==='loading'?3200:30000;
      if(!['downloading','verifying'].includes(s.stage))poll=setTimeout(()=>{if(!el('panel104').hidden||!el('picker116').hidden)refresh()},delay)
    }
+   window.srTransfer125?.('roadMap',s.stage==='downloading'?'正在下載 C4 圖資':s.stage==='verifying'?'C4 正在驗證圖資':null,s.received,s.total);
    if(['downloading','verifying'].includes(s.stage)){
     note(s.stage==='verifying'?'C4 正在驗證圖資':'C4 下載中 · '+Math.floor(s.received/1e6)+' / '+(Math.ceil(s.total/1e6)||'…')+' MB');
     if(!el('panel104').hidden)poll=setTimeout(refresh,2000);
@@ -302,7 +304,7 @@ const sr108=(()=>{
     note(({space:'C4 空間不足，請保留至少 1.6 GB',failed:'下載或驗證失敗，請重試',unavailable:'請確認 C4 網路後重試'})[s.stage]||'本機可搜尋 · 首次離線算路請先在停車時下載')
    }
   }catch(e){
-    if(generation===reading119){unavailable119('C4 連線中斷，無法確認路況');if(host===ip)note(e.message)}
+    if(generation===reading119){window.srTransfer125?.('roadMap');unavailable119('C4 連線中斷，無法確認路況');if(host===ip)note(e.message)}
   }
  }
  ui('install').onclick=async()=>{

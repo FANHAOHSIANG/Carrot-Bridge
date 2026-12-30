@@ -135,3 +135,25 @@ console.log('PASS receiver expiry, session reset, projection, gaps, parallel jum
  assert(at(msg,4600));
  assert.equal(at({...msg,navigationStatus:{...msg.navigationStatus,offRoute:true}},4800),null);
 }
+// Check the paired wire contract and an old frame arriving during a mode switch.
+{
+ state='verified';tick=5000;
+ c.srPrefs={};c.fresh=key=>key==='carState'?{gearShifter:'drive'}:{started:true};c.position107=null;
+ vm.runInNewContext(fs.readFileSync('perception116.js','utf8')+';globalThis.scene=perception116',c);
+ poll();wire.onopen();
+ const packet={status:'ok',meters:{set:60},lenses:['road'],ttl:500,objects:[['truck',12,1]]};
+ const response=()=>wire.onmessage({data:JSON.stringify({id:wire.req.id,fix:null,display:packet})});
+ assert.equal(wire.req.visionMode,'auto');
+ c.srPrefs.visionMode='c4';response();
+ assert(!c.scene.read(tick).objects);
+ for(const mode of ['c4','mac','android','off','dual','auto']){
+   c.srPrefs.visionMode=mode;tick+=250;poll();
+   const scene=mode!=='android'&&mode!=='off';
+   assert.deepEqual(wire.req,{id:wire.req.id,op:'gps116',visionMode:mode,instruments:true,scene,space:scene});
+   response();
+   const fresh=c.scene.read(tick);
+   assert.equal(fresh.meters.set,60);
+   assert.equal(!!fresh.objects,scene)
+ }
+ console.log('PASS gps116 mode negotiation, late packet rejection and legacy display')
+}

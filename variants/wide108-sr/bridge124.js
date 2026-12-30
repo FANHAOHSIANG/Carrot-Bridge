@@ -23,7 +23,7 @@ function onDetector124(d,at){
 function localHints124(leads,now,hints){
  // Never use pixel size as an independent range estimate.
  for(const [wide,entry] of [...vision124].sort((a,b)=>Number(b[0])-Number(a[0]))){
-   if(now-entry.at>=1050||now<entry.at)continue;
+   if(now-entry.at>=950||now<entry.at)continue;
    const boxes=entry.boxes.map(([l,t,r,b,p,id,track,hits,lit])=>({x:(l+r)/2,w:r-l,b,id,track,lit,label:['行人','單車','汽車','機車',null,'巴士',null,'貨車'][id]}));
    if(!wide&&entry.src===0)continue;
    const eligible=leads.filter(a=>wide?a.dRel<=14:true);

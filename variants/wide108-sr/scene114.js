@@ -52,11 +52,17 @@ function diary114(now){
 // A multi-lane road can have the same lateral offset in both road maps.
 // Only keep this visual underlay when the authenticated offline projection,
 // unambiguous local segment and near model shape agree. Never move a GPS fix.
+function ambiguousBlue126(m){
+ return m?.reason==='高架／平面不明'||m?.reason==='分岔待確認'||m?.reason==='路口待確認'
+}
 function sharedOffset116(r,m,fix,pred){
  const a=m?.align,foot=r?.path?.[0];
- if(!r?.paired116||r.held||!a||!foot||m.reason==='高架／平面不明'||
-    !(fix?.accuracy>0&&fix.accuracy<=4&&fix.speed>3&&r.distance<5.5&&
+ if(!r?.paired116||r.held||!a||!foot||ambiguousBlue126(m)||
+    !(fix?.accuracy>0&&fix.accuracy<=10&&fix.speed>3&&r.distance<=Math.min(11,fix.accuracy+4)&&
       Math.abs(a.x-foot[0])<.7&&Math.abs(foot[1])<1.5&&Math.abs(a.angle)<10))return false;
+ // At larger offsets require the *current* matched road along the whole
+ // approach as well. A common starting point alone cannot resolve a fork.
+ const checkRoad=fix.accuracy>4||r.distance>=5.5;
  function atZ(points,z){
    for(let i=1;i<(points?.length||0);i++){
      const [x1,y1]=points[i-1],[x2,y2]=points[i];
@@ -66,13 +72,14 @@ function sharedOffset116(r,m,fix,pred){
    return NaN
  }
  for(const z of [6,12,18]){
-   const dx=atZ(r.path,z)-foot[0],modelX=atZ(pred,z);
-   if(!(Math.abs(dx-modelX)<1.25&&Math.abs(dx)<2.6))return false
+   const x=atZ(r.path,z),dx=x-foot[0],modelX=atZ(pred,z);
+   if(!(Math.abs(dx-modelX)<1.25&&Math.abs(dx)<2.6))return false;
+   if(checkRoad&&!(Math.abs(x-atZ(m.path,z))<.7))return false
  }
  return true
 }
 
-function underlay114(path,camera,road,joined=false){
+function underlay114(path,camera,road,joined=false,measured=false){
  if(!camera||!path?.length)return null;
  // Round only a verified cartographic corner. The tangent distances
  // bound the maximum change to 1.5 m and preserve both approach bearings.
@@ -111,7 +118,10 @@ function underlay114(path,camera,road,joined=false){
  // Start at the plane through the car, not at the GPS fix behind it.
  // Moving 20 m/s between fixes can put a whole segment behind the eye.
  const first=line[0];
- if(first.z>7||first.z< -110)return null;
+ // A new fix may advance the route origin while the display camera is
+ // still catching up. Test the measured foot before camera translation.
+ const liveFoot=measured&&Math.hypot(path[0][0],path[0][1])<=11;
+ if((first.z>7&&!liveFoot)||first.z< -110||first.z>=190)return null;
  let skip=0,leg=1;
  while(leg<line.length-1&&line[leg].z<0&&line[leg].d<=110)leg++;
  const u=line[leg-1],v=line[leg];
@@ -120,7 +130,7 @@ function underlay114(path,camera,road,joined=false){
  const pts=[];
  for(let i=leg;i<line.length;i++){
   const a=line[i-1],b=line[i];
-  const begin=Math.max(skip,a.d),stop=Math.min(b.d,skip+190);
+  const begin=Math.max(skip,a.d),stop=Math.min(b.d,skip+190-Math.max(0,first.z));
   if(begin>=stop)continue;
   const n=Math.ceil((stop-begin)/1.5);
   for(let k=pts.length?1:0;k<=n;k++){
@@ -130,30 +140,33 @@ function underlay114(path,camera,road,joined=false){
  }
  if(pts.length<2)return null;
  const origin=pts[0],dx=origin.x,dz=origin.z;
- if(Math.abs(dx)>=10||Math.abs(dz)>7)return null;
- const near=road.nodes.filter(p=>p.d>=0);
+ if(Math.abs(dx)>=(liveFoot?14:10)||(Math.abs(dz)>7&&!liveFoot))return null;
+ const near=road?.nodes?.filter(p=>p.d>=0)||[];
  const ahead=pts.find(p=>p.d>=5)||pts.at(-1);
  const angle=Math.abs(Math.atan2(ahead.x-dx,ahead.z-dz));
  // Fade registration as headings diverge. A small heading change at the
  // old hard cutoff could translate the entire line by several metres.
  const weight=Math.max(0,Math.min(1,(.46-angle)/.18));
- const aligned=!road.wait&&near.length>1&&road.end>=6&&weight>0;
+ const aligned=!road?.wait&&near.length>1&&road.end>=6&&weight>0;
  // A constant cross-track bias on parallel geometry is not a fork. Anchor
  // only when both streams agree on direction. Preserve real turns and exits.
- let limit=aligned?road.end:0,i=1;
+ // Do not fill the gap behind a real route start. Register at its actual
+ // distance along the visible corridor, including on short final segments.
+ let limit=aligned?Math.max(0,road.end-dz):0,i=1;
  if(aligned)for(const p of pts){
-  while(i<near.length-1&&near[i].d<p.d)i++;
+  const along=p.d+dz;
+  while(i<near.length-1&&near[i].d<along)i++;
   const a=near[i-1],b=near[i];
   if(!b||p.d>limit)break;
-  const t=(p.d-a.d)/(b.d-a.d);
+  const t=(along-a.d)/(b.d-a.d);
   const x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
-  if(Math.hypot(p.x-dx-x,p.z-dz-z)>2.1){limit=Math.max(0,p.d-3);break}
+  if(Math.hypot(p.x-dx-x,p.z-z)>2.1){limit=Math.max(0,p.d-3);break}
   p.cx=x;p.cz=z
  }
  if(aligned)for(const p of pts){
   // Translation is constant along the visible path. Tapering it off
   // would invent a bend on a straight road. All segment bearings survive.
-  p.x-=dx*weight;p.z-=dz*weight;
+  p.x-=dx*weight;
   if(p.cx==null)continue;
   const k=weight*Math.max(0,Math.min(1,(limit-p.d)/8));
   p.x+=(p.cx-p.x)*k;p.z+=(p.cz-p.z)*k
@@ -177,7 +190,7 @@ function drawBlue114(pts){
 // same way and lead into the same outgoing leg. Never update navigation.
 function turnOverlay116(r,m,fix,now,camera,road){
  const turn=r?.corner116;
- if(!turn||r.held||!camera||!road?.near||m?.reason==='高架／平面不明'||
+ if(!turn||r.held||!camera||!road?.near||ambiguousBlue126(m)||
     !(r.distance<8.5&&fix?.accuracy>0&&fix.accuracy<=5&&fix.speed>=1.5&&fix.speed<16&&
       now>=fix.ts&&now-fix.ts<1200&&Math.abs(turn.left)<=36&&road.end>=10))return null;
  const [a,b,c]=turn.points.map(([x,z])=>{

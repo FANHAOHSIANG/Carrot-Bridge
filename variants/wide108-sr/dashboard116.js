@@ -21,7 +21,7 @@ const dashboard116=(()=>{
  const enabled=k=>srPrefs[k]!==false;
  function controls(){
    for(const [id,k,label] of [['toggleMap116','map116','俯瞰圖'],['notify116','notice116','通知'],
-                    ['sense116','vision116','自動辨識'],['depth116','depth116','空間取樣'],['bsmOpt116','bsm116','盲點光']]){
+                    ['bsmOpt116','bsm116','盲點光']]){
      const on=k==='map116'?showMap():enabled(k);
      el(id).setAttribute('aria-pressed',String(on));
      text(id,label+'　'+(on?'開':'關'))
@@ -32,20 +32,48 @@ const dashboard116=(()=>{
    el('cameraOpt116').setAttribute('aria-pressed',String(enabled('camAlert116')));
    el('voiceOpt116').setAttribute('aria-pressed',String(audio));
    el('voiceOpt116').disabled=!enabled('camAlert116');
-   el('depth116').disabled=!enabled('vision116');
+   depthControl127();
    el('ratio116').value=ratio();text('percent116',ratio()+'%');
    divider.setAttribute('aria-valuenow',ratio());
    el('ratio116').disabled=!showMap();
    text('detail116',el('vision116').textContent.includes('視覺未開')?'請在 C4 開啟鏡頭辨識權限，不必打開預覽。':innerWidth<820||innerHeight<310?'雙畫面適用於寬度 820、高度 310 以上的橫向螢幕。':
-      '拖曳分隔線調整比例。配對後開啟 SR 自動辨識，關閉後記住選擇。前鏡頭預覽獨立。')
+      '拖曳分隔線調整比例。物件辨識會記住選擇。前鏡頭可獨立預覽。')
  }
+ // Keep the original controls and their listeners. Camera preview is unrelated to automatic detection.
+ const more=el('more127'),tools=el('tools127');
+ tools.prepend(el('top'),el('frontButton116'),el('tray116'));
+ el('actions').append(el('theme'),el('leave'),el('dest104'),more,el('setup'));
+ function showTools(open){
+   if(tools.hidden===!open)return;
+   if(open){
+     tray(false);
+     const y=el('actions').getBoundingClientRect().bottom+7;
+     tools.style.top=Math.max(0,Math.min(y,innerHeight-64))+'px'
+   }
+   more.setAttribute('aria-expanded',String(open));tools.hidden=!open;
+ }
+ more.onclick=e=>{
+   showTools(tools.hidden);
+   if(!tools.hidden&&!e.detail)Array.from(tools.querySelectorAll('button')).find(b=>b.offsetWidth)?.focus()
+ };
+ tools.addEventListener('click',e=>{
+   if(!e.target.closest('button'))return;
+   showTools(false);
+   if(e.target.closest('#closeTools127,#top'))more.focus()
+ });
+ function outsideTools(e){
+   if(!tools.hidden&&!tools.contains(e.target)&&!more.contains(e.target))showTools(false)
+ }
+ document.addEventListener('pointerdown',outsideTools,true);
+ document.addEventListener('focusin',outsideTools);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)showTools(false)});
  function tray(open){
    panel.hidden=!open;el('tray116').setAttribute('aria-expanded',String(open));if(open)controls()
  }
- for(const [id,key] of [['toggleMap116','map116'],['notify116','notice116'],['sense116','vision116'],['depth116','depth116'],['bsmOpt116','bsm116']]){
+ for(const [id,key] of [['toggleMap116','map116'],['notify116','notice116'],['depth116','depth116'],['bsmOpt116','bsm116']]){
    el(id).onclick=()=>{
      srPrefs[key]=!enabled(key);
-     if(key==='vision116'||key==='depth116')perception116.clear();
+     if(key==='depth116')perception116.clear();
      if(key==='map116')whole=false;
      if(!enabled('notice116')){el('toast116').hidden=true;el('watch106').hidden=true;expires=0}
      prefs();controls()
@@ -56,7 +84,11 @@ const dashboard116=(()=>{
  el('mirror116').onclick=()=>{srPrefs.mirror116=!mirror();prefs()};
  el('tray116').onclick=()=>tray(panel.hidden);el('done116').onclick=()=>tray(false);
  document.addEventListener('pointerdown',e=>{if(!panel.contains(e.target)&&!el('tray116').contains(e.target))tray(false)});
- document.addEventListener('keydown',e=>{if(e.key==='Escape')tray(false)});
+ document.addEventListener('keydown',e=>{
+   if(e.key!=='Escape')return;
+   if(!tools.hidden){showTools(false);more.focus()}
+   else if(!panel.hidden){tray(false);more.focus()}
+ });
  const picker=el('picker116');
  function openMapTools(){
    picker.hidden=false;sr108.refresh()
@@ -128,6 +160,7 @@ const dashboard116=(()=>{
    const width=innerWidth-split;
    const k=[width,innerHeight,split,drive,mirror(),light].join('/');
    if(k!==shape){
+     showTools(false);
      shape=k;nextMap=nextStatus=0;
      const dock=el('navControls116'),parent=park?el('park107'):body;
      if(dock.parentElement!==parent)parent.appendChild(dock);
@@ -135,6 +168,9 @@ const dashboard116=(()=>{
      body.classList.toggle('split116',!!split);
      body.classList.toggle('narrow116',width<790);
      body.classList.toggle('mini116',width<530);
+     body.classList.toggle('slim125',width<870);
+     body.classList.toggle('stack125',width<666);
+     body.classList.toggle('tight125',width<570);
      body.classList.toggle('mirror116',mirror());
      body.style.setProperty('--birdW',split+'px');
      body.style.setProperty('--driveW',width+'px');
@@ -161,7 +197,14 @@ const dashboard116=(()=>{
    const sign=p.meters?p.meters.limit:s?.roadLimitValid?s.roadLimitKph:null;
    const limit=Number.isFinite(sign)&&sign>=10&&sign<=200?Math.round(sign):null;
    el('limit').hidden=!limit;text('limit',limit||'');
-   const source=car&&car.canValid!==false&&!car.canTimeout&&p.meters?.steer;
+   const live=!!car&&car.canValid!==false&&!car.canTimeout&&car.gearShifter==='drive';
+   const source=live&&p.meters?.steer;
+   const selected=live&&perception116.selected(now);
+   const labels={vturn:'Vturn',route:'Route',gas:'Gas',pre:'PRE',road:'Road',atc:'ATC',atc2:'ATC2',
+                 turn:'Turn',cam:'Cam',bump:'Bump',other:'其他'};
+   const valid=typeof selected==='string'&&Object.hasOwn(labels,selected);
+   text('pace125',valid?labels[selected]:'—');
+   el('pace125').dataset.active=valid?'1':'0';
    const mode=({model:'MODEL',lane:'LANE',parallax:'PARALLAX',centering:'置中',off:'待命'})[source];
    const known=typeof mode==='string';
    el('mode116').hidden=!known;

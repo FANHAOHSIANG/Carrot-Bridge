@@ -97,8 +97,9 @@ function createRoadObjects124(camera={fx:1141.5*416/1344,fy:1141.5*416/760,cx:20
    if(!(r-l>2&&r-l<5.5))return null;
    return x<l? -1:x>r?1:0
  }
- function read(now,objects=[],model){
+ function read(now,objects=[],model,refine){
    const out=[];
+   let claims;
    for(const [id,a] of tracks){
      const age=now-a.at;
      if(age>=ttl||age<0){tracks.delete(id);continue}
@@ -107,14 +108,32 @@ function createRoadObjects124(camera={fx:1141.5*416/1344,fy:1141.5*416/760,cx:20
      const x=a.x+dt*a.vx,z=a.z+dt*a.vz;
      if(z<1||z>48||Math.abs(x)>12)continue;
      const side=lane(model,z,x);
-     const dup=objects.some(([k,d,u])=>{
-       if(!(k===a.kind||vehicle(k)&&vehicle(a.kind)||rider(k)&&rider(a.kind)))return false;
+     // Count all plausible matches before refining any C4 display row. A
+     // second car or a second local contact makes the association ambiguous.
+     let matches=0,index=-1;
+     for(let i=0;i<objects.length;i++){
+       const [k,d,u]=objects[i];
+       if(!(k===a.kind||vehicle(k)&&vehicle(a.kind)||rider(k)&&rider(a.kind)))continue;
+       if(!(Math.abs(d-z)<1.35+.28*z&&Math.abs(u-x)<(vehicle(k)?1.55:.68)+.027*z))continue;
        const other=lane(model,d,u);
-       if(side!=null&&other!=null&&side!==other&&Math.abs(u-x)>1)return false;
-       return Math.abs(d-z)<1.35+.28*z&&Math.abs(u-x)<(vehicle(k)?1.55:.68)+.027*z
-     });
-     if(!dup)out.push([a.kind,z,x])
+       if(side!=null&&other!=null&&side!==other&&Math.abs(u-x)>1)continue;
+       matches++;
+       if(!refine||!model||!vehicle(a.kind))break;
+       if(k!=='car')continue;
+       if(!claims)claims=new Array(objects.length);
+       const seen=claims[i]!==undefined;
+       claims[i]=null;
+       // Narrower than the duplicate gate. Require three same-class hits
+       // on the current road-camera track and a complete, confident box.
+       const [l,t,r,,prob,cls,,hits]=a.box;
+       if(!seen&&side!=null&&side===other&&a.at===last&&hits>=3&&prob>=.75&&
+          (a.kind==='truck'||a.kind==='bus')&&types[cls]===a.kind&&l>=1&&r<=415&&t>1&&
+          Math.abs(d-z)<1+.10*z&&Math.abs(u-x)<.55+.012*z)index=i
+     }
+     if(!matches)out.push([a.kind,z,x]);
+     else if(matches===1&&index>=0)claims[index]=a.kind
    }
+   if(claims)claims.forEach((kind,i)=>{if(kind)refine(i,kind)});
    return out
  }
  return {push,read,clear,ground,lane}
@@ -126,6 +145,13 @@ function scene124(p,now){
    car?.gearShifter!=='drive'||fresh('deviceState',3000)?.started===false){
    roadObjects124.clear();return p
  }
- const rows=p.objects||[],extra=roadObjects124.read(now,rows,fresh('modelV2',400));
- return extra.length?{...p,objects:rows.concat(extra)}:p
+ const rows=p.objects||[];
+ let display;
+ const extra=roadObjects124.read(now,rows,fresh('modelV2',400),(i,kind)=>{
+   // Copy only changed rows. Preserve C4 coordinates, metadata and bike keys.
+   if(!display)display=rows.slice();
+   display[i]=rows[i].slice();display[i][0]=kind
+ });
+ if(extra.length)display=(display||rows).concat(extra);
+ return display?{...p,objects:display}:p
 }

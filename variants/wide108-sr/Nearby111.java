@@ -239,6 +239,7 @@ public final class Nearby111 {
   @JavascriptInterface public void stop(){suspended=true;verified=preview="";event(host,"disconnect");}
   @JavascriptInterface public void export(){Journal111.export(host);}
   @JavascriptInterface public void trip(boolean started){Journal111.sample(host,started);}
+  @JavascriptInterface public void rendered127(int people,int bikes,int trucks){Journal111.rendered(host,people,bikes,trucks);}
   @JavascriptInterface public void objects(int raw,int shown,int matches){Journal111.objects(host,raw,shown,matches);}
   @JavascriptInterface public void log(String event,int gap,int side,int accuracy){Journal111.log(host,event,gap,side,accuracy);}
 }

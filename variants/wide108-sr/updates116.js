@@ -1,6 +1,20 @@
+// Only an actual byte count makes the indicator determinate. A filled bar is
+// the download state alone. Signature verification and installation are separate.
+window.srTransfer125=(id,label,bytes,total,detail='')=>{
+ const box=el(id+'125');if(!box)return;
+ box.hidden=!label;if(!label)return;
+ const bar=el(id+'Bar125');
+ const known=Number.isSafeInteger(total)&&total>0&&Number.isSafeInteger(bytes)&&bytes>=0&&bytes<=total;
+ const pct=known?Math.floor(100*bytes/total):null;
+ el(id+'Label125').textContent=label;
+ el(id+'Percent125').textContent=known?pct+'%':'';
+ if(known)bar.value=100*bytes/total;else bar.removeAttribute?.('value');
+ const amount=n=>(n/1000000).toFixed(1);
+ el(id+'Size125').textContent=detail||(known?amount(bytes)+' / '+amount(total)+' MB':'');
+};
 function reviewLabel116(check,selected){
  const picked=selected==='pre'?'PRE':selected==='other'?'其他':
-   ['road','route','vturn','atc','atc2','turn','cam','bump'].includes(selected)?selected:'—';
+   ['road','route','vturn','gas','atc','atc2','turn','cam','bump'].includes(selected)?selected:'—';
  const actual='C4 選用 '+picked;
  if(!check?.shadow)return actual;
  const val=v=>Number.isFinite(v)?Math.round(v):'—';
@@ -44,8 +58,8 @@ function stationary116(){
  const resetApp=()=>{target=null;app.textContent='檢查 App 更新'};
  panel.ontoggle=()=>{if(!panel.open){resetMap();if(!next)resetApp()}else status()};
  map.onclick=async()=>{
-   if(!ready())return;
-   map.disabled=true;
+   if(!ready()||app.disabled)return;
+   map.disabled=true;window.srTransfer125('roadMap',offer?'正在請求 C4 更新':'正在檢查 C4 圖資');
    try{
      if(offer&&offer.host===ip){
        await sr108.rpc('mapUpdate116',{offer:offer.token,confirm:true});
@@ -54,15 +68,15 @@ function stationary116(){
      }else{
        note.textContent='正在比對台灣路網與門牌檔…';
        const r=await sr108.rpc('mapCheck116',{},14000);
-       if(!panel.open||el('panel104').hidden||!ready())return;
+       if(!panel.open||el('panel104').hidden||!ready()){window.srTransfer125('roadMap');return}
        if(!r.built)throw Error('請先更新 C4 導航服務');
-       resetMap();
+       resetMap();window.srTransfer125('roadMap');
        if(r.offer){
          offer={host:ip,token:r.offer};map.textContent='更新圖資 · '+Math.ceil(r.bytes/1e6)+' MB';
          note.textContent=r.built+'　'+r.changed.map(k=>k==='roads'?'台灣路網':'地址與地點').join('、')+' 可更新'
        }else note.textContent='已是最新圖資 · '+r.built
      }
-   }catch(e){note.textContent=e.message;resetMap()}finally{map.disabled=false}
+   }catch(e){window.srTransfer125('roadMap');note.textContent=e.message;resetMap()}finally{map.disabled=false;if(offer)window.srTransfer125('roadMap')}
  };
  const card=el('appNotice116'),title=el('appTitle116'),detail=el('appDetail116'),
        apply=el('applyApp116'),later=el('laterApp116'),auto=el('autoApp116'),
@@ -77,10 +91,10 @@ function stationary116(){
    const show=!!(auto.checked&&next&&!delay()&&canShow());
    card.hidden=!show;
    if(!show)return;
-   title.textContent='可更新至 SR'+next;
-   detail.textContent=direct?note.textContent:description+' · 保留設定與收藏';
+   title.textContent=app.disabled?'SR'+next+' 更新中':'可更新至 SR'+next;
+   detail.textContent=app.disabled?'將保留設定與收藏':direct?note.textContent:description+' · 保留設定與收藏';
    apply.disabled=later.disabled=app.disabled;
-   apply.textContent=app.disabled?'更新中…':'立即更新'
+   apply.textContent=app.disabled?'請稍候…':'立即更新'
  }
  function status(){
    const enabled=!!native?.autoUpdates116?.();
@@ -124,7 +138,22 @@ function stationary116(){
    srPrefs.delayVersion116=next;srPrefs.delayUntil116=tomorrow.getTime();
    native?.save?.(JSON.stringify(srPrefs));display()
  };
+ const appProgress=(label,bytes,total,detail)=>{
+   for(const id of ['alertApp','manualApp'])window.srTransfer125(id,label,bytes,total,detail)
+ };
+ window.srAppProgress125=(v,phase,done,total)=>{
+   if(!app.disabled||!valid(requested)||v!==requested)return;
+   const labels={queued:'等待下載',download:'正在下載',paused:'下載暫停',verify:'正在驗證更新檔',install:'等待系統安裝'};
+   if(!Object.hasOwn(labels,phase))return;
+   const label=labels[phase];
+   const info=phase==='verify'?'核對檔案與原始簽章':phase==='install'?'驗證通過，請在系統視窗確認安裝':'';
+   appProgress(label,done,total,info);
+   note.textContent='SR'+v+' · '+(info||label);
+   app.textContent=phase==='download'?'下載中…':label;
+   display()
+ };
  window.updateStatus116=(message,version)=>{
+   appProgress();
    app.disabled=false;auto.disabled=false;note.textContent=message;
    if(valid(version)){
      showVersion(version,requested===version?description:message)
@@ -142,12 +171,15 @@ function stationary116(){
    else window.updateStatus116('已下載，請停妥後重新檢查更新')
  };
  function begin(fromCard){
-   if(app.disabled||!ready())return;
+   if(app.disabled||map.disabled||!ready())return;
    if(!native?.update116){note.textContent='請使用支援更新的 SR 車機版本';return}
    direct=fromCard;requested=(direct?next:target)||0;
    app.disabled=true;auto.disabled=true;
    note.textContent=requested?'正在下載並核對原簽章…':'正在檢查 Carrot Bridge 發行版本…';
-   display();native.update116(requested)
+   appProgress(requested?'正在確認新版':'正在檢查更新');
+   app.textContent=requested?'更新中…':'檢查中…';
+   display();
+   try{native.update116(requested)}catch(_){window.updateStatus116('無法開始更新，請稍後重試。',0)}
  }
  app.onclick=()=>begin(false);
  apply.onclick=()=>{if(next&&canShow()&&!delay()&&auto.checked)begin(true)};

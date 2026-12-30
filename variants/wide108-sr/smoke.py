@@ -94,9 +94,10 @@ with sync_playwright() as p:
  assert page.evaluate('!view.fix&&!view.nav')
  assert not errors,errors
  page.evaluate('''()=>{
-  // SR125 starts local detection by default. Feed two frames 200 ms apart even
+  // Select local detection explicitly. Feed two frames 200 ms apart even
   // when the browser assigns both calls the same performance.now() value.
-  if(!using106)throw Error("local detection should start enabled");
+  if(using106)throw Error("unexpected local detection");
+  chooseVision127("android");
   let seq=0;
   window.Vision={start(){},poll(s){return JSON.stringify({age:seq===0?216:16,status:"TEST",data:{rgb:true,lines:[],curves:[],engine124:"YOLO11s",width124:1344,height124:760,boxes:[[175,180,201,280,.8,0,1,seq+1]],src:0,seq:++seq}})},stop(){}};
   ip='192.168.1.12';socket={readyState:1,close(){}};lease=clock();
@@ -108,7 +109,7 @@ with sync_playwright() as p:
  assert page.evaluate("seen106?.boxes[0].label==='行人'")
  page.evaluate("Vision.poll=()=>JSON.stringify({age:1300,status:'expired'});poll106()")
  assert page.evaluate("!seen106&&el('watch106').hidden&&roadObjects124.read(clock()).length===0")
- page.evaluate("el('start106').click();if(using106||live106)throw Error('failed to stop detection');socket=null;ip='';setDemo(true)")
+ page.evaluate("chooseVision127('off');if(using106||live106)throw Error('failed to stop detection');socket=null;ip='';setDemo(true)")
  page.wait_for_timeout(380)
  assert page.evaluate('unified106()&&road106?.painted')
  print("demo",page.evaluate("({active:unified106(),road:!!road106})"),errors)

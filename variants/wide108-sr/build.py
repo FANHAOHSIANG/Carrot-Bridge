@@ -58,7 +58,7 @@ with TemporaryDirectory() as tmp:
     w=Path(tmp);classes=w/'classes';dex=w/'dex';dex.mkdir()
     journal=Path("Journal111.java").read_text().replace("@SR_VERSION@",str(VERSION))
     (w/"Journal111.java").write_text(journal)
-    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','Scenery125.java','MapPack124.java','MapUpdate124.java','Share122.java','Guide120.java','RouteLink120.java','Guidance120.java','House116.java','Minute125.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Detector124.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
+    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','Scenery125.java','MapPack124.java','MapUpdate124.java','Share122.java','Guide120.java','RouteLink120.java','Guidance120.java','House116.java','Minute125.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','VisionBudget127.java','Camera116.java','SrNet.java','Detector124.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
     run(bt/'d8','--min-api','31','--lib',lib,'--output',dex,'/tmp/classes.jar',*classes.rglob('*.class'))
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble',primary,w/'bridge.dex')
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble','/tmp/dex',w/'sr.dex')
@@ -129,7 +129,7 @@ with TemporaryDirectory() as tmp:
         for item in src.infolist():
             data=src.read(item)
             if item.filename=='AndroidManifest.xml':
-                data=data.replace(old,struct.pack('<I',CODE-1))
+                data=data.replace(old,struct.pack('<I',CODE-(2 if VERSION == 127 else 1)))
             dst.writestr(item,data)
     run(bt/'zipalign','-P','16','-f','4',w/'prior.apk',out/'prior.apk')
     run(bt/'zipalign','-P','16','-c','4',apk)
@@ -174,6 +174,9 @@ with TemporaryDirectory() as tmp:
             assert symbol not in sr_page,symbol
         assert b'Share122;' in sr_dex and b'pending122' in sr_dex
         assert b'sceneMode125' in sr_page
+        assert b'VisionBudget127;' in sr_dex
+        for symbol in (b'visionMode127', b'macState', b'macResultMs', b'dataset.mode', b'source127'):
+            assert symbol in sr_page, symbol
         print('Verified SR local renderers, external sharing and absence of the embedded Maps bridge')
         assert b'Lcom/navipilot/obf/UpdateJob116;' in z.read(add) and b'Lcom/navipilot/obf/Update116;' in z.read(add)
         assert b'Edge107;' in z.read('classes9.dex') and b'Edge107;' in z.read(add) and b'Position107;' in z.read(add)

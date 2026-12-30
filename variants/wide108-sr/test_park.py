@@ -31,6 +31,7 @@ with sync_playwright() as p:
   }""")
   assert page.evaluate("el('leave').getBoundingClientRect().right<=innerWidth+1")
   if w>=820:
+   page.click('#more127',timeout=3000)
    page.click('#tray116',timeout=3000)
    page.click('#mirror116',timeout=3000)
    page.locator('body.mirror116').wait_for(state='attached',timeout=3000)

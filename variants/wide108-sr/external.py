@@ -15,7 +15,7 @@ if sign:
     auth=json.loads(Path('approved.json').read_text())
     assert auth['version']==VERSION and auth['cert']==CERT
 Path('release').mkdir(exist_ok=True)
-for kind,file,vc in [('prior','prior.apk',CODE-1),('current','unsigned.apk',CODE)]:
+for kind,file,vc in [('prior','prior.apk',CODE-(2 if VERSION == 127 else 1)),('current','unsigned.apk',CODE)]:
     apk=Path('out')/file
     sha=digest(apk)
     badge=output(bt/'aapt','dump','badging',apk).splitlines()[0]

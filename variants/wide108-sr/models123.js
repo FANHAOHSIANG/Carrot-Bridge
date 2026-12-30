@@ -182,7 +182,7 @@ const models123=(()=>{
    if(!(z>=0&&z<150&&Math.abs(x)<24)||!Object.hasOwn(sizes,kind))return;
    const ego=kind==='ego',small=sizes[kind]===1;
    const [cx,cy,k]=project(x,z);
-   const scale=Math.max(small?8:10,k*sizes[kind])*enhance125.factor(small);
+   const scale=Math.max(small?11:10,k*sizes[kind])*enhance125.factor(small);
    const tilt=overhead?(small?.65:.96):ego?.34:.12+Math.round(4/(1+z*.14))*.05;
    const yaw=overhead?0:Math.round(Math.max(-.42,Math.min(.42,x/(z+10)))*12)/12;
    const key=[kind,lead,yaw,tilt].join('/');

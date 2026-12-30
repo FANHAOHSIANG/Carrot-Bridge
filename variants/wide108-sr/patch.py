@@ -207,7 +207,7 @@ function unpack(buf){""")
     sub('speed?.155:.4','speed?.093:.4')
     # The two views have independent projections. The parked map stays full width.
     sub('<button id="frontButton116"', '<button id="tray116" aria-expanded="false">版面</button><button id="frontButton116"')
-    sub('<span id="gear">', '<span id="cruise116">定速<b id="set116">—</b></span><span id="gapLabel121">跟車<b id="gap116">—</b></span><span id="mode116" title="C4 橫向控制來源" hidden></span><span id="gear">')
+    sub('<span id="gear">', '<span id="cruise116">定速<b id="set116">—</b></span><span id="gapLabel121">跟車<b id="gap116">—</b></span><span id="gear">')
     sub('<small>km/h</small></div>', '<small>km/h</small><div id="range116">前車 <b id="leadSpeed121">—</b><b id="lead116">—</b></div></div>')
     sub('<small id="remainTime">','<small>行程時間</small><span id="time116">—</span></div><div><small id="remainTime">')
     sub('  if(W!==innerWidth||H!==innerHeight', """  const gearSample116=fresh('carState',800);
@@ -229,14 +229,11 @@ function unpack(buf){""")
     sub('auto=n;autoAt=clock()-age;', 'auto=n;autoAt=clock()-age;autoWall119=Date.now()-age;')
     sub('paused=false;journal111("sr_open");','paused=false;if(auto&&(clock()-autoAt>=4500||Date.now()-autoWall119>=4500||Date.now()<autoWall119))auto=null;journal111("sr_open");')
     sub('function suspendSR(){','function suspendSR(){speedAlerts116.stop();')
-    sub('  if(radar&&showCars){', """  const data116=perception116.read(now),targets116=[],types123=new Map();
-  dashboard116.frame(now,data116,radar);
+    sub('  if(radar&&showCars){', """  const data116=perception116.read(now),shown127=using106?scene124(data116,now):data116,targets116=[],types123=new Map();
+  dashboard116.frame(now,shown127,radar);
   perception116.paintSpace(data116,radar);
   if(radar&&showCars){""")
-    sub('  car(0,0,true);','  perception116.actors(scene124(data116,now),targets116,radar?.leadOne,types123);\n  models123.draw("ego",0,0);')
-    sub('function label106(a,label){','function label106(a,label,roof){')
-    sub('ctx.fillRect(x-width/2,y-3*k-16,width,19);','const base=Number.isFinite(roof)?roof-5:y-3*k;ctx.fillRect(x-width/2,base-16,width,19);')
-    sub('ctx.fillText(label,x,y-3*k-2)','ctx.fillText(label,x,base-2)')
+    sub('  car(0,0,true);','  perception116.actors(shown127,targets116,radar?.leadOne,types123);\n  models123.draw("ego",0,0);')
     sub(f'SR {VERSION} · ©', f'SR {VERSION} 測試 · ©')
     sub('view={fix,m,r,nav};','view={fix,m,r,nav,rest116};')
     # Omit whole-line JS comments from the embedded asset, keeping line breaks.

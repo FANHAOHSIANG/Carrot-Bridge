@@ -99,7 +99,7 @@ def test():
               const rect=k=>el(k).getBoundingClientRect();
               const s=rect('speedBox'),m=rect('map116'),f=rect('forecast'),t=rect('trip'),u=rect('navControls116');
               const b=rect('birdFind121');
-              return [b.left>=m.left,b.bottom<=u.top,b.top>=rect('title').bottom,s.right<=m.left,s.top>=f.bottom||f.width===0,s.left>=t.right||!t.width,u.x>=m.x,s.left>m.x/2]
+              return [b.left>=m.left,b.bottom<=u.top,b.top>=rect('title').bottom,s.right<=m.left,s.top>=f.bottom||f.width===0,s.left>=t.right||s.top>=t.bottom||!t.width,u.x>=m.x,s.left>m.x/2]
             }""")
             assert all(layout), (w,h,layout)
         run("driveTest(6000,{park:true});el('dest104').click()")

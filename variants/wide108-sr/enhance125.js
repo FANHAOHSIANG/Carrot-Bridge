@@ -1,9 +1,11 @@
 // All distances are for rendering only. Offsets never alter C4 observations.
 const enhance125=(()=>{
  let enabled=false,speed=0,yaw=0,prev=0,serial=0,center=null,items=[],day=null,lux=null,req=-Infinity;
- let base=null,features=[],lastItems=null,counts={};
+ let base=null,features=[],ink=[],blocks=[],lastItems=null,counts={};
+ let scale=1,across=0,ahead=0,baseline=0;
+ function clearGeometry(){base=null;features=[];ink=[];blocks=[];lastItems=null}
  const limit=(x,a,b)=>Math.max(a,Math.min(b,x));
- function reset(){enabled=false;center=base=null;items=features=[];serial++;prev=0;speed=yaw=0;lux=day=null;req=-Infinity}
+ function reset(){enabled=false;center=null;items=[];clearGeometry();serial++;prev=0;speed=yaw=0;lux=day=null;req=-Infinity}
  window.receive125=(n,x)=>{if(n===serial&&Array.isArray(x))items=x.slice(0,540)};
  function start(now,pred){
    const car=fresh('carState',650);
@@ -18,12 +20,18 @@ const enhance125=(()=>{
    const target=pred.find(q=>q[1]>Math.min(35,12+v*.75));
    const angle=target&&v>1.4?limit(Math.atan2(target[0],target[1]),-.29,.29):0;
    yaw+=(angle-yaw)*(1-Math.exp(-dt*3.3));
+   // Frame-wide camera constants also serve the lane and road projections.
+   const fast=limit(speed/31,0,1);
+   scale=limit(zoom,.65,1.7)*(1.16-fast*.22);
+   across=Math.min(H*.042,W*.045)*scale;
+   ahead=H*(.0142-.0012*fast)*scale;
+   baseline=H*(.786-fast*.017);
    if(light124&&now-light124.at<1050&&Number.isFinite(light124.value)){
       lux=lux==null?light124.value:lux+(light124.value-lux)*(1-Math.exp(-dt*1.4));
       if(lux>72)day=true;else if(lux<42)day=false
    }else if(!light124||now-light124.at>4000){day=lux=null}
    const f=view.fix;
-   if(!goodFix(f)||f.accuracy>12||now-f.ts>1300||now<f.ts){features=[];base=null;return}
+   if(!goodFix(f)||f.accuracy>12||now-f.ts>1300||now<f.ts){if(base)clearGeometry();return}
    const dist=center?Math.hypot((f.lon-center.lon)*101000,(f.lat-center.lat)*111000):Infinity;
    if(dist>95&&now-req>1100){
       if(dist>200)items=[];
@@ -39,13 +47,14 @@ const enhance125=(()=>{
      if(z< -90||z>420||Math.abs(x)>280)continue;
      features.push({kind,name,h,x,z,pts:shape.map(([a,b])=>convert([lon+a/1e6,lat+b/1e6]))})
    }
-   features.sort((a,b)=>b.z-a.z)
+   features.sort((a,b)=>b.z-a.z);
+   // Group scenery only when the map or fix changes. Projection remains live.
+   ink=features.filter(a=>a.pts.length&&a.kind!=='block');
+   blocks=features.filter(a=>a.kind==='block'&&a.z>3&&Math.abs(a.x)>6&&a.z<285&&Math.abs(a.x)<20+a.z*.45)
  }
  function project3(x,z){
-   const fast=limit(speed/31,0,1),s=limit(zoom,.65,1.7)*(1.16-fast*.22);
-   const k=Math.min(H*.042,W*.045)*s/Math.max(.44,1+z*.020*s);
-   const fy=H*(.0142-.0012*fast)*s/Math.max(.44,1+z*.020*s);
-   return [W*.50+(x-yaw*.52*Math.max(0,z))*k,H*(.786-fast*.017)-z*fy,k]
+   const depth=Math.max(.44,1+z*.020*scale),k=across/depth;
+   return [W*.50+(x-yaw*.52*Math.max(0,z))*k,baseline-z*(ahead/depth),k]
  }
  const sunny=()=>day??light;
  function line(pts,color,w){
@@ -60,7 +69,6 @@ const enhance125=(()=>{
    ctx.save();ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
    const inc=k=>counts[k]=(counts[k]||0)+1;
    const clip=()=>{ctx.beginPath();ctx.rect(0,H*.11,W,H*.89);ctx.clip()};clip();
-   const ink=features.filter(a=>a.pts.length&&a.kind!=='block');
    for(const {kind,pts} of ink){
      if(kind==='bridge'||kind==='link')continue;
      const poly=pts.map(p=>project(...p));
@@ -77,8 +85,8 @@ const enhance125=(()=>{
      line(path,sun?'#b7c7cf':'#38516a',w);inc(kind)
    }
    if(show3d){
-    const blocks=features.filter(a=>a.kind==='block'&&a.z>3&&Math.abs(a.x)>6&&a.z<285&&Math.abs(a.x)<20+a.z*.45).slice(srLight()?-38:-105);
-    for(const b of blocks){
+    for(let index=Math.max(0,blocks.length-(srLight()?38:105));index<blocks.length;index++){
+     const b=blocks[index];
      const [cx,cy,k]=project(b.x,b.z);
      if(cx< -k*22||cx>W+k*22||cy>H*.85||Math.abs(cx-W*.5)<W*.105)continue;
      const pts=b.pts.map(p=>project(...p));

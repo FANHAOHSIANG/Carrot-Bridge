@@ -26,11 +26,12 @@ final class SrVision implements View.OnAttachStateChangeListener {
   }
   private volatile String extra="";
   private final PowerManager power;
-  private volatile boolean attached,enabled;
+  private volatile boolean attached,enabled,allowWide127;
   private volatile long lease;
   private volatile String host="",status="",packet="";
   private volatile long acquired;
   private int generation;
+  private long retryAt;
   private Thread worker;
   private static final Object downloads=new Object();
   private static long now(){return SystemClock.elapsedRealtime();}
@@ -53,9 +54,12 @@ final class SrVision implements View.OnAttachStateChangeListener {
   }
   @JavascriptInterface public synchronized void start(){
     if(!attached||enabled)return;
-    health("vision_start");enabled=true;lease=now();host="";status="準備模型";packet="";
+    retryAt=0;health("vision_start");allowWide127=false;enabled=true;lease=now();host="";status="準備模型";packet="";
     int id=++generation;
-    worker=new Thread(()->loop(id),"SR106-CPU");
+    launch(id,false);
+  }
+  private void launch(int id,boolean lite){
+    worker=new Thread(()->loop(id,lite),"SR106-CPU");
     worker.start();
   }
   @JavascriptInterface public synchronized void stop(){
@@ -70,16 +74,23 @@ final class SrVision implements View.OnAttachStateChangeListener {
     String target=trusted(ip)?ip:"";
     if(!host.equals(target)){host=target;packet="";}
     if(!previewing())configure(target,-1);
+    if(retryAt!=0&&now()>=retryAt&&trusted(host)&&!worker.isAlive()){
+      retryAt=0;allowWide127=false;packet="";status="重新啟動輕量辨識";
+      launch(++generation,true);
+    }
     long age=now()-acquired;
     return "{\"status\":"+JSONObject.quote(status+extra)+",\"age\":"+age+",\"data\":"+
-      (age<1200&&!packet.isEmpty()?packet:"null")+"}";
+      (VisionBudget127.current(age)&&!packet.isEmpty()?packet:"null")+"}";
   }
   private synchronized boolean alive(int id){return enabled&&attached&&generation==id&&now()-lease<6000;}
   private synchronized void report(int id,String msg){
     if(generation==id){status=msg;packet="";}
   }
-  private synchronized void emit(int id,String ip,long start,String body,String label){
-    if(alive(id)&&ip.equals(host)){packet=body;acquired=start;status=label;}
+  private synchronized boolean current(int id,int token,String ip){
+    return token==revision&&alive(id)&&trusted(ip)&&ip.equals(host)&&route.equals(ip);
+  }
+  private synchronized void clearIfCurrent(int id,int token,String ip,String event,String msg){
+    if(current(id,token,ip)){health(event);report(id,msg);}
   }
   private String digest(File f) throws Exception {
     MessageDigest md=MessageDigest.getInstance("SHA-256");
@@ -95,7 +106,7 @@ final class SrVision implements View.OnAttachStateChangeListener {
   private void embedded(int id)throws Exception{
     synchronized(downloads){
       dir.mkdirs();
-      for(int i:new int[]{3,1}){
+      for(int i:new int[]{3,2,1}){
         if(!alive(id))return;
         File f=model(i),part=new File(dir,"embedded.part");
         if(f.exists()&&HASH[i].equals(digest(f)))continue;
@@ -152,7 +163,7 @@ final class SrVision implements View.OnAttachStateChangeListener {
   }
   private boolean previewing(){return mode>=0&&now()-previewLease<1500;}
   private synchronized boolean wanted(){
-    return trusted(route)&&(previewing()||enabled&&now()-lease<1600&&route.equals(host));
+    return trusted(route)&&(previewing()||enabled&&retryAt==0&&now()-lease<1600&&route.equals(host));
   }
   private synchronized void configure(String addr,int choice){
     if(!route.equals(addr)||choice!=mode){
@@ -189,7 +200,8 @@ final class SrVision implements View.OnAttachStateChangeListener {
   private void captureLoop(){
     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
     Camera116 selector=null;
-    int previous=-1,hash=0,repeats=0,cycle=0; long wideAfter=0;
+    int previous=-1,cycle=0; long wideAfter=0;
+    int[] hash=new int[Camera116.Source.values().length],repeats=new int[hash.length];
     try{
       for(;;){
         String addr;int token;boolean visible;
@@ -198,13 +210,13 @@ final class SrVision implements View.OnAttachStateChangeListener {
           visible=previewing();
           if(!visible&&mode>=0)configure(route,-1);
           token=revision;addr=route;
-          if(previous!=token){previous=token;selector=new Camera116(mode);hash=repeats=0;}
+          if(previous!=token){previous=token;selector=new Camera116(mode);Arrays.fill(hash,0);Arrays.fill(repeats,0);cycle=0;}
         }
         long start=now(),delay=visible?310:405;
         Snapshot next=null;
         Camera116.Source source=selector.source();
         // Only the local observation worker alternates. The manual preview stays locked.
-        boolean useWide=mode<0&&source==Camera116.Source.ROAD&&start>=wideAfter&&++cycle%2==0;
+        boolean useWide=!visible&&allowWide127&&source==Camera116.Source.ROAD&&start>=wideAfter&&++cycle%3==0;
         if(useWide)source=Camera116.Source.WIDE;
         if(power.isPowerSaveMode()||power.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_SEVERE){
           selector.status="省電或高溫 · 暫停影像";delay=1800;
@@ -218,8 +230,9 @@ final class SrVision implements View.OnAttachStateChangeListener {
             }
             if(hi-lo<12||now()-start>=1100)throw new IOException();
             int fingerprint=Arrays.hashCode(data);
-            if(fingerprint==hash){
-              if(++repeats<3){selector.status="等待新影像";}
+            int lens=source.ordinal();
+            if(fingerprint==hash[lens]){
+              if(++repeats[lens]<3){selector.status="等待新影像";}
               else throw new IOException();
             }else{
               if(data.length>280000){
@@ -227,21 +240,21 @@ final class SrVision implements View.OnAttachStateChangeListener {
                 if(!img.compress(Bitmap.CompressFormat.JPEG,76,smaller)||smaller.size()>500000)throw new IOException();
                 data=smaller.toByteArray();
               }
-              selector.accepted();hash=fingerprint;repeats=0;
+              selector.accepted();hash[lens]=fingerprint;repeats[lens]=0;
               next=new Snapshot(++serial,start,source,data);
             }
           }finally{img.recycle();}
         }catch(IOException|RuntimeException e){
           int code=e instanceof Camera116.Unavailable?((Camera116.Unavailable)e).code:0;
           if(useWide){wideAfter=now()+30000;Thread.sleep(240);continue;}
-          delay=selector.retry(code);hash=repeats=0;
+          delay=selector.retry(code);
         }
         synchronized(this){
           if(token!=revision||!wanted())continue;
           cameraStatus=selector.status;last=next;
         }
         // No overlapping requests. Stop promptly even during a slow retry.
-        long until=now()+delay;
+        long until=!visible&&next!=null?Math.max(start+VisionBudget127.interval(allowWide127||useWide),now()+70):now()+delay;
         do{
           Thread.sleep(Math.min(100,Math.max(1,until-now())));
           synchronized(this){if(token!=revision||!wanted())break;}
@@ -250,74 +263,141 @@ final class SrVision implements View.OnAttachStateChangeListener {
     }catch(InterruptedException e){Thread.currentThread().interrupt();}
     finally{synchronized(this){capture=null;last=null;}}
   }
-  private void loop(int id){
+  private void loop(int id,boolean small){
     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
-    int stage=0;
+    int stage=0;Detector124 detector=null;SrNet net=null;
     try{
       extra="";embedded(id);
       if(!alive(id))return;
       stage=1;report(id,"初始化本機模型");
-      try(SrNet net=new SrNet(dir,true);Detector124 detector=new Detector124(model(3))){
-        stage=2;health("vision_ready");
-        if(!net.segmentation()&&!model(0).exists())new Thread(()->optional(id),"SR-extra").start();
-        Bitmap scaled=Bitmap.createBitmap(416,416,Bitmap.Config.ARGB_8888);
-        Canvas canvas=new Canvas(scaled);
-        Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
-        int[] square=new int[416*416],box=new int[416*416];
-        int seq=0,consumed=-1,trackToken=-1;int[] pixels=null;
-        while(alive(id)){
-          String ip=host;
-          if(ip.isEmpty()){report(id,"模型就緒 · 等待 C4");Thread.sleep(500);continue;}
-          if(power.isPowerSaveMode()||power.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_SEVERE){
-            health("vision_heat");report(id,"省電或高溫 · 暫停辨識");Thread.sleep(2000);continue;
-          }
-          Snapshot snap;int token;String message;
-          synchronized(this){
-            snap=host.equals(route)&&wanted()?last:null;token=revision;message=cameraStatus;
-          }
-          if(snap==null||now()-snap.at>1000){
-            health("vision_none");report(id,message);Thread.sleep(220);continue;
-          }
-          if(consumed==snap.seq){Thread.sleep(100);continue;}
-          consumed=snap.seq;
-          long start=snap.at;
-          int source=snap.source.ordinal();
-          boolean rgb=snap.source.rgb;
-          Bitmap img=decode(snap.bytes);
-          JSONObject actual;
-          if(token!=trackToken){detector.reset();trackToken=token;}
+      VisionBudget127 budget=new VisionBudget127();
+      small=small||power.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_MODERATE;
+      if(!small){
+        try{detector=new Detector124(model(3));}
+        catch(Exception|OutOfMemoryError unavailable){small=true;}
+      }
+      if(small){
+        budget.forceLite();
+        detector=new Detector124(model(2));
+      }else{
+        try{net=new SrNet(dir,true);}
+        catch(Exception|OutOfMemoryError unavailable){Journal111.log(context,"vision_lanes_skip");}
+      }
+      long logged=-1;
+      stage=2;
+      synchronized(this){
+        if(!alive(id))return;
+        health("vision_ready");
+        if(small)health("vision_lite");
+      }
+      if(net!=null&&!net.segmentation()&&!model(0).exists())new Thread(()->optional(id),"SR-extra").start();
+      Bitmap scaled=Bitmap.createBitmap(416,416,Bitmap.Config.ARGB_8888);
+      Canvas canvas=new Canvas(scaled);
+      Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
+      int[] square=new int[416*416],box=new int[416*416];
+      int seq=0,consumed=-1,trackToken=-1;int[] pixels=null;
+      while(alive(id)){
+        String ip=host;
+        if(ip.isEmpty()){report(id,"模型就緒 · 等待 C4");Thread.sleep(500);continue;}
+        if(power.isPowerSaveMode()||power.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_SEVERE){
+          synchronized(this){if(!alive(id))return;health("vision_heat");report(id,"省電或高溫 · 暫停辨識");}Thread.sleep(2000);continue;
+        }
+        if(budget.lite()&&!small){
+          // Release native sessions first: two detector arenas can exceed
+          // the memory budget on Android head units.
+          if(net!=null){net.close();net=null;}
+          detector.close();detector=null;
+          synchronized(this){if(!alive(id))return;packet="";health("vision_lite");}
           try{
-            int width=img.getWidth(),height=img.getHeight();
-            if(pixels==null||pixels.length!=width*height)pixels=new int[width*height];
-            img.getPixels(pixels,0,width,0,0,width,height);
-            actual=detector.infer(pixels,width,height,source,start).put("width124",width).put("height124",height);
-            canvas.drawBitmap(img,null,new Rect(0,0,416,416),paint);
-            scaled.getPixels(square,0,416,0,0,416,416);
-            if(rgb){
+            detector=new Detector124(model(2));small=true;
+          }catch(Exception|OutOfMemoryError unavailable){
+            Journal111.log(context,"vision_lite_error");
+            throw unavailable;
+          }
+        }
+        Snapshot snap;int token;String message;
+        synchronized(this){
+          snap=host.equals(route)&&wanted()?last:null;token=revision;message=cameraStatus;
+        }
+        if(snap==null||!VisionBudget127.current(now()-snap.at)){
+          clearIfCurrent(id,token,ip,"vision_none",message);Thread.sleep(110);continue;
+        }
+        if(consumed==snap.seq){Thread.sleep(45);continue;}
+        consumed=snap.seq;
+        long start=snap.at,began=now();
+        int source=snap.source.ordinal();
+        boolean rgb=snap.source.rgb;
+        if(token!=trackToken){detector.reset();trackToken=token;}
+        Bitmap img=decode(snap.bytes);
+        try{
+          int width=img.getWidth(),height=img.getHeight();
+          if(pixels==null||pixels.length!=width*height)pixels=new int[width*height];
+          img.getPixels(pixels,0,width,0,0,width,height);
+          long inferAt=now();
+          JSONObject frame=detector.infer(pixels,width,height,source,start);
+          long inference=now()-inferAt;
+          String engine=small?"YOLO11n 416":"YOLO11s 640×416";
+          frame.put("seq",++seq).put("src",source).put("rgb",rgb)
+            .put("width124",width).put("height124",height).put("engine124",engine)
+            .put("lines",new JSONArray()).put("curves",new JSONArray());
+          String body=frame.toString();
+          long age=now()-start;
+          int heat=power.getCurrentThermalStatus();
+          boolean warm=heat>=PowerManager.THERMAL_STATUS_MODERATE;
+          boolean sent=VisionBudget127.current(age);
+          synchronized(this){
+            if(!current(id,token,ip))continue;
+            if(power.isPowerSaveMode()||heat>=PowerManager.THERMAL_STATUS_SEVERE){
+              allowWide127=false;health("vision_heat");report(id,"省電或高溫 · 暫停辨識");continue;
+            }
+            budget.observe(age,inference,warm);
+            allowWide127=budget.allowWide();
+            if(sent){
+              // Publish immediately. An optional lane pass must never block the objects.
+              acquired=start;packet=body;
+              status=snap.source.label+" · "+engine+" · "+age+" ms";
+              health("vision_stream");
+            }else{
+              health("vision_slow");report(id,"辨識逾時 · "+engine+" · "+age+" ms");
+            }
+            if(logged<0||now()-logged>=5000){
+              logged=now();
+              Journal111.vision(context,source,small,began-start,inference,age,sent,frame.getJSONArray("boxes"));
+            }
+          }
+          if(net!=null&&sent&&budget.allowLanes(now(),age)&&snap.source==Camera116.Source.ROAD){
+            long before=now();
+            try{
+              canvas.drawBitmap(img,null,new Rect(0,0,416,416),paint);
+              scaled.getPixels(square,0,416,0,0,416,416);
               canvas.drawColor(Color.GRAY);
               canvas.drawBitmap(img,null,new Rect(0,78,416,338),paint);
               scaled.getPixels(box,0,416,0,0,416,416);
-            }
-          }finally{img.recycle();}
-          JSONObject frame=net.run(square,box,rgb).put("seq",++seq).put("src",source)
-            .put("width124",actual.getInt("width124")).put("height124",actual.getInt("height124"))
-            .put("engine124","YOLO11s 640×416").put("luma124",actual.getInt("luma124")).put("boxes",actual.getJSONArray("boxes"));
-          long ms=now()-start;
-          health(ms>=1200?"vision_slow":"vision_stream");
-          synchronized(this){
-            if(token!=revision||!trusted(ip))continue;
-            if(ms>=1200)report(id,"影像逾時 · "+ms+" ms");
-            else emit(id,ip,start,frame.toString(),snap.source.label+" · YOLO11s 640×416 · "+((rgb?"彩色":"灰階")+" · 物件"+(rgb&&net.lstr()?" + LSTR":"")+(net.segmentation()?" + 分割":""))+" · "+ms+" ms");
+              JSONObject lanes=net.run(square,box,rgb);
+              String enriched=frame.put("lines",lanes.getJSONArray("lines"))
+                .put("curves",lanes.getJSONArray("curves")).put("lanePass127",true).toString();
+              synchronized(this){
+                if(current(id,token,ip)&&acquired==start&&VisionBudget127.current(now()-start))
+                  packet=enriched;
+              }
+            }catch(Exception optionalFailure){Journal111.log(context,"vision_lanes_skip");}
+            budget.lanesDone(now(),now()-before);
           }
-          Thread.sleep(Math.max(power.getCurrentThermalStatus()>=2?1250:620,ms*2)-ms);
-        }
+        }finally{img.recycle();}
+        Thread.sleep(VisionBudget127.rest(now()-began,
+          power.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_MODERATE,allowWide127));
       }
     }catch(InterruptedException stopped){Thread.currentThread().interrupt();}
     catch(Exception|LinkageError|OutOfMemoryError e){
-      if(alive(id)){
+      synchronized(this){
+        if(!alive(id))return;
+        retryAt=now()+30000;allowWide127=false;last=null;
         health(stage==0?"vision_load_error":stage==1?"vision_init_error":"vision_error");
         report(id,(stage==0?"模型解壓或校驗失敗":stage==1?"推論引擎初始化失敗":"推論異常")+" · "+e.getClass().getSimpleName());
       }
+    }finally{
+      if(detector!=null)detector.close();
+      if(net!=null)net.close();
     }
   }
 }

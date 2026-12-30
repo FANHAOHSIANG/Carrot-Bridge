@@ -29,7 +29,7 @@ body.park107.free #title{min-width:min(245px,36vw)}
 #panel104 #autoApp116{margin-right:7px}
 #panel104 #allowApp116{color:#86e9dc;margin-top:6px}
 #appNotice116[hidden]{display:none!important}
-#appNotice116{box-sizing:border-box;position:fixed;z-index:14;right:16px;top:74px;max-height:calc(100vh - 123px);overflow:auto;width:min(340px,calc(100vw - 32px));background:#0b2031fa;border:1px solid #355771;border-radius:18px;padding:16px 18px;color:#eef9ff;font:15px/1.45 system-ui,sans-serif;box-shadow:0 10px 32px #02111e66}
+#appNotice116{box-sizing:border-box;position:fixed;z-index:14;right:16px;top:74px;max-height:calc(100vh - 123px);overflow:auto;width:min(340px,calc(100vw - 32px));background:#0b2031;border:1px solid #355771;border-radius:18px;padding:16px 18px;color:#eef9ff;font:15px/1.45 system-ui,sans-serif;box-shadow:0 10px 32px #02111e66}
 #appNotice116 strong{font-size:20px;display:block}
 #appNotice116 small{color:#a9c6dc;font-size:14px;display:block;margin:4px 0 12px}
 #appNotice116 div{display:flex;gap:9px}
@@ -147,8 +147,28 @@ body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-wid
 <span id="watch106" hidden></span>
 <span id="badge105" hidden></span>
 <div id="park107"><button id="address107" aria-label="複製顯示的座標" disabled></button><span id="copied119" role="status" hidden></span><button id="home107" hidden>回到位置</button><button id="locate107" hidden>定位授權</button></div>
+<style>
+.transfer125{display:block;margin:8px 0 15px;padding:0;color:#e8f6ff;font:600 15px/1.35 Arial,'Noto Sans CJK TC',sans-serif;font-variant-numeric:tabular-nums}
+.transfer125>span{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.transfer125 b{font-weight:600;color:#eaf5fe}
+#appNotice116 .transfer125 strong,.transfer125 strong{font-size:19px;font-weight:700;color:#68ecd6;white-space:nowrap}
+.transfer125 output{display:block;color:#b1cedf;font-size:14px;font-weight:500}
+.transfer125 progress{display:block;width:100%;height:10px;appearance:none;-webkit-appearance:none;border:0;background:#27475c;border-radius:8px;overflow:hidden;margin:8px 0}
+.transfer125 progress::-webkit-progress-bar{background:#27475c}
+.transfer125 progress::-webkit-progress-value{border-radius:8px;background:linear-gradient(90deg,#17b6b3,#66f4ce)}
+.transfer125 progress:indeterminate::-webkit-progress-bar{background:linear-gradient(90deg,#27475c 10%,#3bdac5 48%,#27475c 85%) 0 0/240% 100%;animation:waiting125 1.8s linear infinite}
+@keyframes waiting125{to{background-position:170% 0}}
+@media(prefers-reduced-motion:reduce){.transfer125 progress:indeterminate::-webkit-progress-bar{animation:none}}
+@media(max-height:400px){
+ #appNotice116{top:57px;max-height:calc(100vh - 91px);padding:10px 13px}
+ #appNotice116 small,#appNotice116 .transfer125{margin:3px 0 8px}
+ #appNotice116 .transfer125 progress{margin:4px 0}
+}
+</style>
 <aside id="appNotice116" hidden aria-live="polite" aria-label="App 更新">
 <strong id="appTitle116"></strong><small id="appDetail116"></small>
+<section class="transfer125" id="alertApp125" hidden><span><b id="alertAppLabel125"></b><strong id="alertAppPercent125"></strong></span>
+ <progress id="alertAppBar125" aria-labelledby="alertAppLabel125" max="100"></progress><output id="alertAppSize125"></output></section>
 <div><button id="laterApp116">明天提醒</button><button id="applyApp116">立即更新</button></div>
 </aside>
 <section id="panel104" aria-label="搜尋目的地" hidden>
@@ -190,6 +210,12 @@ body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-wid
 <div><button id="srMap124">檢查 SR 圖資</button><small>道路、車道、隧道、地點與門牌</small></div>
 <div><button id="app116">檢查 App 更新</button><small>程式與功能版本</small></div>
 </div>
+<section class="transfer125" id="manualApp125" hidden><span><b id="manualAppLabel125"></b><strong id="manualAppPercent125"></strong></span>
+ <progress id="manualAppBar125" aria-labelledby="manualAppLabel125" max="100"></progress><output id="manualAppSize125"></output></section>
+<section class="transfer125" id="roadMap125" hidden><span><b id="roadMapLabel125"></b><strong id="roadMapPercent125"></strong></span>
+ <progress id="roadMapBar125" aria-labelledby="roadMapLabel125" max="100"></progress><output id="roadMapSize125"></output></section>
+<section class="transfer125" id="localMap125" hidden><span><b id="localMapLabel125"></b><strong id="localMapPercent125"></strong></span>
+ <progress id="localMapBar125" aria-labelledby="localMapLabel125" max="100"></progress><output id="localMapSize125"></output></section>
 <small id="updateNote116" role="status">停車後操作。路網與門牌可單獨更新，此版本只接收 SR116 系列的更新。</small>
 <div class="bar"><small id="srMapNote124" role="status">道路、車道、隧道、地點與門牌可一起更新</small><button id="srMapRestore124">恢復內建圖資</button></div>
 <hr>
@@ -215,9 +241,10 @@ body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-wid
 <button id="save112" type="button">儲存路況設定</button> <button id="checkTDX119" hidden>測試已存 TDX</button><small id="testTDX119" role="status"></small></details>
 <div id="paneltools108" class="bar"><button id="frontOpen116">前鏡頭</button><button id="export111">行車日誌</button><button id="lite104"></button></div>
 <hr><div class="bar"><button id="toggle105">車道穩定</button><small id="info105"></small></div>
-<div class="bar"><button id="lanes113">車道線 關</button><button id="road106"></button><button id="start106" class="go"></button></div>
+<div class="bar"><button id="lanes113">車道線 關</button><button id="road106"></button></div>
+<div class="bar"><label for="start106">物件辨識</label><select id="start106" aria-describedby="info106"></select></div>
 <small id="info106">辨識已關閉</small>
-<small>前鏡頭預覽需配對 C4，預覽時會自動選擇可用來源，不錄影。內建物件與 LSTR 模型，額外車道分割模型首次連網下載。配對並開啟 C4 視覺後，行駛時自動接收辨識結果。Android 輔助辨識與前鏡頭預覽可另行開啟。彩帶是行駛走廊示意，請以實際路況為準。</small><hr>
+<small>前鏡頭預覽需配對 C4，預覽時會自動選擇可用來源，不錄影。內建物件與 LSTR 模型，額外車道分割模型首次連網下載。配對並開啟 C4 視覺後，依選擇的來源辨識。雙端使用 C4 和 Android。前鏡頭可獨立預覽。彩帶是行駛走廊示意，請以實際路況為準。</small><hr>
 <small id="fix104"></small>
 <small>輕量模式保留道路和 C4，省略建物。預設只繪製地圖路網，藍線是導航路線，虛線為推估。開啟車道後可切換 SR 或經典模式。經典模式黃色虛線為路網推估。<br>© OpenStreetMap contributors · ODbL 1.0<br>Valhalla · TonyBinheWu/sunnypilot · 台灣離線路網<br>Geofabrik 台灣離線索引 · 2026-12-26</small>
 </section>

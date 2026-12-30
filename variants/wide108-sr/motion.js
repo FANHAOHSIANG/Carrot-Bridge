@@ -87,7 +87,11 @@ function srMatch(fix,nav){
 // polygon rendering available in the building view. Group similar widths.
 function srInk(m){
  const paths=new Map();
- for(const line of m.edges)for(let i=1;i<line.length;i++){
+ // Adjacent segments share a projected vertex only within this camera frame.
+ for(const line of m.edges){
+  let endPoint=null;
+  for(let i=1;i<line.length;i++){
+   const shared=endPoint;endPoint=null;
    let [x,z]=line[i-1],[u,v]=line[i];
    const cam=srCamera;
    let a=(x-cam.x)*cam.s+(z-cam.z)*cam.c,b=(u-cam.x)*cam.s+(v-cam.z)*cam.c;
@@ -98,8 +102,9 @@ function srInk(m){
      low=Math.max(0,Math.min(t,s));high=Math.min(1,Math.max(t,s))
    }
    const dx=u-x,dz=v-z;
-   let first=project(x+dx*low,z+dz*low);
-   const last=project(x+dx*high,z+dz*high);
+   let first=low===0&&shared?shared:project(x+dx*low,z+dz*low);
+   const last=high===1?project(u,v):project(x+dx*high,z+dz*high);
+   if(high===1)endPoint=last;
    if(first[0]<-110&&last[0]<-110||first[0]>W+110&&last[0]>W+110)continue;
    const n=Math.min(16,1+Math.floor(Math.abs(first[2]-last[2])*.7));
    for(let j=1;j<=n;j++){
@@ -113,6 +118,7 @@ function srInk(m){
      if(!path){path=new Path2D();paths.set(width,path)}
      path.moveTo(first[0],first[1]);path.lineTo(second[0],second[1]);first=second
    }
+  }
  }
  ctx.save();ctx.lineCap='round';ctx.strokeStyle=(typeof enhance125!=='undefined'&&enhance125.active()?enhance125.sunny():light)?'#afbfce':'#273c52';
  for(const [width,path] of paths){ctx.lineWidth=width;ctx.stroke(path)}

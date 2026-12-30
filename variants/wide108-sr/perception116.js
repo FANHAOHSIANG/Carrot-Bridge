@@ -1,3 +1,12 @@
+// Legacy opt-outs take precedence over defaults. The old default included
+// local inference, so do not start Android without an explicit new choice.
+function visionMode127(){
+ const mode=srPrefs.visionMode;
+ if(srPrefs.vision116===false||mode==='off')return 'off';
+ if(mode==='android'||mode==='dual')return srPrefs.local124===false?'c4':mode;
+ if(mode==='auto'||mode==='mac'||mode==='c4')return mode;
+ return srPrefs.local124===false?'c4':'auto'
+}
 // The entire camera path is observation-only. Deadlines start at the request,
 // not receipt. Never hold a green lamp, clone a radar car or fill unseen ground.
 const perception116=(()=>{
@@ -13,9 +22,10 @@ const perception116=(()=>{
  function request(){
    // Warm the paired detector on SR open, including Park. Keep driving
    // overlays gated by forward() and never start the camera preview here.
-   const scene=!demo&&!paused&&!document.hidden&&srPrefs.vision116!==false&&
+   const visionMode=visionMode127();
+   const scene=visionMode!=='off'&&visionMode!=='android'&&!demo&&!paused&&!document.hidden&&
      fresh('deviceState',3000)?.started!==false&&fresh('carState',650)?.gearShifter!=='reverse';
-   return {instruments:true,scene,space:scene&&srPrefs.depth116!==false}
+   return {instruments:true,visionMode,scene,space:scene&&srPrefs.depth116!==false}
  }
  function clear(){packet=null;stamp=-Infinity;blink=''}
  function accept(p,t){
@@ -48,8 +58,17 @@ const perception116=(()=>{
    if(!packet||now<stamp||now-stamp>=800)return {};
    const p=packet,age=now-stamp;
    let meters=age<500?p.meters:null;
-   if(meters?.preHud&&age>=350)meters={...meters,preHud:null};
-   if(srPrefs.vision116===false||p.status!=='ok')return {meters,status:p.status,reason:p.reason};
+   const ttl=(ms,cap)=>ms==null?cap:Number.isFinite(ms)?Math.max(0,Math.min(ms,cap)):0;
+   if(meters&&age>=ttl(meters.steerMs,200))meters={...meters,steer:null};
+   if(meters&&age>=ttl(meters.selectedMs,350))meters={...meters,selected:null,preHud:null};
+   const mode=visionMode127(),source=p.visionSource??'c4';
+   if(mode==='off'||mode==='android')return {meters};
+   const macMs=source==='mac'&&Number.isInteger(p.macResultMs)&&p.macResultMs>=0&&p.macResultMs<=350?p.macResultMs:null;
+   const base={meters,status:p.status,reason:p.reason,macState:p.macState,macMs};
+   if(p.status!=='ok')return base;
+   // Drop late or mismatched scene data but preserve independent instruments.
+   if(source!=='c4'&&(source!=='mac'||(mode!=='mac'&&mode!=='auto')||
+      (p.macState!=null&&p.macState!=='active')))return {...base,status:'unavailable'};
    const fresh=(key,limit)=>Number.isFinite(p[key])&&age<Math.min(limit,p[key]);
    const list=(k,n)=>Array.isArray(p[k])?p[k].slice(0,n).filter(Array.isArray):[];
    const valid=(z,x)=>Number.isFinite(z)&&Number.isFinite(x)&&z>=1&&z<=65&&Math.abs(x)<=18;
@@ -76,7 +95,7 @@ const perception116=(()=>{
    const points=(k,on)=>on?list(k,96).filter(([z,x])=>valid(z,x)&&z<=46):[];
    const side=sideSamples(points('wideGround',wide));
    const sideCells=points('wideCells',wide);
-   return {meters,status:p.status,objects,lamps,mixed,track,night,bikes,side,sideCells,depth:front||wide,
+   return {...base,visionSource:fresh('ttl',650)?source:null,objects,lamps,mixed,track,night,bikes,side,sideCells,depth:front||wide,
      cells:points('cells',front),ground:points('ground',front),
      lenses:fresh('ttl',650)&&Array.isArray(p.lenses)?p.lenses.filter(x=>x==='wide'||x==='road'):[]}
  }
@@ -143,7 +162,14 @@ const perception116=(()=>{
    }
    return matches
  }
+ let lastRender127=-Infinity;
  function actors(p,drawn,lead,hints){
+   const now=clock();
+   const sample=now-lastRender127>=5000&&showCars&&srPrefs.vision116!==false&&forward()&&
+     fresh('carState',650)?.gearShifter==='drive'&&typeof window.Bridge111?.rendered127==='function';
+   let people=0,bikes=0,trucks=0;
+   if(sample)lastRender127=now;
+   if(sample&&!p.objects?.length&&!drawn.length)window.Bridge111.rendered127(0,0,0);
    if(!showCars||(!p.objects?.length&&!drawn.length))return;
    // Keep radar coordinates and lead identity. The camera may only refine
    // the visual type. Draw each matched vehicle exactly once, back to front.
@@ -169,9 +195,18 @@ const perception116=(()=>{
        ctx.restore()
      }
      const roof=models123.draw(kind,x,z,!!lead&&track===lead);
+     if(sample&&Number.isFinite(roof)){
+       const [cx,cy]=project(x,z);
+       if(cx>=0&&cx<W&&cy>=0&&roof<H){
+         if(kind==='person')people++;
+         if(kind==='motorcycle')bikes++;
+         if(kind==='truck')trucks++
+       }
+     }
      label106({dRel:z,yRel:-x},label,roof)
    }
-   ctx.restore()
+   ctx.restore();
+   if(sample)window.Bridge111.rendered127(people,bikes,trucks)
  }
  function lights(car){
    const active=car&&!demo;
@@ -201,12 +236,25 @@ const perception116=(()=>{
    }
    ctx.restore()
  }
+ // Only the idle badge needs pairing status. Keep sensor data, lamps
+ // and vehicle state live even between badge refreshes.
+ let linkRef,linkValue,linkTime=-Infinity;
+ function waitingBadge(){
+   const bridge=globalThis.Bridge111,now=clock();
+   if(bridge!==linkRef||now<linkTime||now-linkTime>=300){
+     linkRef=bridge;linkTime=now;linkValue=bridge?.status?.()
+   }
+   return linkValue==='preview'?'尚未配對 C4':linkValue==='bad_key'?'請重新配對 C4':
+     linkValue&&linkValue!=='verified'?'等待 C4 配對連線':'等待鏡頭資料'
+ }
+ const macReasons={idle:'Mac 待命',waiting:'等候 Mac',busy:'Mac 忙碌',stale:'Mac 逾時',off:'Mac 未開',
+    unavailable:'雙鏡頭未就緒',warming:'Mac 測試連線中'};
  function status(data){
    const lamps=el('signals116'),seen=(data.lamps||[]).map(x=>x[4]);
    const conflict=data.track==='conflict';
    const signature=data.mixed?'mixed':(data.track||'')+'|'+seen.join('/')+'|'+(data.night||'');
-   lamps.hidden=!data.mixed&&!conflict&&!seen.length&&!data.night;
    if(lamps.dataset.state!==signature){
+     lamps.hidden=!data.mixed&&!conflict&&!seen.length&&!data.night;
      lamps.dataset.state=signature;
      lamps.replaceChildren();
      if(data.mixed)lamps.textContent='紅綠並亮 · 車道未判定';
@@ -231,23 +279,48 @@ const perception116=(()=>{
    const lenses=data.lenses||[];
    const car=fresh('carState',650);
    const pause=({park:'P 檔',reverse:'R 檔',neutral:'N 檔'})[car?.gearShifter];
-   const link=globalThis.Bridge111?.status?.();
-   const waiting=link==='preview'?'尚未配對 C4':link==='bad_key'?'請重新配對 C4':
-     link&&link!=='verified'?'等待 C4 配對連線':'等待鏡頭資料';
-   const sensor=srPrefs.vision116===false?'辨識已關':pause?pause+' · 前方辨識暫停':
-     !car?'等待車訊':fresh('deviceState',3000)?.started===false?'辨識暫停':data.status==='disabled'?(data.reason==='offroad'?'C4 尚未行駛':'C4 視覺未開'):data.status==='unavailable'?'鏡頭資料暫不可用':
-     lenses.includes('road')&&lenses.includes('wide')?'雙鏡頭':lenses.includes('road')?'前鏡頭':lenses.includes('wide')?'廣角鏡頭':waiting;
-   const text=sensor+(lenses.length?' · '+data.objects.length+' 個物件':'')+
-     ((data.side?.length||data.sideCells?.length)?' · 廣角取樣':(data.ground?.length||data.cells?.length)?' · 路面取樣':'');
+   const mode=visionMode127(),local=mode==='android'||mode==='dual';
+   const frame=local&&vision124.get(false);
+   const age=frame?clock()-frame.at:Infinity,localReady=age>=0&&age<950;
+   const started=fresh('deviceState',3000)?.started!==false;
+   const sensor=mode==='off'?'辨識已關':pause?pause+' · 前方辨識暫停':
+     !car?'等待車訊':!started?'辨識暫停':
+     mode==='android'?(localReady?'前鏡頭':'等待 Android 辨識'):data.status==='disabled'?(data.reason==='offroad'?'C4 尚未行駛':'C4 視覺未開'):data.status==='unavailable'?'鏡頭資料暫不可用':
+     lenses.includes('road')&&lenses.includes('wide')?'雙鏡頭':lenses.includes('road')?'前鏡頭':lenses.includes('wide')?'廣角鏡頭':waitingBadge();
+   const rows=data.objects||[];
+   const summary=[];
+   if(rows.length&&showCars&&!pause&&car&&srPrefs.vision116!==false){
+     for(const kind of ['person','motorcycle','truck','bus','bicycle']){
+       let count=0;
+       for(const row of rows)if(row[0]===kind)count++;
+       if(count)summary.push(labels[kind]+' '+count)
+     }
+   }
+   const active=mode!=='off'&&car&&!pause&&started;
+   const remote=active&&mode!=='android'&&(data.visionSource||lenses.length);
+   const source=remote?(data.visionSource==='mac'?'Mac':localReady?'C4 + Android':'C4'):
+     active&&localReady?'Android':'';
+   const reason=(mode==='auto'||mode==='mac')&&Object.hasOwn(macReasons,data.macState)?macReasons[data.macState]:'';
+   const delay=source==='Mac'&&Number.isInteger(data.macMs)?' · '+data.macMs+' ms':'';
+   const info=(active&&reason&&source!=='Mac'?reason+' · ':'')+(source?'目前使用 '+source+delay:sensor);
+   const state=el('source127');
+   if(state.textContent!==info)state.textContent=info;
+   const detail=summary.length?summary.slice(0,3).join(' · '):
+     (source==='Android'?'前鏡頭':sensor)+(lenses.length||source==='Android'?' · '+rows.length+' 個物件':'');
+   const text=(source?source+' · ':'')+detail+(summary.length>=2?'':
+     ((data.side?.length||data.sideCells?.length)?' · 廣角取樣':(data.ground?.length||data.cells?.length)?' · 路面取樣':''));
    const badge=el('vision116');
    if(badge.textContent!==text)badge.textContent=text;
-   badge.dataset.live=lenses.length?'1':'0'
+   const live=source?'1':'0';
+   if(badge.dataset.live!==live)badge.dataset.live=live
  }
  function ramp(now){
    return forward()&&now>=stamp&&now-stamp<350?packet?.meters?.rampPreview:null
  }
  function selected(now){
-   return forward()&&now>=stamp&&now-stamp<350?packet?.meters?.selected:null
+   const ttl=packet?.meters?.selectedMs;
+   const cap=ttl==null?350:Number.isFinite(ttl)?Math.min(ttl,350):0;
+   return forward()&&now>=stamp&&now-stamp<cap?packet?.meters?.selected:null
  }
  return {request,accept,read,clear,paintSpace,actors,lights,status,selected,ramp}
 })();

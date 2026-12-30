@@ -74,9 +74,10 @@ final class MapUpdate124 {
   private static void remove(File f){
     File[] children=f.listFiles();if(children!=null)for(File k:children)remove(k);f.delete();
   }
-  private void result(String phase,String msg){
+  private void result(String phase,String msg){result(phase,msg,0,0);}
+  private void result(String phase,String msg,long done,long total){
     web.post(()->{if(!host.isDestroyed()&&web.isAttachedToWindow())
-      web.evaluateJavascript("window.srMapStatus124?.("+JSONObject.quote(phase)+","+JSONObject.quote(msg)+")",null);});
+      web.evaluateJavascript("window.srMapStatus124?.("+JSONObject.quote(phase)+","+JSONObject.quote(msg)+","+done+","+total+")",null);});
   }
   private static HttpsURLConnection connect(String url)throws Exception{
     HttpsURLConnection c=(HttpsURLConnection)URI.create(url).toURL().openConnection();
@@ -110,7 +111,7 @@ final class MapUpdate124 {
           int n;while((n=in.read(buf))!=-1){
             if(host.isDestroyed())throw new IOException("closed");
             total+=n;if(total>o.size)throw new IOException("size");out.write(buf,0,n);
-            if(total-last>=10000000){last=total;result("progress","下載 SR 圖資 "+(total*100/o.size)+"%");}
+            if(total==o.size||total-last>=Math.max(500000L,o.size/100)){last=total;result("progress","下載 SR 圖資…",total,o.size);}
           }
           out.getFD().sync();
         }

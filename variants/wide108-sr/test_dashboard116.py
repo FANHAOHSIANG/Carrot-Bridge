@@ -175,7 +175,7 @@ def test():
         assert page.evaluate("!position107 && W===704 && el('screen').getBoundingClientRect().x===576 && !overhead")
         click('hide116');frame(3200)
         assert page.evaluate("W===innerWidth&&!el('map116').offsetWidth")
-        click('sense116')
+        page.evaluate("el('sense116').querySelector('[data-mode=off]').click()")
         assert frame(3600,stop=True)[:3]==[False,True,True]
         assert page.evaluate("!el('eta').offsetWidth")
         # The Java bridge is replaced only in this isolated UI test.

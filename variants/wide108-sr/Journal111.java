@@ -17,7 +17,7 @@ import org.json.JSONObject;
 final class Journal111 {
   static final ExecutorService io=Executors.newSingleThreadExecutor();
   static final Set<String> allowed=new HashSet<>(Arrays.asList((
-    "vision_start vision_ready vision_stream vision_none vision_repeat vision_slow vision_heat vision_error vision_load_error vision_init_error vision_optional vision_stop " +
+    "vision_lite vision_lite_error vision_lanes_skip vision_start vision_ready vision_stream vision_none vision_repeat vision_slow vision_heat vision_error vision_load_error vision_init_error vision_optional vision_stop " +
     "trip_start trip_end trip_tick route_align road_align raw_fix fix_c4 fix_android preview gps_switch gps_outlier gps_weak gps_ok traffic_live traffic_offline app_open resume pause sr_open sr_close discover offline multiple pairing denied expired busy verified failed " +
     "link_lost bad_key connect disconnect search choices route replan end amap arrived waiting off_route replanning active " +
     "stale geometry invalid_v2 invalid_progress checking paired waiting_carrot waiting_gps gps_quality lateral_mismatch progress_mismatch position_jump heading_mismatch " +
@@ -61,13 +61,47 @@ final class Journal111 {
     Context app=c.getApplicationContext();
     io.execute(()->write(app,"objects",raw,shown,matched));
   }
+  // A sampled frame and a sampled render are independent. Store numeric
+  // counts only, never boxes, coordinates, tracks, image data or IPs.
+  private static final String[] FRAME={"lens","lite","wait_ms","infer_ms","age_ms","sent",
+    "detections","tracked","person","motorcycle","truck"};
+  private static final String[] RENDER={"person","motorcycle","truck"};
+  private static int ms(long value){return (int)Math.max(0,Math.min(60000,value));}
+  static void vision(Context c,int source,boolean lite,long wait,long inference,long age,boolean sent,org.json.JSONArray boxes){
+    Context app=c.getApplicationContext();
+    int[] stats={source,lite?1:0,ms(wait),ms(inference),ms(age),sent?1:0,boxes.length(),0,0,0,0};
+    for(int i=0;i<boxes.length();i++){
+      org.json.JSONArray box=boxes.optJSONArray(i);
+      if(box==null)continue;
+      if(box.optInt(7,0)>=2)stats[7]++;
+      switch(box.optInt(5,-1)){
+        case 0: stats[8]++; break;
+        case 3: stats[9]++; break;
+        case 7: stats[10]++; break;
+      }
+    }
+    io.execute(()->write(app,"vision_frame",-1,-1,-1,stats));
+  }
+  static void rendered(Context c,int people,int bikes,int trucks){
+    Context app=c.getApplicationContext();
+    int[] stats={people,bikes,trucks};
+    for(int n:stats)if(n<0||n>999)return;
+    io.execute(()->write(app,"vision_render",-1,-1,-1,stats));
+  }
   static File idle(Context c){return new File(c.getNoBackupFilesDir(),"app114.jsonl");}
-  static synchronized void write(Context c,String event,int gap,int lateral,int accuracy){
+  static void write(Context c,String event,int gap,int lateral,int accuracy){
+    write(c,event,gap,lateral,accuracy,null);
+  }
+  private static synchronized void write(Context c,String event,int gap,int lateral,int accuracy,int[] stats){
     try{
       File f=trips(c).open;
       if(f==null){f=idle(c);if(f.length()>1048576)f.delete();}
       if(f.length()>8388608&&!event.equals("trip_end"))return;
       JSONObject j=new JSONObject().put("time_ms",System.currentTimeMillis()).put("sr",Integer.parseInt("@SR_VERSION@")).put("event",event);
+      if(stats!=null){
+        String[] fields=event.equals("vision_frame")?FRAME:RENDER;
+        for(int i=0;i<fields.length;i++)j.put(fields[i],stats[i]);
+      }
       boolean objects=event.equals("objects");
       if(gap>=0)j.put(objects?"candidates":event.endsWith("_align")||event.equals("raw_fix")?"display_shift_m":"gap_m",Math.min(gap,999));
       if(lateral>=0)j.put(objects?"accepted":"lateral_m",Math.min(lateral,999));
