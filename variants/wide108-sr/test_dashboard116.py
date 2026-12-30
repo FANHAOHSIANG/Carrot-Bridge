@@ -208,38 +208,28 @@ def test():
         click('go104')
         assert page.evaluate("el('picked104').hidden&&el('msg104').textContent.includes('找不到明確')")
         assert not errors,errors
-        # Parking changes the left canvas only when the second map is gone.
-        # Test both an attached projection and the Android split-screen callback.
+        # Stale dual-navigation preferences must never suppress either SR canvas.
         page.close()
         page,errors=load_page(b)
         page.evaluate(SENSORS)
-        for i,(cast,multi) in enumerate(((True,False),(False,True))):
-            page.set_viewport_size({'width':(1080,720)[i],'height':480})
+        page.evaluate("Object.assign(srPrefs,{googleMap116:true,fusion125:true,auto122:'both'})")
+        for i,width in enumerate((1080,720)):
+            page.set_viewport_size({'width':width,'height':480})
             t=6000+i*34000
-            page.evaluate('flags=>srDual122(...flags)',[cast,multi])
             frame(t,stoplight=True)
             assert page.evaluate("!position107&&document.body.matches('.drive116:not(.park107)')&&!el('signals116').hidden")
+            assert page.evaluate("!!el('map116').offsetWidth===(innerWidth>=820)")
             for delta in (400,30400):
                 frame(t+delta,park=True,bsmL=True)
-                assert page.evaluate("""position107?.parked && view.fix && !overhead &&
-                    document.body.matches('.drive116:not(.park107):not(.split116)') &&
-                    W===innerWidth && !el('park107').offsetWidth && !el('map116').offsetWidth &&
-                    el('vision116').textContent.includes('P 檔') && el('signals116').hidden &&
-                    !el('bsmL116').classList.contains('on') && el('preHud121').hidden &&
-                    !perception116.read(clock()).objects && !parkCache107""")
-            page.evaluate("srDual122(false,false)")
-            frame(t+30800,park=True)
-            assert page.evaluate("""document.body.matches('.park107:not(.drive116)') &&
-                el('park107').offsetWidth>0 && el('navControls116').parentElement===el('park107') &&
-                !el('address107').disabled && parkCache107""")
-            page.evaluate('flags=>srDual122(...flags)',[cast,multi])
-            frame(t+31200,park=True)
-            assert page.evaluate("position107.parked && !showPark107() && !parkCache107 && W===innerWidth")
+                assert page.evaluate("""position107?.parked && showPark107() && document.body.matches('.park107:not(.drive116)') &&
+                    W===innerWidth && el('park107').offsetWidth && !el('map116').offsetWidth &&
+                    el('navControls116').parentElement===el('park107') && !el('address107').disabled &&
+                    el('signals116').hidden && !el('bsmL116').classList.contains('on') &&
+                    !perception116.read(clock()).objects && parkCache107 && getComputedStyle(el('screen')).visibility==='visible'""")
             frame(t+31600)
-            assert page.evaluate("!position107 && !el('signals116').hidden && W===innerWidth")
-            page.evaluate("srDual122(false,false)")
+            assert page.evaluate("!position107 && !el('signals116').hidden && !!el('map116').offsetWidth===(innerWidth>=820)")
         assert not errors,errors
-        print('PASS dual navigation retains SR during stops and Park, suppresses stale detections, restores parked map')
+        print('PASS SR map returns on shifting out of Park, old map preferences ignored and stale objects suppressed')
         print('PASS driving auto-start, stop in D, Park, ignition, expiry, brake, both indicators, sign, cruise, gap, ETA, mirror, ratio, notices, map pins')
         b.close()
 

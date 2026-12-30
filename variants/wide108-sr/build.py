@@ -43,7 +43,6 @@ p.write_text(s+"""
     iget-object v0, p0, Lcom/navipilot/obf/SrTw;->host:Landroid/app/Activity;
     iget-object v1, p0, Lcom/navipilot/obf/SrTw;->web:Landroid/webkit/WebView;
     invoke-static {v0, v1}, Lcom/navipilot/obf/SrNav;->bind(Landroid/app/Activity;Landroid/webkit/WebView;)V
-    invoke-static {v0, v1}, Lcom/navipilot/obf/Dual122;->bind(Landroid/app/Activity;Landroid/webkit/WebView;)V
     return-void
 .end method
 """)
@@ -54,12 +53,12 @@ patch_shield116(primary, '/tmp/dex')
 from clock125 import patch as clock125
 clock125(primary)
 html=Path('/tmp/new.html').read_text()
-assert 'srMotion' in html and 'fusion125' in html and len(html.encode('utf-8'))<550000
+assert 'srMotion' in html and 'sceneMode125' in html and len(html.encode('utf-8'))<550000
 with TemporaryDirectory() as tmp:
     w=Path(tmp);classes=w/'classes';dex=w/'dex';dex.mkdir()
     journal=Path("Journal111.java").read_text().replace("@SR_VERSION@",str(VERSION))
     (w/"Journal111.java").write_text(journal)
-    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','Scenery125.java','MapPack124.java','MapUpdate124.java','Dual122.java','Share122.java','Guide120.java','RouteLink120.java','Guidance120.java','House116.java','Noo116.java','GooglePanel116.java','Minute125.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Detector124.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
+    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','Scenery125.java','MapPack124.java','MapUpdate124.java','Share122.java','Guide120.java','RouteLink120.java','Guidance120.java','House116.java','Minute125.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Detector124.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
     run(bt/'d8','--min-api','31','--lib',lib,'--output',dex,'/tmp/classes.jar',*classes.rglob('*.class'))
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble',primary,w/'bridge.dex')
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble','/tmp/dex',w/'sr.dex')
@@ -165,7 +164,17 @@ with TemporaryDirectory() as tmp:
             assert z.read('assets/sr106/'+n)==Path('/tmp',n).read_bytes()
         assert CERT.encode() in z.read(add) and alt.encode() in z.read(add)
         assert b'Trips114;' in z.read(add)
-        assert b'Noo116;' in z.read(add) and z.read('classes5.dex')==original.read('classes5.dex')
+        # The independent NOO feature belongs to the base APK.
+        assert z.read('classes5.dex')==original.read('classes5.dex')
+        sr_dex=z.read(add)
+        sr_page=z.read('assets/sr103.html')
+        for symbol in (b'GooglePanel116',b'Noo116;',b'Dual122;',b'com.google.android.gms.maps',b'com/google/android/gms/maps',b'GoogleKeySettings'):
+            assert symbol not in sr_dex and symbol not in z.read('classes9.dex'),symbol
+        for symbol in (b'GooglePanel116',b'Dual122',b'embedded116',b'fusionLive125',b'pose125',b'keyInfo116',b'searchKey116',b'googleState119'):
+            assert symbol not in sr_page,symbol
+        assert b'Share122;' in sr_dex and b'pending122' in sr_dex
+        assert b'sceneMode125' in sr_page
+        print('Verified SR local renderers, external sharing and absence of the embedded Maps bridge')
         assert b'Lcom/navipilot/obf/UpdateJob116;' in z.read(add) and b'Lcom/navipilot/obf/Update116;' in z.read(add)
         assert b'Edge107;' in z.read('classes9.dex') and b'Edge107;' in z.read(add) and b'Position107;' in z.read(add)
         assert b'Bridge111' in z.read('assets/sr103.html') and b'Nearby111;' in z.read(add) and b'Journal111;' in z.read(add)

@@ -17,7 +17,8 @@ with zipfile.ZipFile('/tmp/counts.zip') as z:
     roads = [r for r in json.loads(data)['r']
              if any(abs(x-121.515)<.003 and abs(y-25.046)<.003 for x,y in r[6])]
 assert len(roads)>5
-legacy = {'home':dict(name='臺北車站',lat=25.0478,lon=121.517),
+legacy = {'googleMap116':True,'fusion125':True,'auto122':'both',
+          'home':dict(name='臺北車站',lat=25.0478,lon=121.517),
           'work':dict(name='臺北郵局',lat=25.047,lon=121.511),
           'recent':[dict(name='北門',lat=25.0478,lon=121.5102)]}
 init = """
@@ -26,9 +27,9 @@ window.Places={
  copyCoords119(lat,lon){window.copied=[lat,lon];srCopied119(true)},
  navPending119:()=>checkpoint,navCheckpoint119:s=>checkpoint=s,paired110:()=>true
 };
-window.mapState='empty';window.mapFrames=[];
-window.GooglePanel116={available:()=>['stored','active'].includes(mapState),
- keyState:()=>mapState,update:s=>mapFrames.push(JSON.parse(s)),hide(){},editKey(){}};
+window.oldCalls=[];
+for (const key of ['GooglePanel116','Dual122'])
+ Object.defineProperty(window,key,{get(){oldCalls.push(key);return undefined}});
 """
 
 with sync_playwright() as pw:
@@ -82,7 +83,8 @@ with sync_playwright() as pw:
               return b.width>0&&b.left>=0&&b.right<=innerWidth&&b.bottom<=innerHeight&&
                 document.elementFromPoint(b.x+b.width/2,b.y+b.height/2).closest('button')===el(key)}""",key), (w,key,errors)
         click('#source116')
-        assert page.is_disabled('#embedded116')
+        assert page.is_visible('#picker116') and 'SR 離線地圖' in page.inner_text('#picker116')
+        assert not page.locator('#embedded116,#keyInfo116,#splitMaps122,#fusion125').count()
         click('#closePicker116')
         click('#home107')
     click('#address107')
@@ -90,19 +92,10 @@ with sync_playwright() as pw:
     snap('SR-Park')
     click('#source116')
     snap('SR-Sources')
-    js("mapState='stored';srKeyChanged116()")
-    assert js("el('providerNote116').dataset.tone==='idle'")
-    click('#embedded116')
-    wait("mapFrames.length>0")
-    assert js("""()=>{const {x,y,w,h,park,controls,inset}=mapFrames.at(-1);
-        return park&&x===0&&y===0&&w===1&&h===1&&inset>0&&
-          ['source116','dest104','address107','home107','plus','minus','title'].every(id=>{
-            const b=el(id).getBoundingClientRect(),u=(b.left+b.right)/2/innerWidth,v=(b.top+b.bottom)/2/innerHeight;
-            return controls.some(([l,t,r,d])=>l<u&&r>u&&t<v&&d>v)
-          })}""")
-    js("mapState='active';srMapLoaded119()")
-    # Restore an Android-owned navigation session in Park and check the actual
-    # coordinates passed to the MapView without creating a new route.
+    click('#closePicker116')
+    assert js("getComputedStyle(el('screen')).visibility==='visible'&&!oldCalls.length")
+    # Restore an Android-owned route without replanning. Park must paint the
+    # exact SR geometry and drop it when guidance ends.
     js("""()=>{
       const route={host:'192.168.1.128',style:'fast',dest:{lat:25.056,lon:121.515},
         path:[[121.515,25.046],[121.515,25.05],[121.515,25.056]],
@@ -114,39 +107,33 @@ with sync_playwright() as pw:
          pulse121(...args){pulses.push(args)},receipt121(){return ''}};
       sr108.restore119()
     }""")
-    wait("mapFrames.at(-1).path?.length===3 && pulses.some(a=>a[1]==='active')")
-    assert js("mapFrames.at(-1).park && mapFrames.at(-1).path[2][0]===25.056")
+    wait("parkRoute119?.length===3 && parkCache107?.route===parkRoute119 && pulses.some(a=>a[1]==='active')")
+    assert js("showPark107() && parkRoute119===sr108.active.path && parkRoute119[2][1]===25.056")
     assert js("""()=>{const p=sr108.active.path,n=pulses.length;
       sr108.suspend119();const ok=handoff&&n===pulses.length;
       sr108.restore119();return ok&&p===sr108.active.path}""")
     js("sr108.end();delete window.Nav120")
-    wait("!mapFrames.at(-1).path.length")
-    print("PASS Android route handover, no waiting on hide, Park Google route and end")
-    assert js("getComputedStyle(el('screen')).visibility==='hidden'")
+    wait("!parkRoute119 && !parkCache107?.route && el('fit116').hidden")
+    print("PASS Android route handover, no waiting on hide, parked SR route and end")
     js("permit107(false,false,true);permit107(true,true,true);window.network121=1;parkFix()")
-    wait("mapFrames.at(-1).accuracy===100&&!mapFrames.at(-1).lastFix&&mapFrames.at(-1).uncertain")
+    wait("position107?.q?.accuracy===100&&!position107.q.last")
     assert js("el('maneuver').textContent==='概略位置'&&!phone")
     js("network121=2;parkFix()")
-    wait("mapFrames.at(-1).lastFix&&mapFrames.at(-1).accuracy===100&&mapFrames.at(-1).h===1")
+    wait("position107?.q?.last&&position107.q.accuracy===100")
     assert js("el('maneuver').textContent==='上次位置'&&!phone")
     js("network121=0;parkFix()")
-    wait("!mapFrames.at(-1).uncertain&&mapFrames.at(-1).accuracy===9")
-    assert js("document.body.classList.contains('nativeReady120')&&srPrefs.googleMap116")
-    click('#source116')
-    assert js("el('googleState119').dataset.tone==='ok'&&el('providerNote116').textContent.includes('載入成功')")
-    click('#closePicker116')
-    wait("document.body.classList.contains('native116')")
-    js('srMapFailed116()')
-    assert js("getComputedStyle(el('screen')).visibility==='visible'")
-    assert js("!srPrefs.googleMap116&&el('googleState119').dataset.tone==='warn'")
-    js("mapState='empty';srKeyChanged116()")
-    print('PASS parked buttons at six sizes, copy, Google bounds, loaded and failure callbacks')
+    wait("position107?.q?.accuracy===9&&!position107.q.last&&painted107>5")
+    assert js("getComputedStyle(el('screen')).visibility==='visible'&&!oldCalls.length")
+    print('PASS parked buttons at six sizes, copy, SR map with coarse, cached and fresh fixes')
     click('#dest104')
     assert page.locator('.quick119').count()==2
     click('#openSource119')
-    click('#localMap116')
+    click('#closePicker116')
+    if page.is_hidden('#panel104'):
+        click('#dest104')
     for i,label in enumerate(['充電站','接送區','停車場','備用入口']):
-        js('(i)=>srPick116(25.047+i*.0001,121.514)',i)
+        page.fill('#query104',f'{25.047+i*.0001:.5f},121.514')
+        click('#go104')
         click('#bookmark119')
         if i==3:
             assert page.is_disabled('#save119')

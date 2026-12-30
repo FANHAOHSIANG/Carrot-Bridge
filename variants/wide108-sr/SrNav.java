@@ -47,7 +47,14 @@ public final class SrNav {
   SrNav(Activity a,WebView w){
     host=a;web=w;new Shield116(w);updates=new Update116(a,w);maps124=new MapUpdate124(a,w);prefs=a.getSharedPreferences("nav104",0);
   }
-  public static void bind(Activity a,WebView w){w.addJavascriptInterface(new Guidance120.Bridge(a,w),"Nav120");w.addJavascriptInterface(new GooglePanel116(a,w),"GooglePanel116");w.addJavascriptInterface(new Nearby111(a),"Bridge111");w.addJavascriptInterface(new SrNav(a,w),"Places");w.addJavascriptInterface(new SrVision(w),"Vision");w.addJavascriptInterface(new Position107(a,w),"Position107");}
+  public static void bind(Activity a,WebView w){
+    w.addJavascriptInterface(new Guidance120.Bridge(a,w),"Nav120");
+    w.addJavascriptInterface(new Nearby111(a),"Bridge111");
+    w.addJavascriptInterface(new SrNav(a,w),"Places");
+    w.addJavascriptInterface(new SrVision(w),"Vision");
+    w.addJavascriptInterface(new Position107(a,w),"Position107");
+  }
+  @JavascriptInterface public String pending122(){return Share122.take();}
   @JavascriptInterface public String load(){return prefs.getString("prefs","{}");}
   @JavascriptInterface public void save(String json){
     if(json!=null&&json.length()<32768)prefs.edit().putString("prefs",json).apply();

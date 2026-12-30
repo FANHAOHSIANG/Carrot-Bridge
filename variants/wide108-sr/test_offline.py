@@ -46,7 +46,10 @@ async def exercise(app,key):
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.on('console',lambda e: print(e.text[:160]) if e.type=='error' else None)
    await page.route('http://localhost/',lambda r:r.fulfill(content_type='text/html',body=Path('/tmp/new.html').read_text()))
-   await page.add_init_script('window.calls122=[];window.Dual122={open(...args){calls122.push(args)}}')
+   await page.add_init_script('''window.calls122=[];window.inbox122=[];
+    window.Places={...window.Places,save(){},load:()=>JSON.stringify({auto122:'both',googleMap116:true,fusion125:true}),
+      pending122:()=>inbox122.shift()||'',google116:q=>calls122.push(q),openMapLink116:u=>calls122.push(u)};
+   ''')
    await page.goto('http://localhost/')
    with zipfile.ZipFile('/tmp/counts.zip') as z:
     roads=[t for y in (1239,1240) for t in json.loads(gzip.decompress(z.read(f'assets/tw_hcop/6048_{y}.json.gz')))['r']]
@@ -93,51 +96,34 @@ async def exercise(app,key):
    print('touch',await page.evaluate('[bearing116(position107.q),zoom]'))
    assert await page.evaluate('zoom>1.35 && bearing116(position107.q)===null')
    await page.tap('#home107')
-   # Actual Valhalla route calls against the paired test service. Stand-ins
-   # for Android deliver a pin and record outgoing Maps requests.
-   await page.evaluate('''()=>{
-     srDual122(true,false);
-     window.pin122='https://maps.google.com/?q=24.806165,121.040605';
-     window.queue122=[];window.sent122=[];
-     Dual122.pending=()=>queue122.shift()||'';
-     Dual122.automatic=()=>true;
-     Dual122.navigate=(...args)=>sent122.push(args)
-   }''')
-   async def incoming():
-    await page.evaluate("queue122.push(pin122)")
-    await page.wait_for_selector('#timer122',timeout=18000)
-   await incoming()
-   await page.click('#keep122')
-   assert await page.evaluate("el('timer122').hidden&&!sr108.active&&!sent122.length")
+   # A share can preview a route even with a legacy auto-start preference.
+   # It must never launch external Maps or sync a new route without a tap.
+   await page.evaluate("inbox122.push('https://maps.google.com/?q=24.806165,121.040605')")
+   await page.wait_for_selector('#choices108 button',timeout=18000)
+   assert not await page.locator('#timer122,#both122,#send122,#dual122').count()
+   assert await page.evaluate("!sr108.active&&!calls122.length")
    await page.click('#close104')
-   await incoming()
-   await page.evaluate("clearInterval(gpsTimer)")
-   await page.wait_for_function("()=>el('timer122').hidden",timeout=4500)
-   assert await page.evaluate("!sr108.active&&!sent122.length")
-   await page.click('#close104')
-   await page.evaluate("phoneFix(loc);window.gpsTimer=setInterval(()=>phoneFix(loc),300)")
-   await page.wait_for_timeout(500)
-   await incoming()
-   await page.wait_for_function("()=>!!sr108.active&&!!view.nav",timeout=24000)
-   assert await page.evaluate('''()=>sr108.active.local122&&!sr108.active.session&&
-       JSON.stringify(sent122)===JSON.stringify([[24.806165,121.040605,true]])''')
-   await page.evaluate('''()=>{
-     window.snapshotAuto='';
+   # A pending navigation-only checkpoint created by the old app must
+   # remain navigation-only after an upgrade, until explicit C4 sync.
+   await page.evaluate("""()=>{
+     window.snapshotAuto=JSON.stringify({host:ip,end:[121.040605,24.806165],style:'fast',time:Date.now(),local122:true});
      Places.navCheckpoint119=x=>snapshotAuto=x;Places.navPending119=()=>snapshotAuto;
-     suspendSR()
-   }''')
+     sr108.restore119()
+   }""")
+   await page.wait_for_function("()=>!!sr108.active&&!!view.nav",timeout=24000)
+   assert await page.evaluate("sr108.active.local122&&!sr108.active.session&&!calls122.length")
+   await page.evaluate("suspendSR()")
    assert await page.evaluate("JSON.parse(snapshotAuto).local122===true")
    await page.evaluate("resumeSR()")
    await page.wait_for_function("()=>!!sr108.active&&!!view.nav",timeout=18000)
-   assert await page.evaluate("sr108.active.local122&&!sr108.active.session&&sent122.length===1")
+   assert await page.evaluate("sr108.active.local122&&!sr108.active.session&&!calls122.length")
    await page.click('#dest104')
    await page.click('#link122')
    await page.wait_for_function("()=>!!sr108.active?.session&&!!view.nav",timeout=18000)
    await state('active')
    await page.click('#dest104');await page.click('#end108');await page.click('#close104')
    await state('end')
-   await page.evaluate("srDual122(false,false);delete Dual122.navigate;delete Dual122.automatic;delete Dual122.pending")
-   print('PASS SR122 timed start, cancellation, stale GPS, single Google request, navigation-only resume and confirmed C4 sync')
+   print('PASS share preview only, legacy navigation-only resume and explicitly confirmed C4 sync')
    await page.click('#dest104');await page.fill('#query104','https://www.google.com/maps/place/高鐵新竹站/@25,121,13z');await page.click('#go104')
    await page.wait_for_selector('.item',timeout=5500)
    assert '依地名搜尋' in await page.inner_text('#msg104')
@@ -150,9 +136,9 @@ async def exercise(app,key):
    assert await page.evaluate("el('overview108').getBoundingClientRect().right<=el('panel104').getBoundingClientRect().right")
    assert await page.locator('#choices108 button').count()>0
    assert await page.evaluate("!calls122.length&&!sr108.active")
-   await page.click('#both122');await page.wait_for_function('()=>!!view.nav&&!!sr108.active',timeout=18000)
-   assert await page.evaluate("JSON.stringify(calls122)===JSON.stringify([[true,sr108.active.dest.lat,sr108.active.dest.lon]])")
-   print('PASS SR122 same endpoint after offline navigation starts')
+   await page.click('#begin108');await page.wait_for_function('()=>!!view.nav&&!!sr108.active',timeout=18000)
+   assert await page.evaluate("!calls122.length")
+   print('PASS offline navigation starts without opening Maps')
    print('guidance',await page.evaluate('[sr108.active?.path.length,view.nav,el("source").textContent]'),errors)
    assert await page.evaluate('!!sr108.active&&!!view.nav')
    live=await state('active')
@@ -167,11 +153,10 @@ async def exercise(app,key):
    # service generation may be changed by a preview or a failed link.
    await page.evaluate('''()=>{
      window.beforeShare=sr108.active;
-     window.inbox122=['https://maps.google.com/?q=24.806,120.976'];
-     Dual122.pending=()=>inbox122.shift()||''
+     inbox122.push('https://maps.google.com/?q=24.806,120.976')
    }''')
    await page.wait_for_selector('#choices108 button',timeout=16000)
-   assert await page.evaluate("beforeShare===sr108.active&&calls122.length===1&&el('addr104').textContent.includes('24.80600')")
+   assert await page.evaluate("beforeShare===sr108.active&&!calls122.length&&el('addr104').textContent.includes('24.80600')")
    await page.click('#close104')
    await page.evaluate("inbox122.push('https://www.google.com/maps/@25,121,17z')")
    await page.wait_for_function("()=>!el('panel104').hidden&&el('msg104').textContent.includes('座標')")
@@ -215,7 +200,7 @@ async def exercise(app,key):
    data=await page.evaluate("()=>{suspendSR();return JSON.parse(snapshot119)}")
    assert sorted(data)==['end','host','style','time']
    await page.add_init_script(script='window.snapshot119='+json.dumps(json.dumps(data))+
-      ';window.Places={navPending119:()=>snapshot119,navCheckpoint119:s=>snapshot119=s}')
+      ';window.Places={...window.Places,navPending119:()=>snapshot119,navCheckpoint119:s=>snapshot119=s}')
    await page.reload()
    assert await page.evaluate('sr108.pending&&!sr108.active&&!view.nav')
    await bind()

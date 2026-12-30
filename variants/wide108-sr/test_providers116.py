@@ -9,7 +9,19 @@ def test():
         page, errors = load_page(b, width=1280, height=488)
         page.evaluate(SENSORS.replace('meters:{set:', 'meters:{steer:opt.src,set:'))
         run = page.evaluate
-        run('driveTest(0,{src:"model"})')
+        # Remove the UI and the bridge, including any deferred activation path.
+        assert run("""()=>[...document.scripts].every(script=>
+          !/GooglePanel116|Dual122|srMapLoaded119|srMapFailed116|srKeyChanged116|pose125|openDual122/.test(script.textContent))""")
+        assert run("""()=>!document.querySelector(
+          '#embedded116,#fusion125,#keyInfo116,#searchKey116,#googleState119,#dual122,#splitMaps122,#both122,#send122,#timer122'
+        )""")
+        run("""()=>{
+          window.oldCalls=[];
+          for(const key of ['GooglePanel116','Dual122'])
+            Object.defineProperty(window,key,{get(){oldCalls.push(key);return undefined}});
+          Object.assign(srPrefs,{googleMap116:true,fusion125:true,auto122:'both'});
+          driveTest(0,{src:'model'})
+        }""")
         assert run("el('mode116').textContent==='MODEL' && parseFloat(getComputedStyle(el('speed')).fontSize)>82")
         assert run("el('leadSpeed121').textContent==='72 km/h'&&parseFloat(getComputedStyle(el('lead116')).fontSize)>18")
         assert run("""()=>{
@@ -41,7 +53,7 @@ def test():
           Places.paste116=id=>window.pasteId116=id;
           el('source116').click()
         }""")
-        assert run("el('embedded116').disabled&&!el('picker116').hidden")
+        assert run("!el('picker116').hidden&&el('picker116').textContent.includes('SR 離線地圖')")
         run("el('openGoogle116').click()")
         assert run("opened116===''&&!el('panel104').hidden")
         run("el('close104').click();el('source116').click();el('import116').click()")
@@ -61,17 +73,14 @@ def test():
         assert run("el('picked104').hidden")
         run("srResolved116(pending[1],'https://maps.google.com/?ftid=0x123');el('original116').click()")
         assert run("el('picked104').hidden&&el('msg104').textContent.includes('編號')&&originalUrl.endsWith('bbb222')")
-        run("srPick116(24.81,121.02)")
-        assert run("el('addr104').textContent.includes('24.81000, 121.02000')&&!sr108.active")
-        run("""()=>{
-          el('close104').click();
-          window.nativeFrames=[];
-          window.GooglePanel116={available:()=>true,hide(){nativeFrames.push(null)},update(m){nativeFrames.push(JSON.parse(m))}};
-          el('source116').click();el('embedded116').click()
+        run("el('close104').click();driveTest(1600,{src:'model'});driveTest(1900,{src:'model'})")
+        assert run("document.body.classList.contains('split116')&&!oldCalls.length")
+        assert run("""()=>{
+          const map=el('map116'),ctx=map.getContext('2d');
+          return getComputedStyle(map).visibility==='visible'&&map.offsetWidth>0&&
+            ctx.getImageData(0,0,map.width,map.height).data.some((v,i)=>i%4===3&&v>0)
         }""")
-        run("driveTest(1600,{src:'model'});driveTest(1900,{src:'model'})")
-        assert run("nativeFrames.some(f=>f&&f.path.length>0&&f.lat>21&&f.lon>118&&Number.isFinite(f.bearing)&&f.w<=.5&&f.h===1&&f.y===0&&f.controls.length>2)")
-        run("srMapLoaded119();window.originalUrl='';el('birdFind121').click()")
+        run("window.originalUrl='';el('birdFind121').click()")
         assert run("!el('panel104').hidden&&el('panel104').classList.contains('side121')&&document.activeElement===el('query104')")
         run("el('query104').value='24.81,121.02';el('go104').click()")
         assert run("!el('picked104').hidden&&!el('routeOptions121').hidden&&!originalUrl&&!sr108.active")
@@ -79,15 +88,10 @@ def test():
         assert run("new URL(originalUrl).searchParams.get('destination')==='24.810000,121.020000'&&!sr108.active")
         run("el('query104').dispatchEvent(new Event('input'))")
         assert run("el('routeOptions121').hidden&&el('picked104').hidden")
-        run("srDual122(true,false);el('close104').click();driveTest(2000,{src:'model'})")
-        assert run("!document.body.classList.contains('split116')&&!document.body.classList.contains('native116')&&srPrefs.googleMap116")
-        run("srDual122(false,false);driveTest(2100,{src:'model'})")
-        assert run("document.body.classList.contains('split116')&&srPrefs.googleMap116")
         run("el('close104').click();driveTest(2200,{src:'model'});el('source116').click()")
-        assert run("nativeFrames.at(-1)===null")
-        run("el('closePicker116').click();driveTest(2400,{src:'model'});srMapFailed116()")
-        assert run("!srPrefs.googleMap116&&el('picker116').hidden&&!document.body.classList.contains('native116')")
-        run("el('closePicker116').click()")
+        assert run("!el('picker116').hidden&&!el('picker116').querySelector('input')&&!oldCalls.length")
+        run("el('closePicker116').click();driveTest(2400,{src:'model'})")
+        assert run("el('picker116').hidden&&el('map116').offsetWidth>0&&!document.body.classList.contains('native116')")
         for i, (w,h) in enumerate(((1280,488),(1024,400),(960,360),(820,310),(1920,720))):
             page.set_viewport_size({'width':w,'height':h})
             run("driveTest("+str(2800+i*400)+",{src:'parallax'});el('speed').textContent='118'")
@@ -98,29 +102,9 @@ def test():
               return [b.left>=m.left,b.bottom<=u.top,b.top>=rect('title').bottom,s.right<=m.left,s.top>=f.bottom||f.width===0,s.left>=t.right||!t.width,u.x>=m.x,s.left>m.x/2]
             }""")
             assert all(layout), (w,h,layout)
-        # Exercise the two entry points without ever sending a key to the page.
-        run("""()=>{
-          window.nooState='empty';window.edits=[];
-          Object.assign(GooglePanel116,{
-            keyState:()=>nooState,
-            available:()=>['stored','active'].includes(nooState),
-            editKey:(...args)=>edits.push(args)
-          });
-          srKeyChanged116();el('source116').click()
-        }""")
-        assert run("el('embedded116').disabled&&!el('keyInfo116').disabled&&el('keyLabel116').textContent==='尚未設定'")
-        assert run("!el('picker116').querySelector('input')&&!document.body.innerText.includes('SR_GOOGLE_MAPS_ANDROID_KEY')")
-        run("el('keyInfo116').click();nooState='stored';srKeyChanged116()")
-        assert run("!el('embedded116').disabled&&el('keyLabel116').textContent==='已儲存'")
-        run("el('embedded116').click();driveTest(5200);nooState='restart';srKeyChanged116();el('source116').click()")
-        assert run("!srPrefs.googleMap116&&el('embedded116').disabled&&el('providerNote116').textContent.includes('完整關閉')")
-        run("nooState='active';srKeyChanged116();el('embedded116').click();driveTest(5600);nooState='empty';srKeyChanged116()")
-        assert run("!srPrefs.googleMap116&&!document.body.classList.contains('native116')")
         run("driveTest(6000,{park:true});el('dest104').click()")
-        assert run("document.body.classList.contains('park107')&&!el('panel104').hidden")
-        assert page.locator('#searchKey116').is_visible()
-        run("el('searchKey116').click()")
-        assert run("JSON.stringify(edits)==='[[],[]]'")
+        assert run("document.body.classList.contains('park107')&&!el('panel104').hidden&&!oldCalls.length")
+        assert page.locator('#openSource119').is_visible()
         # The first result and the route actions precede every settings group.
         run("""()=>{
           Places.find=(id,q)=>srFound(id,Array.from({length:10},(_,i)=>({
@@ -136,14 +120,15 @@ def test():
               return panel.scrollWidth<=panel.clientWidth+1&&list.children.length===10&&
                 list.firstChild.getBoundingClientRect().bottom<=innerHeight&&
                 ['google116','paste116','saved104','query104'].every(k=>y(k)<y('list104'))&&
-                ['searchKey116','updates116','lite104','pair108','setting112'].every(k=>y(k)>y('list104'))
+                ['openSource119','updates116','lite104','pair108','setting112'].every(k=>y(k)>y('list104'))
             }"""),(w,h)
             run("el('list104').firstChild.click()")
             assert run("el('plan108').getBoundingClientRect().top<el('updates116').getBoundingClientRect().top")
         run("el('panel104').scrollTop=9999;el('close104').click();el('dest104').click()")
         assert run("el('panel104').scrollTop===0&&el('picked104').hidden")
+        assert run("!oldCalls.length")
         assert not errors,errors
-        print('PASS mode freshness, camera states, provider choices, paste, confirmation, native MapView contract, fallback, 5 sizes and shared NOO settings in split and park')
+        print('PASS mode freshness, camera states, SR-only map, paste, external intent, 5 sizes, no embedded map or dual-navigation bridge')
         b.close()
 
 

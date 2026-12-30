@@ -6,24 +6,12 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.widget.Toast;
 
-/** Hold only the next shared Maps link in memory. A recent user request
- * permits one countdown, never a C4 route session or an itinerary replacement. */
+/** A single short-lived text destination for the user to confirm in SR. */
 public final class Share122 extends Activity {
   private static String last="";
-  private static long until, armedUntil, received;
-  private static boolean eligible, delivered;
-  static synchronized void arm(){
-    armedUntil=SystemClock.elapsedRealtime()+300000;
-    eligible=delivered=false;
-  }
-  static synchronized boolean automatic(){
-    boolean ok=delivered&&SystemClock.elapsedRealtime()-received<15000;
-    delivered=false;
-    return ok;
-  }
+  private static long until;
   static synchronized String take(){
     String value=SystemClock.elapsedRealtime()<until?last:"";
-    if(!value.isEmpty()){delivered=eligible;eligible=false;}
     last="";until=0;
     return value;
   }
@@ -32,10 +20,8 @@ public final class Share122 extends Activity {
         !"text/plain".equals(intent.getType())||intent.hasExtra(Intent.EXTRA_STREAM))return false;
     String value=Maps116.shared(intent.getCharSequenceExtra(Intent.EXTRA_TEXT));
     if(value.isEmpty())return false;
-    received=SystemClock.elapsedRealtime();
-    eligible=received<armedUntil;
-    armedUntil=0;delivered=false;
-    last=value;until=received+90000;
+    last=value;
+    until=SystemClock.elapsedRealtime()+90000;
     return true;
   }
   @Override public void onCreate(Bundle saved){

@@ -2,7 +2,7 @@ name: Carrot Bridge SR upgrade and release
 on:
   push:
     branches: [release/sr-tw]
-    paths: ['variants/wide108-sr/approved.json', '.github/workflows/sr-tw-release.yml','variants/wide108-sr/upgrade.sh']
+    paths: ['variants/wide108-sr/approved.json']
 permissions:
   contents: read
   actions: read
@@ -89,8 +89,11 @@ jobs:
           previous_version=$((v-1))
           # SR124 shipped as map data only. SR123 is the previous signed APK.
           if ((v==125)); then previous_version=123; fi
+          # SR116 is the most recent signed public APK before SR126.
+          if ((v==126)); then previous_version=116; fi
           gh release download "carrot-bridge-sr-tw-v$previous_version" -p SIGNER.sha256 -D previous
           title="Carrot Bridge SR $v · 固定簽章更新版"
+          if ((v==126)); then title="Carrot Bridge SR 126 · 台灣離線地圖版"; fi
           if ((v==116)); then
             test "$(cat previous/SIGNER.sha256)" = '185631bbd55754c7448c5bb748d4a4ba0d1170cc556ff3d7b0e730696638e929'
             title="Carrot Bridge SR 116 · 台灣並存測試版"

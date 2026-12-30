@@ -1,7 +1,5 @@
-let parkFit119=false,parkRoute119=null,center119=0,copyTimer119;
-// Keep the measured Park state, including its fix, for routing and sensor
-// gates. Only the canvas changes while the second map is visible.
-function showPark107(){return !!position107&&!window.dualVisible122}
+let parkFit119=false,parkRoute119=null,copyTimer119;
+function showPark107(){return !!position107}
 function parkLine119(q){
  if(!q)return null;
  // Display the plan in Park even while waiting for a better fix. Never use a
@@ -105,7 +103,7 @@ el('locate107').onclick=()=>{
 let return108=0;
 const pointers108=new Map();
 function recenter108(){
- parkFit119=false;center119++;atMap=0;
+ parkFit119=false;atMap=0;
  clearTimeout(return108);pan107=[0,0];zoom=srPrefs.driveZoom||1;
  drag107=null;pointers108.clear();parkCache107=null
 }

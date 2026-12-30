@@ -83,25 +83,6 @@ function describe(p){
  return [p.kind,p.addr===p.name?'':p.addr,distance==null?'':distance.toFixed(1)+' km',p.lat.toFixed(5)+', '+p.lon.toFixed(5)].filter(Boolean).join(' · ')
 }
 // This never starts Google Maps as a side effect of selecting an SR result.
-const dualAvailable122=typeof window.Dual122?.open==='function';
-el('shareMode122').hidden=!dualAvailable122;
-const mode122=el('auto122');
-mode122.value=['sr','preview'].includes(srPrefs.auto122)?srPrefs.auto122:'both';
-mode122.onchange=()=>{srPrefs.auto122=mode122.value;commit();offer122=null;sr108.cancel122()};
-window.openDual122=(p,navigate=false,inPlace=false)=>{
- if(demo||!dualAvailable122)return show('請先退出模擬，並確認 Google 地圖已安裝');
- if(p&&(!validPlace(p)||p.lat<21||p.lat>27||p.lon<118||p.lon>123))return show('請先核對目的地');
- el('picker116').hidden=true;
- if(!node('panel').hidden)node('close').click();
- try{
-   if(navigate&&p&&Dual122.navigate)Dual122.navigate(p.lat,p.lon,inPlace);
-   else Dual122.open(!!p,p?.lat||0,p?.lon||0)
- }
- catch(_){node('dest').click();show('無法開啟 Google 地圖，仍可使用 SR 導航')}
-};
-for(const id of ['splitMaps122','dual122','send122','both122'])el(id).hidden=!dualAvailable122;
-el('splitMaps122').onclick=el('dual122').onclick=()=>openDual122(null);
-el('send122').onclick=()=>{const p=picked||sr108.active?.dest;if(p)openDual122(p)};
 function routeOptions121(){
  const button=el('routeMaps121'),active=sr108.active?.dest;
  const block=el('routeOptions121');
@@ -174,31 +155,26 @@ window.srFound=(id,list)=>{
  show(!list?'無法開啟離線索引，請檢查可用空間':list.length?(id===googleName?'依地名搜尋，請核對地址 · ':'找到 ')+list.length+' 筆候選地點':id===googleName?'已取得地址，但圖資查無相符地點。請開啟原地點，長按入口再貼上座標。':'找不到地點，請縮短關鍵字或輸入座標');
  if(list)for(let p of list)item(p)
 };
-// Only the next explicit Android share in a user-opened dual view can
-// request automatic guidance. A map tap, a paste or a name lookup cannot.
-let draft122=-1,offer122=null;
+// A shared destination may preview a route, but only the start button
+// can replace guidance or open a C4 progress channel.
+let draft122=-1;
 function point122(p){
  choose(p);
  if(draft122===token&&!demo&&!paused&&!document.hidden){
-   const offer=offer122;draft122=-1;offer122=null;
-   sr108.plan122(offer)
+   draft122=-1;el('plan108').click()
  }
 }
-if(dualAvailable122)setInterval(()=>{
+if(typeof window.Places?.pending122==='function')setInterval(()=>{
  if(document.hidden||paused||demo||!el('appNotice116').hidden||!el('settings').hidden||
     !el('front116').hidden||!editor.hidden||el('begin108').disabled)return;
  // Leave any in-progress edit alone. Closing the panel consumes the next share.
  if(!node('panel').hidden&&(document.activeElement===node('query')||!el('preview108').hidden))return;
- const text=window.Dual122?.pending?.();
+ const text=Places.pending122();
  if(typeof text!=='string'||text.length>4096||!text||!maps116(text))return;
  el('picker116').hidden=true;node('dest').click();
- const armed=window.Dual122?.automatic?.()===true;
- const offer=armed&&window.dualVisible122&&!sr108.active&&!sr108.pending&&mode122.value!=='preview'&&/^https:\/\//i.test(text)?
-   {at:performance.now(),both:mode122.value==='both',host:ip}:null;
- node('query').value=text;search(true,offer)
+ node('query').value=text;search(true)
 },650);
-async function search(shared=false,offer=null){
- offer122=shared===true?offer:null;
+async function search(shared=false){
  picked=null;sr108.select(null);el('routeOptions121').hidden=true;
  let q=node('query').value.trim(),f=!demo&&(view.rest116?.point||view.fix);token++;draft122=shared===true?token:-1;
  node('query').blur();top117();node('picked').hidden=true;node('list').textContent='';
@@ -255,11 +231,6 @@ window.srPaste116=(id,value)=>{
  if(!m)return show('請先複製 Google 地圖地點分享連結或座標');
  node('query').value=value;
  search()
-};
-window.srPick116=(lat,lon)=>{
- if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
- node('dest').click();
- node('query').value=lat.toFixed(6)+', '+lon.toFixed(6);search(true)
 };
 el('google116').onclick=()=>{
  const q=node('query').value.trim();

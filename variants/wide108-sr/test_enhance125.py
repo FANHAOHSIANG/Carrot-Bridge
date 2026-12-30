@@ -3,11 +3,10 @@ with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),args=['--no-sandbox'])
  pg,errs=load_page(browser,width=1000,height=610)
  run=pg.evaluate
- run("""()=>{window.Places.scenery125=()=>{};window.GooglePanel116={available:()=>true,hide(){},update(o){
- const v=JSON.parse(o);if(v.fusion125)pose125(v.epoch125,[.3,.8,.7,.8,.42,.25,.58,.25])}};
- srPrefs.map116=false;el('enhance125').click();
+ run("""()=>{window.Places.scenery125=()=>{};srPrefs.map116=true;
+ el('enhance125').click();
  for(let t=0;t<=4400;t+=100){autoLanes('001');advance116(t,{force:true,bias:0})}}""")
- assert run("enhance125.active()&&!document.body.classList.contains('fusionLive125')")
+ assert run("enhance125.active()&&sceneMode125.enhanced()&&!el('fusion125')&&el('map116').offsetWidth>0")
  print('PASS enhanced selected')
  print(run("()=>[enhance125.stats(),lane105.info(clock()),view.nav===auto,view.r?.distance]"))
  assert run("""()=>{
@@ -21,18 +20,12 @@ with sync_playwright() as p:
  }""")
  print('PASS lane arrow, missing, outdated and mismatched guidance')
  run("""()=>{el('classic125').click();advance116(4550,{force:true,bias:0})}""")
- assert run("!enhance125.active()&&!fusion125.selected()")
- run("""()=>{el('fusion125').click();advance116(4600,{force:true,bias:0})}""")
- assert run("document.body.classList.contains('fusionLive125')&&!enhance125.active()")
- run("()=>window.fault125()")
- assert run("!document.body.classList.contains('fusionLive125')")
- run("""()=>{GooglePanel116.available=()=>false;el('fusion125').click();advance116(4650,{force:true,bias:0})}""")
- assert run("!fusion125.selected()&&!enhance125.active()")
+ assert run("!enhance125.active()&&!sceneMode125.enhanced()&&el('classic125').getAttribute('aria-pressed')==='true'")
+ assert run("el('map116').offsetWidth>0 && getComputedStyle(el('map116')).visibility==='visible'")
  run("""()=>{el('enhance125').click();advance116(4750,{force:true,bias:0})}""")
- assert run("enhance125.active()")
+ assert run("enhance125.active()&&el('enhance125').getAttribute('aria-pressed')==='true'&&el('map116').offsetWidth>0")
  run("()=>{active124={mix:.5};enhance125.start(clock(),[])}")
  assert run("!enhance125.active()")
- assert run("!fusion125.fromAnchors([0,0,0,0,0,0,0,0])")
  assert not errs,errs
- print('PASS three modes, fault, missing key, tunnel priority and invalid projection')
+ print('PASS classic and enhanced 3D, persistent SR map and tunnel priority')
  browser.close()

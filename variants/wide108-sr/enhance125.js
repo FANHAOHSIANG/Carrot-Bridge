@@ -7,7 +7,7 @@ const enhance125=(()=>{
  window.receive125=(n,x)=>{if(n===serial&&Array.isArray(x))items=x.slice(0,540)};
  function start(now,pred){
    const car=fresh('carState',650);
-   const ok=fusion125.enhanced()&&!paused&&!demo&&!overhead&&unified106()&&srPrefs.lanes113===true&&
+   const ok=sceneMode125.enhanced()&&!paused&&!demo&&!overhead&&unified106()&&srPrefs.lanes113===true&&
      !document.hidden&&!position107&&car?.gearShifter==='drive'&&!(active124?.mix>.01);
    if(!ok){if(enabled)reset();return}
    if(now-prev>1500||now<prev)reset();

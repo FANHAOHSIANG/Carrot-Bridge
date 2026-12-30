@@ -1,10 +1,4 @@
 <style>
-/* Only the loaded viewport is transparent. All SR controls stay above the map. */
-.park107.nativeReady120 #screen,.drive116.nativeReady120 #map116{visibility:hidden}
-body.fusionLive125,body.fusionLive125 #screen{background:transparent!important}
-body.nativeReady120{background:transparent!important}
-#source116::after{content:' · SR'}
-.nativeReady120 #source116::after{content:' · Google'}
 #map116,#divider116,#navControls116,#drivePanel116,#toast116,#signals116,#vision116,#tray116{display:none}
 body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;--dx:0px;--badgeTop:74px}
 .drive116 #screen{width:var(--driveW);left:var(--dx);right:auto}
@@ -213,41 +207,31 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 #picker116{position:fixed;z-index:50;inset:0;display:grid;place-items:center;background:#010a1477}
 #picker116[hidden]{display:none}
 #picker116 section{background:#10253a;color:#f2f7fa;border:1px solid #415e72;border-radius:20px;padding:16px;width:min(460px,85vw);max-height:82vh;overflow:auto;box-shadow:0 8px 40px #0005}
-.drive116.native116 #tire{left:calc(var(--dx) + var(--side));right:auto;bottom:calc(var(--bottom) + 83px)}
-.drive116.native116.mirror116 #tire{left:auto;right:var(--side)}
-#picker116 #keyInfo116{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;background:#113547;border-color:#326172;color:#87f3e4}
-#keyInfo116 small{font-size:13px;color:#d5e1ec;font-weight:500}
-#picker116 #providerNote116{margin:9px 2px}
 #picker116 section{overscroll-behavior:contain;touch-action:pan-y}
 @media(max-height:420px){#picker116 #importHelp116{display:none}}
 #picker116 h3{margin:2px 0 13px;font-size:19px}
 #picker116 button{padding:12px;border-radius:11px;border:1px solid #345068;background:#1d394e;color:white;font:600 15px system-ui;min-height:44px}
-#picker116 button[aria-pressed=true]{border-color:#53e8cc;background:#115650}
-#picker116 button:disabled{color:#a7bbcb;background:#1a3043}
 #picker116 div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #picker116 p{font-size:14px;line-height:1.5;color:#c4dae9;margin:12px 2px}
 #closePicker116{float:right;margin-top:8px}
 @media(max-width:960px){.drive116 #navControls116{gap:4px}.drive116 #navControls116 button{padding:8px 5px;font-size:12px;min-width:36px}}
 </style>
 <div id="picker116" role="dialog" aria-label="地圖與目的地" hidden><section>
-<h3>地圖與目的地</h3>
-<div><button id="localMap116">SR 離線地圖</button><button id="embedded116">Google 內嵌地圖</button></div>
-<p id="providerNote116"></p><p id="roadNote119" role="status">TDX · 等待 C4 回報</p>
-<button id="keyInfo116"><span>我的 Google 金鑰</span><small id="keyLabel116"></small></button>
+<h3 id="localMap116">SR 離線地圖</h3>
+<p id="roadNote119" role="status">TDX · 等待 C4 回報</p>
 <div><button id="openGoogle116">另開 Google 地圖 ↗</button><button id="import116">貼上地點</button></div>
-<button id="splitMaps122" hidden>雙導航 · 右側 Google Maps</button>
-<p id="importHelp116">內嵌地圖沿用 SR 路線。雙導航請先在投屏頁選 Google 地圖，再拖曳中線調整比例。未連投屏會請 Android 分割畫面，部分車機只會切換 App。右側找到地點後選「分享 → SR 雙導航」。首次分享有明確座標時，依搜尋頁的「分享後」選項倒數開始。</p>
+<p id="importHelp116">「另開」會切換到 Google 地圖 App。複製地點連結或座標後，回到 SR 點「貼上地點」，核對終點再選路。</p>
 <button id="closePicker116">關閉</button>
 </section></div>
 <canvas id="map116" aria-label="車頭朝上路線圖"></canvas>
 <button id="birdFind121" aria-label="在俯瞰圖搜尋 SR 目的地"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg>搜尋</button>
 <div id="divider116" role="slider" aria-label="俯瞰圖寬度" aria-valuemin="25" aria-valuemax="50" tabindex="0"><span>Ⅱ</span></div>
-<div id="navControls116"><button id="source116" aria-label="選擇地圖或匯入地點">圖源</button><button id="fit116">路線全覽</button><button id="hide116" aria-label="關閉俯瞰圖">×</button></div>
+<div id="navControls116"><button id="source116" aria-label="SR 離線地圖與地點匯入">SR 地圖</button><button id="fit116">路線全覽</button><button id="hide116" aria-label="關閉俯瞰圖">×</button></div>
 <div id="vision116">等待辨識</div><div id="signals116" aria-live="off" hidden></div>
 <button id="toast116" aria-label="收起通知" hidden></button>
 <section id="drivePanel116" aria-label="行駛顯示" hidden>
-<div><button id="enhance125">SR 3D 增強</button><button id="fusion125">Google 融合</button><button id="classic125">原版 3D</button></div>
-<small id="state125" role="status">底圖模式</small>
+<div><button id="enhance125">SR 3D 增強</button><button id="classic125">原版 3D</button></div>
+<small id="state125" role="status">行駛視角</small>
 <div><button id="toggleMap116"></button><button id="mirror116">左右對調</button></div>
 <label for="ratio116">俯瞰圖 <input type="range" min="25" max="50" step="1" id="ratio116"><output id="percent116"></output></label>
 <div><button id="notify116"></button><button id="sense116"></button><button id="depth116"></button><button id="bsmOpt116"></button><button id="done116">完成</button></div>

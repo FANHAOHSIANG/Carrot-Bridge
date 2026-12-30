@@ -19,7 +19,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             variants/wide108-sr
-            variants/google-navdash/app/src/main/java/com/navipilot/google
             variants/wide106-sr
             variants/wide101-sr
             variants/wide69
@@ -65,10 +64,9 @@ jobs:
           node test_scene114.js
           node test_search116.js
           node test_map_ui124.js
+          node test_updates116.js
           javac --release 8 -cp /tmp/json.jar -d /tmp/tests MapPack124.java MapPackTest124.java
           java -cp /tmp/tests:/tmp/json.jar com.navipilot.obf.MapPackTest124
-          javac --release 8 -d /tmp/tests Noo116.java NooTest116.java ../google-navdash/app/src/main/java/com/navipilot/google/GoogleKeyGate.java
-          java -ea -cp /tmp/tests com.navipilot.obf.NooTest116
           javac --release 8 -d /tmp/tests Maps116.java MapsTest116.java House116.java HouseTest116.java
           java -ea -cp /tmp/tests com.navipilot.obf.MapsTest116
           java -ea -cp /tmp/tests com.navipilot.obf.HouseTest116
@@ -82,6 +80,9 @@ jobs:
           python3 -m pip install -q playwright
           python3 smoke.py
           python3 test_park.py
+          python3 test_park119.py
+          python3 test_dashboard116.py
+          python3 test_drive116.py
           python3 test_providers116.py
           python3 test_enhance125.py
       - name: Read the pinned HUD 1221 release candidate
