@@ -12,13 +12,14 @@ final class SrNet implements AutoCloseable {
   private final OrtSession[] net=new OrtSession[3];
   private final FloatBuffer buffer=ByteBuffer.allocateDirect(416*416*12).order(ByteOrder.nativeOrder()).asFloatBuffer();
   private static final int N=3549, S=104;
-  static final String[] files={"lane.onnx","vision/lstr.onnx","vision/vehicle.onnx"};
-  SrNet(File dir) throws Exception {
+  static final String[] files={"lane.onnx","vision/lstr.onnx","vision/vehicle.onnx","vision/yolo11s.onnx"};
+  SrNet(File dir) throws Exception {this(dir,false);}
+  SrNet(File dir,boolean upgraded) throws Exception {
     try(OrtSession.SessionOptions setup=new OrtSession.SessionOptions()){
       setup.setIntraOpNumThreads(1);
       setup.setInterOpNumThreads(1);
       setup.addConfigEntry("session.intra_op.allow_spinning","0");
-      for(int i=2;i>=0;i--){
+      for(int i=upgraded?1:2;i>=0;i--){
         File file=new File(dir,new File(files[i]).getName());
         if(i==0&&!file.exists())continue;
         try{net[i]=env.createSession(file.getPath(),setup);}
@@ -97,7 +98,7 @@ final class SrNet implements AutoCloseable {
           curves.put(c);
         }
       }
-      try(OrtSession.Result result=net[2].run(input)){
+      if(net[2]!=null)try(OrtSession.Result result=net[2].run(input)){
         FloatBuffer f=out(result,0,48*6);
         for(int i=0;i<f.limit();i+=6){
           if(!(f.get(i+4)>=.4f))continue;

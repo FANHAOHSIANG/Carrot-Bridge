@@ -14,6 +14,7 @@ apk=out/'unsigned.apk'
 assert hashlib.sha256(base.read_bytes()).hexdigest()=='075e2b9794664711403fc2efc0e76e33bc0b5fb62d6f2843c5a5bfa37381bff1'
 def run(*cmd):subprocess.run(cmd,check=True)
 def output(*cmd):return subprocess.check_output(cmd,text=True)
+run("python3","local124/assemble.py")
 run("javac","--release","8","-cp","/tmp/json.jar","-d","/tmp/tests","Guide120.java","GuideTest120.java")
 run("java","-ea","-cp","/tmp/tests:/tmp/json.jar","com.navipilot.obf.GuideTest120")
 primary=Path('/tmp/primary')
@@ -46,15 +47,19 @@ p.write_text(s+"""
     return-void
 .end method
 """)
+from map_hooks124 import patch as patch_map124
+patch_map124(p)
 from shield_hooks116 import patch as patch_shield116
 patch_shield116(primary, '/tmp/dex')
+from clock125 import patch as clock125
+clock125(primary)
 html=Path('/tmp/new.html').read_text()
-assert 'srMotion' in html and len(html.encode('utf-8'))<320000
+assert 'srMotion' in html and 'fusion125' in html and len(html.encode('utf-8'))<550000
 with TemporaryDirectory() as tmp:
     w=Path(tmp);classes=w/'classes';dex=w/'dex';dex.mkdir()
     journal=Path("Journal111.java").read_text().replace("@SR_VERSION@",str(VERSION))
     (w/"Journal111.java").write_text(journal)
-    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','Dual122.java','Share122.java','Guide120.java','RouteLink120.java','Guidance120.java','House116.java','Noo116.java','GooglePanel116.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
+    run('javac','--release','8','-cp',str(lib)+':/tmp/classes.jar','-d',classes,'SrNav.java','Scenery125.java','MapPack124.java','MapUpdate124.java','Dual122.java','Share122.java','Guide120.java','RouteLink120.java','Guidance120.java','House116.java','Noo116.java','GooglePanel116.java','Minute125.java','Shield116.java','Update116.java','UpdateJob116.java','Maps116.java','SrVision.java','Camera116.java','SrNet.java','Detector124.java','Position107.java','Edge107.java','Pair111.java',w/'Journal111.java','Trips114.java','Nearby111.java')
     run(bt/'d8','--min-api','31','--lib',lib,'--output',dex,'/tmp/classes.jar',*classes.rglob('*.class'))
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble',primary,w/'bridge.dex')
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble','/tmp/dex',w/'sr.dex')
@@ -103,6 +108,9 @@ with TemporaryDirectory() as tmp:
                     dst='lib/'+n[4:]
                     assert dst not in z.namelist()
                     new.writestr(dst,ort.read(n),compress_type=0)
+        candidate=Path("local124/yolo11s.onnx").read_bytes()
+        assert hashlib.sha256(candidate).hexdigest() in Path("SrVision.java").read_text()
+        new.writestr("assets/sr106/yolo11s.onnx",candidate,compress_type=ZIP_DEFLATED)
         for n in ('lstr.onnx','vehicle.onnx','lane.onnx'):
             data=Path('/tmp',n).read_bytes()
             assert hashlib.sha256(data).hexdigest() in Path('SrVision.java').read_text()
@@ -113,6 +121,7 @@ with TemporaryDirectory() as tmp:
         build_houses(Path("navdata"), w/'houses116.db')
         new.write(w/'houses116.db','assets/houses116.db',compress_type=ZIP_DEFLATED)
         new.writestr('assets/tw104.db',Path('/tmp/tw.db').read_bytes(),compress_type=ZIP_DEFLATED)
+        new.write('local124/scenery125.pack','assets/scenery125.pack',compress_type=0)
     run(bt/'zipalign','-P','16','-f','4',w/'new.apk',apk)
     # Same application, lower version code for a real install -r upgrade check.
     old=struct.pack('<I',CODE)
@@ -148,7 +157,10 @@ with TemporaryDirectory() as tmp:
     print('Verified update service, notification and persistent job permissions')
     with ZipFile(apk) as z,ZipFile(base) as original:
         assert z.testzip() is None
+        assert z.getinfo("assets/scenery125.pack").compress_type==0 and z.read("assets/scenery125.pack")==Path("local124/scenery125.pack").read_bytes()
+        assert b"Scenery125;" in z.read(add) and b"enhance125" in z.read("assets/sr103.html")
         assert z.getinfo('assets/houses116.db').file_size==(w/'houses116.db').stat().st_size
+        assert z.read("assets/sr106/yolo11s.onnx")==Path("local124/yolo11s.onnx").read_bytes()
         for n in ('lstr.onnx','vehicle.onnx'):
             assert z.read('assets/sr106/'+n)==Path('/tmp',n).read_bytes()
         assert CERT.encode() in z.read(add) and alt.encode() in z.read(add)

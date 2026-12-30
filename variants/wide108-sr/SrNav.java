@@ -12,7 +12,26 @@ import java.util.Locale;
 
 public final class SrNav {
   private final Activity host;
+  private final Scenery125 surround125=new Scenery125();
+  private final java.util.concurrent.ThreadPoolExecutor worker125=Maps116.resolver();
+  @JavascriptInterface public void scenery125(int id,double lon,double lat){
+    if(!(lon>=118&&lon<123&&lat>=21&&lat<27))return;
+    worker125.execute(()->{
+      String items="[]";
+      try(android.content.res.AssetFileDescriptor fd=host.getAssets().openFd("scenery125.pack");
+          RandomAccessFile file=new RandomAccessFile(host.getPackageCodePath(),"r")){
+        items=surround125.read(file,fd.getStartOffset(),lon,lat);
+      }catch(Exception ignored){}
+      report("window.receive125?.("+id+","+items+")");
+    });
+  }
   private final Update116 updates;
+  private final MapUpdate124 maps124;
+  @JavascriptInterface public String tunnelData124(){return MapUpdate124.tunnelData();}
+  @JavascriptInterface public String mapVersion124(){return maps124.status();}
+  @JavascriptInterface public void mapRequest124(boolean confirmed){maps124.request(confirmed);}
+  @JavascriptInterface public void mapConfirm124(boolean allow){maps124.confirm(allow);}
+  @JavascriptInterface public void mapRestore124(){maps124.restore();}
   @JavascriptInterface public void refreshUpdates116(){updates.refresh();}
   @JavascriptInterface public boolean autoUpdates116(){return UpdateJob116.enabled(host);}
   @JavascriptInterface public void setAutoUpdates116(boolean enabled){updates.auto(enabled);}
@@ -26,7 +45,7 @@ public final class SrNav {
   private static final Object lock=new Object();
   private static final String AMAP="com.autonavi.amapauto";
   SrNav(Activity a,WebView w){
-    host=a;web=w;new Shield116(w);updates=new Update116(a,w);prefs=a.getSharedPreferences("nav104",0);
+    host=a;web=w;new Shield116(w);updates=new Update116(a,w);maps124=new MapUpdate124(a,w);prefs=a.getSharedPreferences("nav104",0);
   }
   public static void bind(Activity a,WebView w){w.addJavascriptInterface(new Guidance120.Bridge(a,w),"Nav120");w.addJavascriptInterface(new GooglePanel116(a,w),"GooglePanel116");w.addJavascriptInterface(new Nearby111(a),"Bridge111");w.addJavascriptInterface(new SrNav(a,w),"Places");w.addJavascriptInterface(new SrVision(w),"Vision");w.addJavascriptInterface(new Position107(a,w),"Position107");}
   @JavascriptInterface public String load(){return prefs.getString("prefs","{}");}
@@ -133,6 +152,7 @@ public final class SrNav {
     }catch(Exception ex){return "";}
   }
   private File database(String asset) throws IOException {
+    File downloaded=MapUpdate124.database(asset);if(downloaded!=null)return downloaded;
     boolean houses="houses116.db".equals(asset);
     File dir=houses?host.getCacheDir():host.getNoBackupFilesDir();
     // Refresh the disposable address cache on package replacement.

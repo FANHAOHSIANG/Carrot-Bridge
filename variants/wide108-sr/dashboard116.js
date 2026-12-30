@@ -18,7 +18,7 @@ const dashboard116=(()=>{
  const prefs=()=>{write113();shape='';nextMap=nextStatus=atMap=0};
  const mirror=()=>srPrefs.mirror116===true;
  let dual=false;
- const showMap=()=>!dual&&srPrefs.map116!==false;
+ const showMap=()=>!dual&&!fusion125.full()&&srPrefs.map116!==false;
  window.srDual122=(cast,multi)=>{
    dual=!!(cast||multi);window.dualVisible122=dual;
    if(!dual)sr108.cancel122();
@@ -31,7 +31,7 @@ const dashboard116=(()=>{
  function controls(){
    for(const [id,k,label] of [['toggleMap116','map116','俯瞰圖'],['notify116','notice116','通知'],
                     ['sense116','vision116','自動辨識'],['depth116','depth116','空間取樣'],['bsmOpt116','bsm116','盲點光']]){
-     const on=enabled(k);
+     const on=k==='map116'?showMap():enabled(k);
      el(id).setAttribute('aria-pressed',String(on));
      text(id,label+'　'+(on?'開':'關'))
    }
@@ -53,7 +53,9 @@ const dashboard116=(()=>{
  }
  for(const [id,key] of [['toggleMap116','map116'],['notify116','notice116'],['sense116','vision116'],['depth116','depth116'],['bsmOpt116','bsm116']]){
    el(id).onclick=()=>{
-     srPrefs[key]=!enabled(key);
+     if(key==='map116'&&fusion125.full()){
+       fusion125.choose(false);srPrefs.map116=true
+     }else srPrefs[key]=!enabled(key);
      if(key==='vision116'||key==='depth116')perception116.clear();
      if(key==='map116')whole=false;
      if(!enabled('notice116')){el('toast116').hidden=true;el('watch106').hidden=true;expires=0}
@@ -137,8 +139,8 @@ const dashboard116=(()=>{
    el('query104').focus();el('query104').select()
  };
  el('source116').onclick=()=>chooseSource();
- el('embedded116').onclick=()=>{if(available())provider(true)};
- el('localMap116').onclick=()=>provider(false);
+ el('embedded116').onclick=()=>{if(available()){fusion125.choose(false);provider(true)}};
+ el('localMap116').onclick=()=>{fusion125.choose(false);provider(false)};
  el('closePicker116').onclick=()=>picker.hidden=true;
  picker.onclick=e=>{if(e.target===picker)picker.hidden=true};
  for(const [key,id] of [['openGoogle116','google116'],['import116','paste116']]){
@@ -267,7 +269,7 @@ const dashboard116=(()=>{
      const top=Math.round(el('title').getBoundingClientRect().bottom)+8;
      if(el('birdFind121').style.top!==top+'px')el('birdFind121').style.top=top+'px'
    }
-   if(park)parkMap119();
+   if(park){fusion125.release();parkMap119()}
    return width
  }
  function gauges116(p,radar,now){

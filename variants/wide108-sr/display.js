@@ -1,4 +1,5 @@
-let seen106=null,previous106=null,seq106=-1,lastSeen106=0,using106=false,live106=false;
+let seen106=null,previous106=null,seq106=-1,lastSeen106=0,using106=srPrefs.vision116!==false&&srPrefs.local124!==false,live106=false;
+const pairs124=new Map();
 let phase106=0,last106=0,road106=null;
 const unified106=()=>srPrefs.road106!==false&&(!demo||previewCity<0);
 function controls106(){
@@ -6,7 +7,7 @@ function controls106(){
  el('start106').textContent=using106?'關閉本機辨識':'Android 輔助辨識'
 }
 function reset106(){
- seen106=previous106=null;seq106=-1;
+ seen106=previous106=null;seq106=-1;vision124.clear();roadObjects124.clear();pairs124.clear();light124=null;
  el('watch106').hidden=true
 }
 function stop106(){
@@ -14,7 +15,7 @@ function stop106(){
  live106=false;reset106()
 }
 function poll106(){
- if(!using106||paused||document.hidden||demo||!window.Vision){
+ if(srPrefs.vision116===false||!using106||paused||document.hidden||demo||!window.Vision){
    if(live106)stop106();
    if(using106)el('info106').textContent=demo?'預覽不讀取影像':'已暫停';
    return
@@ -27,16 +28,19 @@ function poll106(){
  const d=p.data;
  if(d.seq!==seq106){
    const item=read106(d);
-   const at=clock()-p.age;
-   seen106=d.seq>seq106&&at>lastSeen106&&at-lastSeen106<1100?stable106(previous106,item):null;
-   previous106=item;seq106=d.seq;lastSeen106=at
+   const at=clock()-p.age;onDetector124(d,at);
+   const prior=pairs124.get(d.src);
+   if(d.src!==1&&d.src!==2){
+     seen106=prior&&d.seq>prior.seq&&at>prior.at&&at-prior.at<1100?stable106(prior.item,item):null;
+     lastSeen106=at
+   }else if(clock()-lastSeen106>=1100)seen106=null;
+   pairs124.set(d.src,{item,at,seq:d.seq});
+   previous106=item;seq106=d.seq
  }
  const b=seen106?.boxes||[],pair=seen106?.pair;
  const types=pair?.types.map(x=>x==='solid'?'實':x==='dash'?'虛':'?').join(' / ');
  el('info106').textContent+=' · 分割 '+d.lines.length+' · LSTR '+d.curves.length+' · 物件 '+b.length+(types?' · '+types:'');
- const watch=el('watch106'),people=b.filter(o=>o.id===0).length;
- watch.hidden=!people||!showCars||srPrefs.notice116===false;
- if(people)watch.textContent='影像估計 · 行人 '+people
+
 }
 el('road106').onclick=()=>{
  srPrefs.road106=srPrefs.road106===false;controls106();cachedMap=null;
@@ -44,7 +48,7 @@ el('road106').onclick=()=>{
 };
 el('start106').onclick=()=>{
  if(!window.Vision){el('info106').textContent='需要 Android SR 106';return}
- using106=!using106;
+ using106=!using106;srPrefs.local124=using106;window.Places?.save(JSON.stringify(srPrefs));
  if(!using106){stop106();el('info106').textContent='辨識已關閉'}
  controls106();poll106()
 };
@@ -80,6 +84,7 @@ function stopGuide116(model,car,age,now){
  wait116={pts,id,ts,n:same?prev.n+1:1};
  return wait116.n>=3?pts:[]
 }
+function windowLight125(){return light}
 function scene106(m,r,camera,filtered,pred,now){
  const seen=!demo&&now-lastSeen106<1200?seen106:null;
  if(demo)camera={x:0,z:0,c:1,s:0};
@@ -102,7 +107,7 @@ function scene106(m,r,camera,filtered,pred,now){
  last106=now;
  srCamera=camera;
  try{
-   if(camera){
+   if(enhance125.active()){enhance125.back(camera&&road&&m.align?{...m,edges:m.edges.filter(e=>!m.matched?.has(e))}:m)}else if(camera){
      const omit=road&&m.align?m.matched:null;
      const bg=omit?{...m,edges:m.edges.filter(e=>!omit.has(e))}:m;
      paintMap(bg)
@@ -132,11 +137,21 @@ function scene106(m,r,camera,filtered,pred,now){
    return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,nx:a.nx+(b.nx-a.nx)*t,nz:a.nz+(b.nz-a.nz)*t,d}
  }
  const far=nodes[nodes.length-1].d;
+ const light=enhance125.active()?enhance125.sunny():windowLight125();
  const asphalt=ctx.createLinearGradient(0,H*.1,0,H);
  asphalt.addColorStop(0,light?'#a2adb9':'#384b64');
  asphalt.addColorStop(.5,light?'#81909e':'#2d3c52');
  asphalt.addColorStop(1,light?'#718290':'#202d40');
  ctx.save();
+ // Leave an unmarked ground plane behind objects beyond the painted lane.
+ // Its tint is separate from asphalt and does not imply extra drivable lanes.
+ if(showCars&&!demo&&!overhead){
+   for(const [margin,alpha] of [[5.5,.10],[4,.12],[2.5,.13]]){
+     ctx.globalAlpha=alpha;
+     band(left-margin,right+margin,light?'#91a69d':'#41556a')
+   }
+   ctx.globalAlpha=1
+ }
  if(unresolved)band(left-2.3,right+2.3,light?'#7a8995':'#28394d');
  else band(left-1.15,right+1.15,light?'#718677':'#193d3e');
  if(!unresolved)band(left-.72,right+.72,light?'#596974':'#142234');
@@ -158,6 +173,12 @@ function scene106(m,r,camera,filtered,pred,now){
  }else{
    band(left-.22,left-.10,'#c7d4df88');band(right+.10,right+.22,'#c7d4df88')
  }
+ if(enhance125.active()){
+    const fade=ctx.createLinearGradient(0,0,0,H*.40);
+    fade.addColorStop(0,light?'#d9ebf6':'#254566');fade.addColorStop(.48,light?'#d9ebf6e0':'#254566d9');fade.addColorStop(1,'#6a93bb00');
+    band(left-2,right+2,fade);
+    for(const edge of [left-.58,right+.58])band(edge-.045,edge+.045,light?'#f1ffff':'#57b7cb98');
+ }
  const arc=!road.wait&&(!conflict||!m.align&&m.reason==='路段終點')&&turnOverlay116(r,m,view.fix,now,camera,road);
  const blue=arc||(usable?underlay114(map,camera,road,r.matched116):null);
  road.blue=!!blue;road.ribbon=0;
@@ -170,13 +191,17 @@ function scene106(m,r,camera,filtered,pred,now){
    if(pts.length>=3){
      road.ribbon=pts.at(-1).d;
      const grad=ctx.createLinearGradient(0,point(pts[0],0)[1],0,point(pts[pts.length-1],0)[1]);
-     const colors=['#73ffe5ed','#61ed90ef','#fae768ed','#ff8c51ee','#ff509ceb','#a679ffe0','#49ccff00'];
+     const colors=srPrefs.ice124?['#157eff','#52ecff','#affaff','#42caff00']:['#73ffe5ed','#61ed90ef','#fae768ed','#ff8c51ee','#ff509ceb','#a679ffe0','#49ccff00'];
      colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
      ctx.globalAlpha=.17;band(-1.05,1.05,grad,pts);
      ctx.globalAlpha=road.wait?.46:.98;band(-.88,.88,grad,pts)
    }
  }
  ctx.restore();
+ if(enhance125.active()){
+    enhance125.labels(m,camera);
+    enhance125.arrows(road,now,view.nav,lanes,now-autoAt,lane105.info(now))
+ }
  const [cx,cy,k]=project(0,0);
  let glow=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(14,k*2.25));
  glow.addColorStop(0,'#d8fffec0');glow.addColorStop(.55,'#68ffe662');glow.addColorStop(1,'#46dec400');

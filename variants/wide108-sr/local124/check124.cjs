@@ -1,0 +1,17 @@
+const fs=require('fs'),assert=require('assert'),vm=require('vm');
+const c={};vm.runInNewContext(fs.readFileSync('tunnel124.js','utf8'),c);
+const road={roads:[[1,[[121,24],[121,24+300/111200]]]],exits:[[121.000055,24.001]]};
+const portal=c.createTunnel124(road),car={gearShifter:'drive',vEgo:20};
+const sample=(t,x,heading=0,acc=3)=>({lat:24+x/111200,lon:121,heading,accuracy:acc,ts:t});
+assert(!portal.step(100,sample(100,-43,180),car,32));
+assert(!portal.step(300,sample(300,-43,0,35),car,32));
+let r=portal.step(500,sample(500,-43),car,32);
+assert(r&&r.pos<0&&r.signs.length===1);
+for(let i=1;i<=35;i++)r=portal.step(500+200*i,null,car,32);
+assert(r.estimate&&r.hide&&r.pos>0);
+for(let i=36;i<=51;i++)r=portal.step(500+200*i,null,car,32);
+assert(!r);
+assert(!portal.step(11000,sample(11000,20),{gearShifter:'park',vEgo:0},25));
+assert(!portal.step(11200,null,car,1));
+const tw=c.createTunnel124(JSON.parse(fs.readFileSync("local124/tw124.json")));
+assert(tw.count>0);console.log('PASS',tw.count,'roads, direction, poor fix, signs, GPS timeout, Park, darkness alone');

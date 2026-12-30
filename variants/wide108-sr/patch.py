@@ -140,7 +140,7 @@ function unpack(buf){""")
     # A WebView can paint between the two scripts while parsing the page.
     # Start after the dashboard, trip log and update callbacks have registered.
     sub('\nrequestAnimationFrame(render);\n</script>', '\n</script>')
-    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','speedAlerts116','dashboard116','updates116'])+'\nrequestAnimationFrame(render);\n</script></html>')
+    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','speedAlerts116','dashboard116','updates116','map_ui124'])+'\nrequestAnimationFrame(render);\n</script></html>')
     sub("folded&&road106?.painted?", "folded&&road106?.wait?'wait':folded&&road106?.painted?")
     sub("lane:'車道示意'", "wait:'近端車道示意',lane:'車道示意'")
     # Patch only this generated variant. 106 uses the same base detector.
@@ -233,7 +233,7 @@ function unpack(buf){""")
   dashboard116.frame(now,data116,radar);
   perception116.paintSpace(data116,radar);
   if(radar&&showCars){""")
-    sub('  car(0,0,true);','  perception116.actors(data116,targets116,radar?.leadOne,types123);\n  models123.draw("ego",0,0);')
+    sub('  car(0,0,true);','  perception116.actors(scene124(data116,now),targets116,radar?.leadOne,types123);\n  models123.draw("ego",0,0);')
     sub('function label106(a,label){','function label106(a,label,roof){')
     sub('ctx.fillRect(x-width/2,y-3*k-16,width,19);','const base=Number.isFinite(roof)?roof-5:y-3*k;ctx.fillRect(x-width/2,base-16,width,19);')
     sub('ctx.fillText(label,x,y-3*k-2)','ctx.fillText(label,x,base-2)')
@@ -241,6 +241,26 @@ function unpack(buf){""")
     sub('view={fix,m,r,nav};','view={fix,m,r,nav,rest116};')
     # Omit whole-line JS comments from the embedded asset, keeping line breaks.
     s=re.sub(r'(?m)^[ \t]*//[^\n]*$', '', s)
+    import json
+    geo=Path("local124/tw124.json").read_text()
+    assert json.loads(geo)['roads'] and '<' not in geo
+    sub('let seen106=',Path("tunnel124.js").read_text()+'\nconst twGeo124='+geo+';\n'+Path('roadObjects124.js').read_text()+'\n'+Path('bridge124.js').read_text()+'\n'+Path('enhance125.js').read_text()+'\n'+Path('fusion125.js').read_text()+'\nlet seen106=')
+    sub('const simple113=!demo','start124(now,r);const simple113=!demo')
+    sub('function project(x,z){','function project(x,z){const fp125=fusion125.point(x,z);if(fp125)return fp125;const raw124=projectRaw124(x,z);if(!active124||srCamera)return raw124;const lens=optics124(W,H,active124)(x,0,z);return raw124.map((v,i)=>v+(lens[i]-v)*active124.mix)}function projectRaw124(x,z){')
+    sub('const data116=perception116.read(now)', 'if(!blend125)paint124(p106);const data116=perception116.read(now)')
+    sub('const visible114=demo?', 'if(!demo)localHints124(leads,now,labels106);const visible114=demo?')
+    sub('const labels106=classify106(leads,folded&&now-lastSeen106<1200?seen106:null);', 'const labels106=new Map();')
+    sub('const focal=seen.rgb?204:465;', 'const focal=seen.focal124||(seen.rgb?204:465);')
+    sub('models123.draw("ego",0,0);','models123.draw("ego",0,0);if(active124)badge124(ctx,W,H,active124);')
+    sub('function suspendSR(){','function suspendSR(){clear124();')
+    sub('function disconnect(){','function disconnect(){clear124();')
+    sub("  ['#ef506f',","  (srPrefs.ice124?['#0673ff','#178aff','#34bdff','#4bdcff','#5decff','#88f7ff','#d2ffff','#64d8ff']:['#ef506f',")
+    sub("'#ed61e9'].forEach","'#ed61e9']).forEach")
+    sub("if(simple113)mapOnly113(m,r,camera);", "enhance125.start(now,p106);const blend125=fusion125.begin(now,model);if(blend125)fusion125.draw(model,p106);else if(simple113)mapOnly113(m,r,camera);")
+    sub('if(active124)badge124(ctx,W,H,active124);','if(blend125)fusion125.finish();else if(active124)badge124(ctx,W,H,active124);')
+    sub('function suspendSR(){','function suspendSR(){enhance125.reset();fusion125.release();')
+    sub('function disconnect(){','function disconnect(){enhance125.reset();fusion125.release();')
+    sub('const portrait=W<610&&H>W;', 'if(enhance125.active()&&!overhead)return enhance125.project3(x,z);const portrait=W<610&&H>W;')
     Path('/tmp/new.html').write_text(s)
     return s
 if __name__=='__main__':patch()

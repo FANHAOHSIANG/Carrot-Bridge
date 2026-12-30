@@ -34,7 +34,9 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
   private double lastLat=Double.NaN,lastLon=Double.NaN;
   private int centered=-1;
   private double appliedZoom;
-  private boolean parking;
+  private boolean parking, fusion;
+  private long pose125;
+  private boolean positioned125;
   private Boolean dark;
   private JSONObject frame;
 
@@ -88,7 +90,9 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
       try{
         JSONObject next=new JSONObject(data);
         boolean park=next.optBoolean("park");
-        if(box!=null&&park!=parking)close();
+        boolean blend=next.optBoolean("fusion125")&&!park;
+        if(box!=null&&(park!=parking||blend!=fusion))close();
+        fusion=blend;
         parking=park;
         frame=next;
         last=SystemClock.uptimeMillis();
@@ -157,7 +161,7 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
       try{box.dispatchTouchEvent(copy);}finally{copy.recycle();}
       return true;
     });
-    root.addView(gestures,new FrameLayout.LayoutParams(1,1));
+    if(!fusion)root.addView(gestures,new FrameLayout.LayoutParams(1,1));
     call(mapView,"onCreate",Bundle.class,null);
     call(mapView,"onStart");call(mapView,"onResume");running=true;
     listen(mapView,"getMapAsync","OnMapReadyCallback",g->{
@@ -172,13 +176,13 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
         call(settings,"setScrollGesturesEnabled",boolean.class,true);
         call(settings,"setZoomGesturesEnabled",boolean.class,true);
       }
-      listen(g,"setOnMapLongClickListener","GoogleMap$OnMapLongClickListener",this::pick);
-      listen(g,"setOnPoiClickListener","GoogleMap$OnPoiClickListener",p->pick(p.getClass().getField("latLng").get(p)));
+      if(!fusion)listen(g,"setOnMapLongClickListener","GoogleMap$OnMapLongClickListener",this::pick);
+      if(!fusion)listen(g,"setOnPoiClickListener","GoogleMap$OnPoiClickListener",p->pick(p.getClass().getField("latLng").get(p)));
       listen(g,"setOnMapLoadedCallback","GoogleMap$OnMapLoadedCallback",x->{
         // The page keeps its opaque offline canvas until the native map loaded.
         web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         ready=true;box.setAlpha(1);
-        web.evaluateJavascript("window.srMapLoaded119?.()",null);
+        if(fusion){paint();}else web.evaluateJavascript("window.srMapLoaded119?.()",null);
       });
       Object options=type("model.PolylineOptions").getConstructor().newInstance();
       call(options,"color",int.class,0xff007bf5);
@@ -203,7 +207,7 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
     int w=web.getWidth(),h=web.getHeight();
     int x=(int)Math.round(frame.getDouble("x")*w), y=(int)Math.round(frame.getDouble("y")*h);
     int a=(int)Math.round(frame.getDouble("w")*w), b=(int)Math.round(frame.getDouble("h")*h);
-    if(x<0||y<0||x+a>w+1||y+b>h+1||a<100||b<96||(!parking&&a>w*.51))throw new IllegalArgumentException();
+    if(x<0||y<0||x+a>w+1||y+b>h+1||a<100||b<96||(!parking&&!fusion&&a>w*.51))throw new IllegalArgumentException();
     int[] pos=new int[2],root=new int[2];
     web.getLocationInWindow(pos);((View)box.getParent()).getLocationInWindow(root);
     FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)box.getLayoutParams();
@@ -231,6 +235,7 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
         call(map,"setMapStyle",style,night?style.getConstructor(String.class).newInstance(json):null);
       }catch(Exception|LinkageError ignored){}
     }
+    if(fusion){paintFusion125();return;}
     // Keep Google's attribution above the dock without leaving empty bands.
     int pad=(int)(web.getHeight()*Math.min(.31,Math.max(0,frame.optDouble("inset",0))));
     if(padding!=pad){
@@ -293,6 +298,38 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
       box.addView(pin,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
     }
   }
+  // Query the real, rendered projection after each camera change. Never read pixels.
+  private Object offset125(double lat,double lon,double bearing,double right,double ahead)throws Exception{
+    double h=Math.toRadians(bearing),c=Math.cos(h),s=Math.sin(h);
+    return point(lat+(ahead*c-right*s)/110900.,lon+(right*c+ahead*s)/(111320.*Math.cos(Math.toRadians(lat))));
+  }
+  private void paintFusion125()throws Exception{
+    if(box.getWidth()<100||box.getHeight()<96||(!ready&&positioned125))return;
+    final double lat=frame.getDouble("lat"),lon=frame.getDouble("lon"),heading=frame.getDouble("bearing");
+    if(!(heading>=0&&heading<=360))throw new IllegalArgumentException();
+    final int key=frame.getInt("epoch125");
+    final long token=++pose125,id=serial;
+    final Object target=offset125(lat,lon,heading,0,8);
+    float zoom=(float)Math.max(19.6,Math.min(21.4,20.8+Math.log(box.getHeight()/web.getResources().getDisplayMetrics().density/440.)/Math.log(2)));
+    Object camera=type("model.CameraPosition").getConstructor(type("model.LatLng"),float.class,float.class,float.class)
+       .newInstance(target,zoom,54f,(float)heading);
+    Object update=type("CameraUpdateFactory").getMethod("newCameraPosition",camera.getClass()).invoke(null,camera);
+    call(map,"moveCamera",type("CameraUpdate"),update);
+    positioned125=true;
+    if(!ready)return;
+    web.postOnAnimation(()->{
+      if(serial!=id||!ready||!fusion||token!=pose125||map==null)return;
+      try{
+        Object p=call(map,"getProjection");
+        JSONArray points=new JSONArray();
+        for(int z:new int[]{0,32})for(int x:new int[]{-8,8}){
+          android.graphics.Point v=(android.graphics.Point)call(p,"toScreenLocation",type("model.LatLng"),offset125(lat,lon,heading,x,z));
+          points.put(v.x/(double)box.getWidth());points.put(v.y/(double)box.getHeight());
+        }
+        web.evaluateJavascript("window.pose125?.("+key+","+points.toString()+")",null);
+      }catch(Exception|LinkageError e){failed();}
+    });
+  }
   private void pick(Object pos)throws Exception{
     if(!ready||!web.isShown())return;
     double lat=pos.getClass().getField("latitude").getDouble(pos),lon=pos.getClass().getField("longitude").getDouble(pos);
@@ -301,10 +338,14 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
     web.evaluateJavascript("srPick116("+lat+","+lon+")",null);
   }
   private void failed(){
+    boolean wasFusion=fusion;
+    int failedEpoch=frame!=null?frame.optInt("epoch125"):-1;
+    if(wasFusion)ready=false;
     close();
-    if(web.isAttachedToWindow())web.evaluateJavascript("srMapFailed116()",null);
+    if(web.isAttachedToWindow())web.evaluateJavascript(wasFusion?"window.fault125?.("+failedEpoch+")":"srMapFailed116()",null);
   }
   private void close(){
+    if(fusion&&ready&&box!=null&&web.isAttachedToWindow())web.evaluateJavascript("window.lost125?.("+frame.optInt("epoch125")+")",null);
     if(ready&&web.isAttachedToWindow())web.evaluateJavascript("document.body.classList.remove('nativeReady120')",null);
     ++serial;web.removeCallbacks(watchdog);
     if(mapView!=null){
@@ -314,7 +355,7 @@ public final class GooglePanel116 implements Application.ActivityLifecycleCallba
     if(gestures!=null&&gestures.getParent() instanceof ViewGroup)((ViewGroup)gestures.getParent()).removeView(gestures);
     gestures=null;ring=null;fixKind=padding=-1;explored=false;
     if(box!=null&&box.getParent() instanceof ViewGroup)((ViewGroup)box.getParent()).removeView(box);
-    box=null;mapView=null;map=null;marker=null;dark=null;centered=-1;line=null;frame=null;running=ready=false;
+    positioned125=false;fusion=false;box=null;mapView=null;map=null;marker=null;dark=null;centered=-1;line=null;frame=null;running=ready=false;
   }
   public void onActivityStarted(Activity a){if(a==host)started=true;}
   public void onActivityResumed(Activity a){if(a==host)resumed=true;}

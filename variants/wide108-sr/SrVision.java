@@ -16,7 +16,8 @@ final class SrVision implements View.OnAttachStateChangeListener {
   private static final String[] HASH={
     "d3761c185daf33897ff3ff5edf28115c5dc829c06c538033accb616d6c67528c",
     "902f0c1f5541d7c41b2528c91038e9ad2188b00eac52e40466148aa06e70344c",
-    "3e341083b4af329b07cf94854487280320857510dffc7c592089b118ef9aca5c"};
+    "3e341083b4af329b07cf94854487280320857510dffc7c592089b118ef9aca5c",
+    "4c7240cfa5312597983ccd675df00ab320535fd20c31c442aa985b05ec4e613b"};
   private final File dir;
   private final Context context;
   private volatile String health="";
@@ -94,7 +95,7 @@ final class SrVision implements View.OnAttachStateChangeListener {
   private void embedded(int id)throws Exception{
     synchronized(downloads){
       dir.mkdirs();
-      for(int i=2;i>0;i--){
+      for(int i:new int[]{3,1}){
         if(!alive(id))return;
         File f=model(i),part=new File(dir,"embedded.part");
         if(f.exists()&&HASH[i].equals(digest(f)))continue;
@@ -188,7 +189,7 @@ final class SrVision implements View.OnAttachStateChangeListener {
   private void captureLoop(){
     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
     Camera116 selector=null;
-    int previous=-1,hash=0,repeats=0;
+    int previous=-1,hash=0,repeats=0,cycle=0; long wideAfter=0;
     try{
       for(;;){
         String addr;int token;boolean visible;
@@ -199,9 +200,12 @@ final class SrVision implements View.OnAttachStateChangeListener {
           token=revision;addr=route;
           if(previous!=token){previous=token;selector=new Camera116(mode);hash=repeats=0;}
         }
-        long start=now(),delay=visible?310:640;
+        long start=now(),delay=visible?310:405;
         Snapshot next=null;
         Camera116.Source source=selector.source();
+        // Only the local observation worker alternates. The manual preview stays locked.
+        boolean useWide=mode<0&&source==Camera116.Source.ROAD&&start>=wideAfter&&++cycle%2==0;
+        if(useWide)source=Camera116.Source.WIDE;
         if(power.isPowerSaveMode()||power.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_SEVERE){
           selector.status="省電或高溫 · 暫停影像";delay=1800;
         }else try{
@@ -229,6 +233,7 @@ final class SrVision implements View.OnAttachStateChangeListener {
           }finally{img.recycle();}
         }catch(IOException|RuntimeException e){
           int code=e instanceof Camera116.Unavailable?((Camera116.Unavailable)e).code:0;
+          if(useWide){wideAfter=now()+30000;Thread.sleep(240);continue;}
           delay=selector.retry(code);hash=repeats=0;
         }
         synchronized(this){
@@ -252,14 +257,14 @@ final class SrVision implements View.OnAttachStateChangeListener {
       extra="";embedded(id);
       if(!alive(id))return;
       stage=1;report(id,"初始化本機模型");
-      try(SrNet net=new SrNet(dir)){
+      try(SrNet net=new SrNet(dir,true);Detector124 detector=new Detector124(model(3))){
         stage=2;health("vision_ready");
         if(!net.segmentation()&&!model(0).exists())new Thread(()->optional(id),"SR-extra").start();
         Bitmap scaled=Bitmap.createBitmap(416,416,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(scaled);
         Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
         int[] square=new int[416*416],box=new int[416*416];
-        int seq=0,consumed=-1;
+        int seq=0,consumed=-1,trackToken=-1;int[] pixels=null;
         while(alive(id)){
           String ip=host;
           if(ip.isEmpty()){report(id,"模型就緒 · 等待 C4");Thread.sleep(500);continue;}
@@ -279,7 +284,13 @@ final class SrVision implements View.OnAttachStateChangeListener {
           int source=snap.source.ordinal();
           boolean rgb=snap.source.rgb;
           Bitmap img=decode(snap.bytes);
+          JSONObject actual;
+          if(token!=trackToken){detector.reset();trackToken=token;}
           try{
+            int width=img.getWidth(),height=img.getHeight();
+            if(pixels==null||pixels.length!=width*height)pixels=new int[width*height];
+            img.getPixels(pixels,0,width,0,0,width,height);
+            actual=detector.infer(pixels,width,height,source,start).put("width124",width).put("height124",height);
             canvas.drawBitmap(img,null,new Rect(0,0,416,416),paint);
             scaled.getPixels(square,0,416,0,0,416,416);
             if(rgb){
@@ -288,13 +299,15 @@ final class SrVision implements View.OnAttachStateChangeListener {
               scaled.getPixels(box,0,416,0,0,416,416);
             }
           }finally{img.recycle();}
-          JSONObject frame=net.run(square,box,rgb).put("seq",++seq).put("src",source);
+          JSONObject frame=net.run(square,box,rgb).put("seq",++seq).put("src",source)
+            .put("width124",actual.getInt("width124")).put("height124",actual.getInt("height124"))
+            .put("engine124","YOLO11s 640×416").put("luma124",actual.getInt("luma124")).put("boxes",actual.getJSONArray("boxes"));
           long ms=now()-start;
           health(ms>=1200?"vision_slow":"vision_stream");
           synchronized(this){
             if(token!=revision||!trusted(ip))continue;
             if(ms>=1200)report(id,"影像逾時 · "+ms+" ms");
-            else emit(id,ip,start,frame.toString(),snap.source.label+" · "+((rgb?"彩色":"灰階")+" · 物件"+(rgb&&net.lstr()?" + LSTR":"")+(net.segmentation()?" + 分割":""))+" · "+ms+" ms");
+            else emit(id,ip,start,frame.toString(),snap.source.label+" · YOLO11s 640×416 · "+((rgb?"彩色":"灰階")+" · 物件"+(rgb&&net.lstr()?" + LSTR":"")+(net.segmentation()?" + 分割":""))+" · "+ms+" ms");
           }
           Thread.sleep(Math.max(power.getCurrentThermalStatus()>=2?1250:620,ms*2)-ms);
         }

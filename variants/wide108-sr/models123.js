@@ -182,7 +182,7 @@ const models123=(()=>{
    if(!(z>=0&&z<150&&Math.abs(x)<24)||!Object.hasOwn(sizes,kind))return;
    const ego=kind==='ego',small=sizes[kind]===1;
    const [cx,cy,k]=project(x,z);
-   const scale=Math.max(small?8:10,k*sizes[kind]);
+   const scale=Math.max(small?8:10,k*sizes[kind])*enhance125.factor(small);
    const tilt=overhead?(small?.65:.96):ego?.34:.12+Math.round(4/(1+z*.14))*.05;
    const yaw=overhead?0:Math.round(Math.max(-.42,Math.min(.42,x/(z+10)))*12)/12;
    const key=[kind,lead,yaw,tilt].join('/');
@@ -193,9 +193,11 @@ const models123=(()=>{
      cache.set(key,sprite)
    }
    const {tex,left,top,up,r}=sprite;
-   const y=ego?cy+Math.max(0,Math.min(scale*1.06,H-38-cy)):cy;
+   const y=ego?cy+Math.max(0,Math.min(scale*1.06,(fusion125.active()?H*.84-16:H-38)-cy)):cy;
+   if(lead&&active124&&isRed124(x,z,clock()))reflect124(ctx,cx,y,scale,active124.phase,true);
    ctx.drawImage(tex,cx-left*scale,y-top*scale,tex.width*scale/r,tex.height*scale/r);
    if(ego){
+     if(active124&&active124.pos>0&&active124.pos<active124.len)reflect124(ctx,cx,y,scale,active124.phase,false);
      // Match the live rear pixel clusters to the projected rear face.
      ctx.save();ctx.translate(cx,y-scale*up*.209);ctx.scale(scale,scale*up);
      perception116.lights(fresh('carState',420));ctx.restore()

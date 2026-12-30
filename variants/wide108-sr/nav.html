@@ -134,6 +134,15 @@ body.park107 #zoom{display:grid}
 #park107 #copied119{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#102a40;color:white;padding:6px 12px;border-radius:12px;width:max-content;max-width:92vw;text-align:center}
 body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-width:97vw;flex-wrap:wrap}
 @media(max-width:570px){#park107 #address107{flex-basis:100%;max-width:100%}}
+#panel104 .updatesGrid124{margin:8px 0 12px;display:grid;gap:6px}
+#panel104 .updatesGrid124>div{display:grid;grid-template-columns:42% auto;align-items:center;gap:11px;padding:7px;background:#142c40;border:1px solid #294155;border-radius:13px}
+#panel104 .updatesGrid124>div:nth-child(2){border-color:#378780;background:#103d42}
+#panel104 .updatesGrid124 button{font-weight:600;background:#24506c;font-size:15px}
+#panel104 .updatesGrid124 #srMap124{background:#13766c}
+#panel104 .updatesGrid124 small{font-size:14px;line-height:1.45;margin:0;color:#c8e0ec}
+#panel104 #srMapNote124{font-size:14px;color:#95f2d5;line-height:1.55;margin:4px 0}
+#panel104 #srMapRestore124{font-size:14px}
+#panel104 #appSummary116{font-weight:700;font-size:19px}
 </style>
 <section id="front116" aria-label="前鏡頭預覽" hidden>
 <div class="picture"><img hidden id="frontImg116" alt="C4 前鏡頭"><span id="camWait116" role="status">連接前鏡頭</span><span id="camCaption116" hidden></span></div>
@@ -179,9 +188,17 @@ body.park107 #park107{z-index:3;width:max-content;justify-content:center;max-wid
 <div id="navTools117" class="bar"><small>短連結會連線 Google，請核對目的地。</small><button id="stop104">結束高德導航</button><button id="link122" hidden>同步目前路線到 C4</button><button id="end108" hidden>結束 Valhalla 導航</button></div>
 <hr>
 <h3 class="section117">設定與維護</h3>
+
+<button id="style124">路徑 · 彩虹</button>
+<small>隧道資料 © OpenStreetMap contributors · ODbL · Geofabrik TW</small>
 <details id="updates116"><summary id="appSummary116">更新圖資與 App</summary>
-<div class="bar"><button id="mapUpdate116">檢查 C4 圖資</button><button id="app116">檢查 App 更新</button></div>
+<div class="updatesGrid124">
+<div><button id="mapUpdate116">檢查 C4 圖資</button><small>離線導航路網與地址</small></div>
+<div><button id="srMap124">檢查 SR 圖資</button><small>道路、車道、隧道、地點與門牌</small></div>
+<div><button id="app116">檢查 App 更新</button><small>程式與功能版本</small></div>
+</div>
 <small id="updateNote116" role="status">停車後操作。路網與門牌可單獨更新，此版本只接收 SR116 系列的更新。</small>
+<div class="bar"><small id="srMapNote124" role="status">道路、車道、隧道、地點與門牌可一起更新</small><button id="srMapRestore124">恢復內建圖資</button></div>
 <hr>
 <label><input type="checkbox" id="autoApp116" checked>自動檢查並通知新版</label>
 <small id="autoNote116">包含 SR 台灣測試版。只有按下更新後才會下載。</small>

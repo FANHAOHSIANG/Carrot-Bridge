@@ -112,7 +112,7 @@ const perception116=(()=>{
    const matches=new Map(),used=new Set(),pairs=[];
    for(const row of objects){
      const [kind,z,x]=row;
-     if(!['car','truck','bus','van'].includes(kind))continue;
+     if(!['car','truck','bus','van','motorcycle','bicycle'].includes(kind))continue;
      const large=kind==='truck'||kind==='bus';
      for(const track of drawn){
        const d=track.dRel,y=-track.yRel;
@@ -132,7 +132,9 @@ const perception116=(()=>{
        // projected contact. Do not add a second car on the same sightline.
        const bumper=track.radar===true&&d<5&&Math.abs(track.vRel)<1.5&&
          Math.abs(y)<.65&&lateral<.38&&sideways<.25&&dz>=0&&dz<3&&z<2*d;
-       if(close||aligned||sameRay||bumper)pairs.push({row,track,score:Math.abs(dz)/depth+lateral+sideways})
+       const bike=kind==='motorcycle'||kind==='bicycle';
+       const bikeMatch=lateral<.52+.012*z&&Math.abs(dz)<1+.18*z;
+       if(bike?bikeMatch:close||aligned||sameRay||bumper)pairs.push({row,track,score:Math.abs(dz)/depth+lateral+sideways})
      }
    }
    for(const a of pairs.sort((a,b)=>a.score-b.score)){
@@ -152,6 +154,8 @@ const perception116=(()=>{
    ctx.save();
    for(const row of queue.sort((a,b)=>b[1]-a[1])){
      const [kind,z,x,track]=row;
+     // Beyond the visible corridor the projection would place a car in the sky.
+     if(z>65&&(fusion125.active()||unified106()&&road106?.end&&z>road106.end))continue;
      const motion=p.bikes?.get(row);
      const label=motion?(motion.velocity>0?'機車 右移':'機車 左移'):labels[kind];
      if(motion){

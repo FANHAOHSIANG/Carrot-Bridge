@@ -47,7 +47,7 @@ public final class Dual122 implements View.OnAttachStateChangeListener {
   }
   private static ViewGroup mapPane(View v)throws Exception{
     if(v.getClass().getName().equals("com.navipilot.obf.WideDirect$Pane")&&
-       Boolean.FALSE.equals(field(v,"shield"))&&v.isAttachedToWindow()&&v.isShown())return (ViewGroup)v;
+       Boolean.FALSE.equals(field(v,"shield"))&&((View)field(v,"texture")).getVisibility()==View.VISIBLE&&v.isAttachedToWindow()&&v.isShown())return (ViewGroup)v;
     if(v instanceof ViewGroup){
       ViewGroup g=(ViewGroup)v;
       for(int i=0;i<g.getChildCount();i++){ViewGroup p=mapPane(g.getChildAt(i));if(p!=null)return p;}

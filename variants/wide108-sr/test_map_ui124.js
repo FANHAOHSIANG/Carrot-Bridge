@@ -1,0 +1,21 @@
+const assert=require('assert/strict'),fs=require('fs'),vm=require('vm');
+const calls=[],nodes={},el=id=>nodes[id]??={hidden:false,disabled:false,open:true};
+let parked=false;
+const native={mapVersion124:()=> '內建圖資',mapRequest124:v=>calls.push(['request',v]),
+ mapRestore124:()=>calls.push(['restore']),mapConfirm124:v=>calls.push(['confirm',v])};
+const ctx={el,stationary116:()=>parked,document:{hidden:false},Places:native};ctx.window=ctx;
+vm.runInNewContext(fs.readFileSync('map_ui124.js','utf8'),ctx);
+const button=el('srMap124'),restore=el('srMapRestore124');
+button.onclick();assert.equal(calls.length,0);
+parked=true;button.onclick();assert.deepEqual(calls.pop(),['request',false]);
+ctx.srMapStatus124('offer','new map');assert.equal(button.textContent,'下載 SR 圖資');
+button.onclick();assert.deepEqual(calls.pop(),['request',true]);
+ctx.srMapStatus124('progress','download');assert(button.disabled);
+parked=false;ctx.srMapStatus124('ready','ready');assert.deepEqual(calls.pop(),['confirm',false]);
+ctx.srMapStatus124('idle','retained');assert(!button.disabled);
+parked=true;button.onclick();ctx.srMapStatus124('ready','ready');assert.deepEqual(calls.pop(),['confirm',true]);
+ctx.srMapStatus124('idle','installed');restore.onclick();assert.equal(restore.textContent,'確認恢復內建圖資');
+restore.onclick();assert.deepEqual(calls.pop(),['restore']);
+ctx.srMapStatus124('idle','restored');
+el('panel104').hidden=true;button.onclick();restore.onclick();assert.deepEqual(calls,[['request',false]]);
+console.log('PASS independent SR map check, explicit download, park recheck, restore, hidden panel');

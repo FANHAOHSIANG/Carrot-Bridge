@@ -1,6 +1,7 @@
 <style>
 /* Only the loaded viewport is transparent. All SR controls stay above the map. */
 .park107.nativeReady120 #screen,.drive116.nativeReady120 #map116{visibility:hidden}
+body.fusionLive125,body.fusionLive125 #screen{background:transparent!important}
 body.nativeReady120{background:transparent!important}
 #source116::after{content:' · SR'}
 .nativeReady120 #source116::after{content:' · Google'}
@@ -245,6 +246,8 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 <div id="vision116">等待辨識</div><div id="signals116" aria-live="off" hidden></div>
 <button id="toast116" aria-label="收起通知" hidden></button>
 <section id="drivePanel116" aria-label="行駛顯示" hidden>
+<div><button id="enhance125">SR 3D 增強</button><button id="fusion125">Google 融合</button><button id="classic125">原版 3D</button></div>
+<small id="state125" role="status">底圖模式</small>
 <div><button id="toggleMap116"></button><button id="mirror116">左右對調</button></div>
 <label for="ratio116">俯瞰圖 <input type="range" min="25" max="50" step="1" id="ratio116"><output id="percent116"></output></label>
 <div><button id="notify116"></button><button id="sense116"></button><button id="depth116"></button><button id="bsmOpt116"></button><button id="done116">完成</button></div>
