@@ -52,8 +52,8 @@ test "${GITHUB_ACTIONS:-}" = true
 test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 31
 bt="$ANDROID_HOME/build-tools/35.0.0"
 lib="$ANDROID_HOME/platforms/android-35/android.jar"
-# SR116 is the previous public build. Also test the separately signed
-# lower-version fixture from external.py without requiring any private APK.
+# Test the published SR116 and a separately signed lower-code fixture.
+# The SR127 fixture uses the SR125 code without uploading a private APK.
 curl -fsSL --retry 4 'https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v116/Carrot-Bridge-wide116-SR-TW.apk' -o /tmp/sr116.apk
 echo '4a0a0da90fd8a1d9205a1c0cd186130cab37f50fc8823870ffa208924811d272  /tmp/sr116.apk' | sha256sum -c -
 for apk in /tmp/sr116.apk upgrade-test.apk; do
@@ -82,6 +82,7 @@ check_upgrade 116
 # Reset just the SR fixture in this disposable VM to test a second starting version.
 adb uninstall "$pkg"
 prior=$((code-26122700-1))
+if ((code == 26122827)); then prior=125; fi
 mark_install "$prior" upgrade-test.apk
 
 # Compile an isolated dialog host from the production updater and test sources.
