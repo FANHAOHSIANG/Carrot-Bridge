@@ -2,7 +2,7 @@ name: SR Taiwan map data only
 on:
   push:
     branches: [test/sr-navigation-display]
-    paths: [variants/wide108-sr/map_source124.json]
+    paths: [variants/wide108-sr/map_source124.json, variants/wide108-sr/map_fetch124.py, .github/workflows/sr-map-data.yml]
   workflow_dispatch:
 permissions:
   contents: read

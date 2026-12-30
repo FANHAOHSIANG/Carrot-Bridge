@@ -9,7 +9,7 @@ import zstandard
 
 def fetch(url,path,expected):
     if not re.fullmatch('[a-f0-9]{64}',expected):raise ValueError('digest')
-    subprocess.run(['curl','--fail','--location','--silent','--show-error','--retry','3','--max-time','600',url,'-o',str(path)],check=True)
+    subprocess.run(['curl','-4','--fail','--location','--silent','--show-error','--retry','7','--retry-all-errors','--connect-timeout','20','--max-time','600',url,'-o',str(path)],check=True)
     if sha(path)!=expected:raise ValueError('source changed: '+path.name)
 
 def main(source,root):
