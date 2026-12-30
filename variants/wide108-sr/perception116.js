@@ -155,7 +155,7 @@ const perception116=(()=>{
    for(const row of queue.sort((a,b)=>b[1]-a[1])){
      const [kind,z,x,track]=row;
      // Beyond the visible corridor the projection would place a car in the sky.
-     if(z>65&&(fusion125.active()||unified106()&&road106?.end&&z>road106.end))continue;
+     if((fusion125.active()&&z>80)||(z>65&&unified106()&&road106?.end&&z>road106.end))continue;
      const motion=p.bikes?.get(row);
      const label=motion?(motion.velocity>0?'機車 右移':'機車 左移'):labels[kind];
      if(motion){

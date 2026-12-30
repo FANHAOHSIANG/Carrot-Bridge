@@ -193,7 +193,7 @@ const models123=(()=>{
      cache.set(key,sprite)
    }
    const {tex,left,top,up,r}=sprite;
-   const y=ego?cy+Math.max(0,Math.min(scale*1.06,(fusion125.active()?H*.84-16:H-38)-cy)):cy;
+   const y=ego?cy+Math.max(0,Math.min(scale*1.06,(H-38)-cy)):cy;
    if(lead&&active124&&isRed124(x,z,clock()))reflect124(ctx,cx,y,scale,active124.phase,true);
    ctx.drawImage(tex,cx-left*scale,y-top*scale,tex.width*scale/r,tex.height*scale/r);
    if(ego){

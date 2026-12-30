@@ -239,6 +239,15 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 <p id="importHelp116">內嵌地圖沿用 SR 路線。雙導航請先在投屏頁選 Google 地圖，再拖曳中線調整比例。未連投屏會請 Android 分割畫面，部分車機只會切換 App。右側找到地點後選「分享 → SR 雙導航」。首次分享有明確座標時，依搜尋頁的「分享後」選項倒數開始。</p>
 <button id="closePicker116">關閉</button>
 </section></div>
+<style>
+.drive116.fusionLive125{--badgeTop:max(22vh,66px)}
+.drive116.split116.perspective126 #title{background:#075f61;color:white;border:1px solid #358785;box-shadow:0 3px 12px #091d2933}
+.drive116.split116.perspective126 #road,.drive116.split116.perspective126 #next{color:#fff}
+.drive116.split116.perspective126 #next{opacity:.97}
+.drive116.split116 #navControls116{max-width:calc(var(--birdW) - 2 * var(--side))}
+.drive116.split116 #navControls116 button{min-width:34px;text-overflow:ellipsis}
+#drivePanel116 #viewState126{margin-top:-4px;color:#b7e7df}
+</style>
 <canvas id="map116" aria-label="車頭朝上路線圖"></canvas>
 <button id="birdFind121" aria-label="在俯瞰圖搜尋 SR 目的地"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg>搜尋</button>
 <div id="divider116" role="slider" aria-label="俯瞰圖寬度" aria-valuemin="25" aria-valuemax="50" tabindex="0"><span>Ⅱ</span></div>
@@ -246,10 +255,12 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 <div id="vision116">等待辨識</div><div id="signals116" aria-live="off" hidden></div>
 <button id="toast116" aria-label="收起通知" hidden></button>
 <section id="drivePanel116" aria-label="行駛顯示" hidden>
-<div><button id="enhance125">SR 3D 增強</button><button id="fusion125">Google 融合</button><button id="classic125">原版 3D</button></div>
+<div><button id="enhance125">SR 3D 增強</button><button id="fusion125">Google 融合增強</button><button id="classic125">原版 3D</button></div>
 <small id="state125" role="status">底圖模式</small>
 <div><button id="toggleMap116"></button><button id="mirror116">左右對調</button></div>
-<label for="ratio116">俯瞰圖 <input type="range" min="25" max="50" step="1" id="ratio116"><output id="percent116"></output></label>
+<div><button id="satellite126">衛星斜俯視</button><button id="flat126">平面俯視</button></div>
+<small id="viewState126" aria-live="polite"></small>
+<label for="ratio116">導航圖 <input type="range" min="25" max="50" step="1" id="ratio116"><output id="percent116"></output></label>
 <div><button id="notify116"></button><button id="sense116"></button><button id="depth116"></button><button id="bsmOpt116"></button><button id="done116">完成</button></div>
 <div><button id="cameraOpt116"></button><button id="voiceOpt116"></button></div>
 <small id="cameraState116"></small>

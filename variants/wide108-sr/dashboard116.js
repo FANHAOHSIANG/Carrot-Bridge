@@ -18,7 +18,16 @@ const dashboard116=(()=>{
  const prefs=()=>{write113();shape='';nextMap=nextStatus=atMap=0};
  const mirror=()=>srPrefs.mirror116===true;
  let dual=false;
- const showMap=()=>!dual&&!fusion125.full()&&srPrefs.map116!==false;
+ const showMap=()=>!dual&&srPrefs.map116!==false;
+ const perspective=()=>srPrefs.perspective126!==false;
+ function angle126(tilted){
+   srPrefs.perspective126=tilted;
+   srPrefs.map116=true;whole=false;
+   if(tilted&&available())srPrefs.googleMap116=true;
+   hideNative();prefs();controls()
+ }
+ el('satellite126').onclick=()=>angle126(true);
+ el('flat126').onclick=()=>angle126(false);
  window.srDual122=(cast,multi)=>{
    dual=!!(cast||multi);window.dualVisible122=dual;
    if(!dual)sr108.cancel122();
@@ -29,12 +38,15 @@ const dashboard116=(()=>{
  };
  const enabled=k=>srPrefs[k]!==false;
  function controls(){
-   for(const [id,k,label] of [['toggleMap116','map116','俯瞰圖'],['notify116','notice116','通知'],
+   for(const [id,k,label] of [['toggleMap116','map116','導航圖'],['notify116','notice116','通知'],
                     ['sense116','vision116','自動辨識'],['depth116','depth116','空間取樣'],['bsmOpt116','bsm116','盲點光']]){
      const on=k==='map116'?showMap():enabled(k);
      el(id).setAttribute('aria-pressed',String(on));
      text(id,label+'　'+(on?'開':'關'))
    }
+   el('satellite126').setAttribute('aria-pressed',String(perspective()));
+   el('flat126').setAttribute('aria-pressed',String(!perspective()));
+   text('viewState126',dual?'外部 Google Maps 的視角由該 App 控制。':!perspective()?'平面俯視 · 車頭朝上':srPrefs.googleMap116&&available()?'Google 衛星與路名 · 車頭朝上':'離線斜俯視 · '+(available()?'點衛星斜俯視切換底圖':'在圖源設定 Google 金鑰即可使用衛星影像'));
    const audio=srPrefs.voice116===true;
    text('cameraOpt116','測速提醒　'+(enabled('camAlert116')?'開':'關'));
    text('voiceOpt116','語音補播　'+(audio?'開':'關'));
@@ -53,9 +65,7 @@ const dashboard116=(()=>{
  }
  for(const [id,key] of [['toggleMap116','map116'],['notify116','notice116'],['sense116','vision116'],['depth116','depth116'],['bsmOpt116','bsm116']]){
    el(id).onclick=()=>{
-     if(key==='map116'&&fusion125.full()){
-       fusion125.choose(false);srPrefs.map116=true
-     }else srPrefs[key]=!enabled(key);
+     srPrefs[key]=!enabled(key);
      if(key==='vision116'||key==='depth116')perception116.clear();
      if(key==='map116')whole=false;
      if(!enabled('notice116')){el('toast116').hidden=true;el('watch106').hidden=true;expires=0}
@@ -70,7 +80,7 @@ const dashboard116=(()=>{
  document.addEventListener('keydown',e=>{if(e.key==='Escape')tray(false)});
  const picker=el('picker116');
  let nativeOn=false,nativeNext=0;
- const available=()=>!!window.GooglePanel116?.available?.();
+ const available=()=>{try{return !!window.GooglePanel116?.available?.()}catch(_){return false}};
  function hideNative(){
    if(nativeOn)window.GooglePanel116?.hide();
    body.classList.remove('native116');nativeOn=false;nativeNext=0;body.classList.remove('nativeReady120');
@@ -139,8 +149,8 @@ const dashboard116=(()=>{
    el('query104').focus();el('query104').select()
  };
  el('source116').onclick=()=>chooseSource();
- el('embedded116').onclick=()=>{if(available()){fusion125.choose(false);provider(true)}};
- el('localMap116').onclick=()=>{fusion125.choose(false);provider(false)};
+ el('embedded116').onclick=()=>{if(available()){srPrefs.map116=true;provider(true)}};
+ el('localMap116').onclick=()=>{srPrefs.map116=true;provider(false)};
  el('closePicker116').onclick=()=>picker.hidden=true;
  picker.onclick=e=>{if(e.target===picker)picker.hidden=true};
  for(const [key,id] of [['openGoogle116','google116'],['import116','paste116']]){
@@ -185,12 +195,13 @@ const dashboard116=(()=>{
    const b=bird.getBoundingClientRect();
    if(b.width<176)return hideNative();
    const line=[],mx=111320*Math.cos(pos.lat*rad);
+   const tilted=perspective(),speed=Number.isFinite(pos.speed)?Math.max(0,Math.min(50,pos.speed)):0;
    for(const [x,z] of path){
      if(line.length>=100||Math.hypot(x,z)>1800)break;
      line.push([pos.lat+(z*c-x*s)/110900,pos.lon+(x*c+z*s)/mx])
    }
    sendNative119({x:b.left/innerWidth,y:0,w:b.width/innerWidth,h:1,
-     lat:pos.lat,lon:pos.lon,bearing:course,path:line})
+     lat:pos.lat,lon:pos.lon,bearing:course,path:line,tilted126:tilted,speed126:speed,held126:!!view.r?.held})
  }
  el('hide116').onclick=()=>el('toggleMap116').click();
  el('fit116').onclick=()=>{
@@ -239,12 +250,13 @@ const dashboard116=(()=>{
    }
    const park=showPark107(),drive=!demo&&!park;
    split=drive&&showMap()&&innerWidth>=820&&innerHeight>=310?Math.round(innerWidth*ratio()/100):0;
+   body.classList.toggle('perspective126',!!split&&perspective()&&!whole);
    const width=innerWidth-split;
    const k=[width,innerHeight,split,drive,mirror(),light].join('/');
    if(k!==shape){
      shape=k;nextMap=nextStatus=0;
      hideNative();
-     if(!park&&!split)picker.hidden=true;
+     if(!park&&!split&&innerWidth<820)picker.hidden=true;
      const dock=el('navControls116'),parent=park?el('park107'):body;
      if(dock.parentElement!==parent)parent.appendChild(dock);
      body.classList.toggle('drive116',drive);
@@ -370,7 +382,16 @@ const dashboard116=(()=>{
      k=Math.min((w-90)/Math.max(60,r-l),(base-top)/Math.max(60,t-b));
      u=w/2-(l+r)*k/2;v=(top+base)/2+(b+t)*k/2
    }
-   const screen=([x,y])=>[u+x*k,v-y*k],coords=p=>screen(metres(p));
+   const tilted=perspective()&&!full;
+   if(tilted){
+     v=Math.min(h*.77,h-95);
+     k=Math.min(w/185,h/246)/(1+Math.min(45,Math.max(0,pos.speed||0))*.019)
+   }
+   const screen=([x,y])=>{
+     if(!tilted)return [u+x*k,v-y*k];
+     const d=Math.max(.18,1+y*k/(.99*h));
+     return [u+x*k/d,v-y*k*.81/d]
+   },coords=p=>screen(metres(p));
    const line=(q,col,width)=>{m.strokeStyle=col;m.lineWidth=width;m.stroke(q)};
    const circle=(x,y,size,col)=>{m.beginPath();m.arc(x,y,size,0,Math.PI*2);m.fillStyle=col;m.fill()};
    m.lineJoin='round';m.lineCap='round';
@@ -412,7 +433,9 @@ const dashboard116=(()=>{
    if(path.length>1){
      const q=new Path2D();
      for(const p of path)q.lineTo(...screen(p));
-     line(q,'#085ab8',full?7:10);line(q,view.r?.held?'#82adcb':'#3ccaff',full?4:6);
+     line(q,tilted?'#211453':'#085ab8',full?7:tilted?12:10);
+     if(tilted)line(q,'#bab8ff',9);
+     line(q,view.r?.held?'#82adcb':tilted?'#5934ec':'#3ccaff',full?4:6);
      if(active){
        const [x,y]=screen(path.at(-1));circle(x,y,9,'white');circle(x,y,6,'#ed4760')
      }
@@ -447,11 +470,20 @@ const dashboard116=(()=>{
      m.strokeText(p.name,0,0);m.fillText(p.name,0,0);m.restore()
    }
    circle(u,v,Math.max(23,Math.min(55,pos.accuracy*k)),'#4dbeff33');
+   if(tilted){
+     m.save();m.translate(u,v);m.shadowColor='#08162ccc';m.shadowBlur=5;m.shadowOffsetY=3;
+     m.beginPath();m.roundRect(-11,-21,22,41,6);m.fillStyle='#f5fcff';m.fill();
+     m.shadowBlur=0;m.shadowOffsetY=0;m.lineWidth=1.5;m.strokeStyle='#5a6c7c';m.stroke();
+     m.fillStyle='#153a55';m.beginPath();m.roundRect(-9,-13,18,24,3);m.fill();
+     m.fillStyle='white';m.fillRect(-7,-5,14,11);
+     m.fillStyle='#de3043';m.fillRect(-10,14,6,3);m.fillRect(4,14,6,3);m.restore()
+   }else{
    circle(u,v,16,'#fff');circle(u,v,13.5,'#087bea');
    {m.save();m.translate(u,v);m.beginPath();m.moveTo(0,-10);m.lineTo(8,8);m.lineTo(0,4);m.lineTo(-8,8);m.closePath();m.fillStyle='white';m.fill();m.restore()}
+   }
    const scale=[5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000].find(x=>x*k>=42);
    m.fillStyle=color('#3c5060','#deefff');
-   if(scale&&scale*k<w*.42){
+   if(!tilted&&scale&&scale*k<w*.42){
      const start=mirror()?w-17-scale*k:17;
      m.fillRect(start,h-52,scale*k,2);m.textAlign=mirror()?'right':'left';
      m.fillText(scale>=1000?scale/1000+' km':scale+' m',mirror()?w-17:start,h-65)

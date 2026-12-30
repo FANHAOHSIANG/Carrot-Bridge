@@ -58,10 +58,24 @@ function createTunnel124(db){
      if(best&&(!alt||alt.score-best.score>1.8)&&(!lock||lock.road===best.road&&lock.dir===best.dir&&abs(lock.pos-best.pos)<34)){
        if(lock)lock.pos+=(best.pos-lock.pos)*.42;
        else lock=best;
+       // A display-only hold through GNSS loss requires several independent
+       // in-tunnel observations. A single approach estimate still times out.
+       if(best.pos>=0&&best.pos<best.road.len&&fix.ts>fixAt&&fix.accuracy<=6)
+         lock.inside=(lock.inside||0)+1;
+       if(fix.ts>fixAt&&fix.accuracy<=6){
+         lock.matches=(lock.matches||0)+1; lock.bearing=fix.heading
+       }
        lastGood=fixAt=fix.ts
-     }else if(lock&&now-lastGood>1900)lock=null
+     }else if(lock&&now-lastGood>1900){
+       // Allow a short map offset at the portal only after repeated matches
+       // on this approach, without a competing link or a change of heading.
+       const portalGap=!best&&lock.matches>=5&&lock.pos>=-46&&lock.pos<=34&&
+         abs(((fix.heading-lock.bearing+540)%360)-180)<18&&speed>2&&now-lastGood<=4800;
+       if(!portalGap)lock=null
+     }
    }
-   if(lock&&(now-fixAt>10000||lock.pos>lock.road.len+23))lock=null;
+   const ttl=lock?.inside>=2&&lock.matches>=5?18000:10000;
+   if(lock&&(now-fixAt>ttl||lock.pos>lock.road.len+23))lock=null;
    if(!lock)return null;
    const pos=lock.pos,end=lock.road.len-pos;
    const blink=Number(!!car.rightBlinker)-Number(!!car.leftBlinker);

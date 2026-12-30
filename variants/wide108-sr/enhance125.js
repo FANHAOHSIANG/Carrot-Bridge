@@ -7,7 +7,7 @@ const enhance125=(()=>{
  window.receive125=(n,x)=>{if(n===serial&&Array.isArray(x))items=x.slice(0,540)};
  function start(now,pred){
    const car=fresh('carState',650);
-   const ok=fusion125.enhanced()&&!paused&&!demo&&!overhead&&unified106()&&srPrefs.lanes113===true&&
+   const ok=fusion125.usesSR()&&!paused&&!demo&&!overhead&&unified106()&&srPrefs.lanes113===true&&
      !document.hidden&&!position107&&car?.gearShifter==='drive'&&!(active124?.mix>.01);
    if(!ok){if(enabled)reset();return}
    if(now-prev>1500||now<prev)reset();
@@ -106,6 +106,7 @@ const enhance125=(()=>{
    ctx.save();srCamera=camera;
    try{
     function tag(t,u,v,c){
+     if(fusion125.active()&&v<H*.405)return;
      if(!t||used.has(t)||pos.length>=3||v<.145*H||v>.7*H||u< -50||u>W+50)return;
      const size=limit(W*.022,13,18);
      ctx.font='600 '+size+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
