@@ -271,7 +271,8 @@ if ! adb shell pidof "$pkg" || adb logcat -b crash -d | grep -F "Process: $pkg,"
   adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
   adb shell dumpsys activity exit-info "$pkg" | head -60 || true
   adb logcat -d -v brief | grep -E 'com.jixiexiaoge|ActivityTaskManager|AndroidRuntime|FATAL EXCEPTION' | tail -90 || true
-  adb logcat -b crash -d | tail -60
+  # Preserve the exception and first application frames even on long UI stacks.
+  adb logcat -b crash -d | sed -n '1,200p'
   exit 1
 fi
 check_old
