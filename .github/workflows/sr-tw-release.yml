@@ -86,7 +86,10 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           test "$(cat SIGNER.sha256)" = 'f98ebf831b2e746d4ca20d911abcca85228f5c11116c394145c7e87b7c97e7cb'
           test "$(gh api repos/$GH_REPO/commits/$GITHUB_REF_NAME --jq .sha)" = "$GITHUB_SHA"
-          gh release download "carrot-bridge-sr-tw-v$((v-1))" -p SIGNER.sha256 -D previous
+          previous_version=$((v-1))
+          # SR124 shipped as map data only. SR123 is the previous signed APK.
+          if ((v==125)); then previous_version=123; fi
+          gh release download "carrot-bridge-sr-tw-v$previous_version" -p SIGNER.sha256 -D previous
           title="Carrot Bridge SR $v · 固定簽章更新版"
           if ((v==116)); then
             test "$(cat previous/SIGNER.sha256)" = '185631bbd55754c7448c5bb748d4a4ba0d1170cc556ff3d7b0e730696638e929'
