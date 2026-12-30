@@ -31,6 +31,17 @@ public final class DualTest extends Activity {
       check(n>0,"no window");web.postDelayed(()->start(n-1),100);return;
     }
     check(Dual122.url(true,0,0).isEmpty()&&Dual122.url(true,24,Double.NaN).isEmpty(),"invalid coordinate");
+    // A clock and a live map use the same pane. Only a visible projection
+    // can be moved into the SR dialog. Never launch an external app here.
+    try {
+      java.lang.reflect.Method select=Dual122.class.getDeclaredMethod("mapPane",View.class);
+      select.setAccessible(true);
+      pane.texture.setVisibility(View.INVISIBLE);
+      check(select.invoke(null,pane)==null,"clock pane selected");
+      pane.texture.setVisibility(View.VISIBLE);
+      check(select.invoke(null,pane)==pane,"visible projection missing");
+      Log.i("SrDualTest","PASS clock ignored and visible map selected");
+    } catch (ReflectiveOperationException e) {throw new AssertionError(e);}
     initial=web.getWidth();dual.open(false,0,0);web.postDelayed(this::opened,450);
   }
   private void opened(){
@@ -104,6 +115,11 @@ final class WideDirect {
     final Object session=new Object();
     final FrameLayout body;
     final View handle;
-    Pane(Activity a){super(a);body=new FrameLayout(a);handle=new View(a);body.addView(handle);addView(body);}
+    final TextureView texture;
+    Pane(Activity a){
+      super(a);
+      body=new FrameLayout(a);texture=new TextureView(a);handle=new View(a);
+      body.addView(texture);body.addView(handle);addView(body);
+    }
   }
 }
