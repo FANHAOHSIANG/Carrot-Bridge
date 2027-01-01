@@ -1,0 +1,49 @@
+name: Correct SR139 public release notes once
+on:
+  push:
+    branches: [release/sr-tw]
+    paths: ['.github/workflows/sr139-notes-once.yml']
+permissions:
+  contents: write
+jobs:
+  notes:
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == '998e69bb44c4d0933ceffe09c35cf68578b1ef8f'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Update only the SR139 description and verify all five assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, json, subprocess
+
+          endpoint = "repos/FANHAOHSIANG/Carrot-Bridge/releases/506623642"
+          def read_release():
+              return json.loads(subprocess.check_output(["gh", "api", endpoint]))
+
+          def digest(s):
+              return hashlib.sha256(s.encode()).hexdigest()
+
+          def metadata(r):
+              return (r["id"], r["name"], r["target_commitish"], r["tag_name"], r["prerelease"], r["draft"],
+                      sorted((a["id"], a["name"], a["size"], a["digest"]) for a in r["assets"]))
+
+          r = read_release()
+          if (r["tag_name"] != "carrot-bridge-sr-tw-v139" or r["id"] != 506623642
+                  or r["target_commitish"] != "998e69bb44c4d0933ceffe09c35cf68578b1ef8f"
+                  or r["draft"] or not r["prerelease"] or len(r["assets"]) != 5):
+              raise SystemExit("Unexpected release")
+          if digest(r["body"]) != "ff9fa483023829fe2d14f3489a3aa22423e5ef06cf31561bb12fb1e04bec8002":
+              raise SystemExit("Release notes changed")
+          body = r["body"].replace("開啟 SR 就能用台灣離線地圖搜尋地點、規劃路線。**沒有內嵌 Google 地圖，也沒有 API 金鑰輸入欄位。** 若要從 Google 地圖選點，可用「另開」切換到手機上的地圖 App，複製地點連結或座標後，回到 SR 點「貼上地點」並核對終點。",
+                                   "**SR 離線導航與車況同步需要搭配 C4。** 請在 C4 上使用 [1221 HUD](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/c4-hud-upstream-candidate-20261221) 或 [長期 test](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/carrot-wip-upstream-20261104)，擇一即可。\n\nSR 可在手機或車機上顯示台灣離線地圖、搜尋地點。若要從 Google 地圖選點，可用「另開」切換到手機上的地圖 App，複製地點連結或座標後，回到 SR 點「貼上地點」並核對終點。", 1)
+          body = body.replace("- OBD 讀值需要", "- 首次使用離線導航前，請讓手機或車機與 C4 連上同一個區域網路，在 SR 點「授權導航」，再到 C4 確認配對。依提示將台灣離線圖資下載到 C4，才能規劃路線。\n- OBD 讀值需要", 1)
+          if digest(body) != "eaf0a7e6df8f4dd26fa7908761f7af1d06889f6fadd74cb59f032cfc0355f90b":
+              raise SystemExit("Unexpected edit")
+          subprocess.run(["gh", "api", "--method", "PATCH", endpoint, "--input", "-", "--silent"],
+                         input=json.dumps({"body": body}).encode(), check=True)
+          after = read_release()
+          if after["body"] != body or metadata(after) != metadata(r):
+              raise SystemExit("Verification failed")
+          print("Verified SR139 text, release identity and five unchanged assets")
