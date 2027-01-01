@@ -4,6 +4,10 @@
 
 **SR 離線導航與車況同步需要搭配 C4。** 建議使用 [1221 HUD](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/c4-hud-upstream-candidate-20261221) 搭配分支。已在使用 [長期 test](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/carrot-wip-upstream-20261104) 的使用者可繼續使用原分支。
 
+**在 comma 4 安裝 1221 HUD**　停妥後，首次安裝可在「自訂軟體」網址欄輸入 `FANHAOHSIANG/1221`。若裝置需要完整網址，請輸入 `https://installer.comma.ai/FANHAOHSIANG/1221`。
+
+安裝期間請保持供電與 Wi-Fi 連線。[安裝入口](https://github.com/FANHAOHSIANG/openpilot/tree/1221) 會下載 1221 HUD，完成後請核對分支名稱為 `test/c4-hud-upstream-candidate-20261221`。已在此分支的 C4 可直接更新。SR139 是 Android 正式版，1221 HUD 仍是 C4 測試分支。
+
 SR 可在手機或車機上顯示台灣離線地圖、搜尋地點。介面提供深淺配色、3D 車道與 C4／OBD 連線燈號，也可另開外部地圖 App。
 
 <img width="49%" src="docs/sr139/navigation.jpg" alt="深色 3D 導航">
