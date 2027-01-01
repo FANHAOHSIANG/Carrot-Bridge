@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   verify:
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == 'dec46f2f31483c037fbe5003572b9d0fa13d4750'
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == 'f3c92791f1632510333ed741de15ae8c3e810f78'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions: {}
@@ -14,7 +14,10 @@ jobs:
       - name: Inspect the comma installer without executing it
         run: |
           set -euo pipefail
-          curl -A 'AGNOSSetup-20.8' -H 'X-openpilot-device-type: mici' --proto '=https' --proto-redir '=https' -fLsS --retry 3 --max-time 90 -w '%{response_code} %{size_download}\n' https://installer.comma.ai/FANHAOHSIANG/1221 -o installer
+          publicurl='https://installer.comma.ai/FANHAOHSIANG/1221'
+          curl --proto '=https' --proto-redir '=https' -LsS --max-time 60 "$publicurl" -o browser
+          python3 -c "import pathlib; b = pathlib.Path('browser').read_bytes(); print('Browser response', repr(b[:160]))"
+          curl -A 'AGNOSSetup-20.8' -H 'X-openpilot-device-type: mici' --proto '=https' --proto-redir '=https' -LsS --retry 3 --max-time 90 -w '%{response_code} %{size_download}\n' https://installer.comma.ai/FANHAOHSIANG/1221 -o installer
           file installer
           python3 - <<'PY'
           import re, pathlib
@@ -29,6 +32,7 @@ jobs:
           print("Verified arm64 installer", match.group().decode(), "branch 1221")
           PY
       - name: Test a clean first install with the real public branches, stopping before vehicle software launch
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           git clone --quiet --depth 1 --recurse-submodules -b 1221 https://github.com/FANHAOHSIANG/openpilot.git checkout
@@ -50,7 +54,7 @@ jobs:
           echo "Verified unmodified HUD, tracking $branch at $(git rev-parse HEAD)"
   publish:
     needs: verify
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == 'dec46f2f31483c037fbe5003572b9d0fa13d4750'
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == 'f3c92791f1632510333ed741de15ae8c3e810f78'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     permissions:
