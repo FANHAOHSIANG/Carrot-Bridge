@@ -212,6 +212,12 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 #picker116 section{background:#10253a;color:#f2f7fa;border:1px solid #415e72;border-radius:20px;padding:16px;width:min(460px,85vw);max-height:82vh;overflow:auto;box-shadow:0 8px 40px #0005}
 #picker116 section{overscroll-behavior:contain;touch-action:pan-y}
 @media(max-height:420px){#picker116 #importHelp116{display:none}}
+#mapTheme139{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#picker116 #mapTheme139 button{padding:7px 1px;font-size:14px}
+#picker116 #mapTheme139 [aria-pressed=true]{background:#287c86;border-color:#72dfd9}
+#picker116 #lampHint139{font-size:13px}
+#speedBox #endNavigation139{display:block;color:white;background:#ad3545;margin:6px auto 0;border:0;border-radius:11px;padding:7px 8px;font:600 14px system-ui;pointer-events:auto;min-height:40px;width:100%}
+#speedBox #endNavigation139[hidden]{display:none}
 #picker116 h3{margin:2px 0 13px;font-size:19px}
 #picker116 button{padding:12px;border-radius:11px;border:1px solid #345068;background:#1d394e;color:white;font:600 15px system-ui;min-height:44px}
 #picker116 div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -221,7 +227,10 @@ body.drive116,body.park107{--side:14px;--bottom:43px;--driveW:100vw;--birdW:0px;
 </style>
 <div id="picker116" role="dialog" aria-label="地圖與目的地" hidden><section>
 <h3 id="localMap116">SR 離線地圖</h3>
-<p id="roadNote119" role="status">TDX · 等待 C4 回報</p>
+<nav id="mapTheme139" aria-label="地圖配色">
+<button data-mode="auto">跟隨 HUD</button><button data-mode="day">淺色</button><button data-mode="night">深色</button><button data-mode="lamps">跟隨大燈</button>
+</nav><p id="lampHint139" hidden></p>
+<p id="roadNote119" role="status">路況 · 等待 C4 回報</p>
 <div><button id="openGoogle116">另開 Google 地圖 ↗</button><button id="import116">貼上地點</button></div>
 <p id="importHelp116">「另開」會切換到 Google 地圖 App。複製地點連結或座標後，回到 SR 點「貼上地點」，核對終點再選路。</p>
 <button id="closePicker116">關閉</button>

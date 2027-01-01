@@ -1,4 +1,4 @@
-"""Produce aligned, unsigned APKs only. Signing runs separately."""
+"""Produce one aligned unsigned public APK. Signing runs separately."""
 from version import VERSION, CODE, PACKAGE, CERT
 import re, os, hashlib, subprocess, struct
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -52,6 +52,8 @@ from shield_hooks116 import patch as patch_shield116
 patch_shield116(primary, '/tmp/dex')
 from clock125 import patch as clock125
 clock125(primary)
+from public139 import public_primary, public_manifest, verify_public
+public_primary(primary,alt)
 html=Path('/tmp/new.html').read_text()
 assert 'srMotion' in html and 'sceneMode125' in html and len(html.encode('utf-8'))<550000
 with TemporaryDirectory() as tmp:
@@ -62,6 +64,7 @@ with TemporaryDirectory() as tmp:
     run(bt/'d8','--min-api','31','--lib',lib,'--output',dex,'/tmp/classes.jar',*classes.rglob('*.class'))
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble',primary,w/'bridge.dex')
     run('java','-cp','/tmp/apktool.jar','../wide69/Dalvik.java','assemble','/tmp/dex',w/'sr.dex')
+    run('java','-Xmx3g','-cp','/tmp/apktool.jar','PublicDex139.java',base,w)
     with ZipFile(base) as z,ZipFile(w/'new.apk','w') as new:
         m=z.read('AndroidManifest.xml')
         def replace(x,y):
@@ -77,16 +80,18 @@ with TemporaryDirectory() as tmp:
         from manifest116 import with_install_permission, with_update_job, with_guidance, with_share122
         m=with_share122(with_guidance(with_update_job(with_install_permission(m))))
         assert 'com.google.android.geo.API_KEY'.encode('utf-16le') not in m
-        # Keep the original shared NOO settings and its encrypted private storage.
-        noo=z.read('classes5.dex')
-        for symbol in (b'Lcom/navipilot/google/GoogleKeySettings;',b'google-key-v1.bin',
-                       b'Lcom/navipilot/google/GoogleKeyGate$Result;',b'RESTART_REQUIRED'):
-            assert symbol in noo
+        m=public_manifest(m)
         def rename(data):
             for enc in ['utf-16le','utf-8']:
                 data=data.replace('CarrotSR103.0'.encode(enc),f'CarrotSR{VERSION}.0'.encode(enc)).replace(pkg.encode(enc),alt.encode(enc))
             return data
         changes={'AndroidManifest.xml':rename(m),'resources.arsc':rename(z.read('resources.arsc')),'assets/sr103.html':html.encode(),'classes9.dex':(w/'sr.dex').read_bytes(),'classes.dex':(w/'bridge.dex').read_bytes()}
+        # Replace the retired SDK dex with the SR classes. Keep dex numbers
+        # contiguous so that Android and extraction tools can find all classes.
+        add='classes7.dex'
+        changes[add]=(dex/'classes.dex').read_bytes()
+        for name in ('classes2.dex','classes5.dex'):
+            changes[name]=(w/name).read_bytes()
         with ZipFile('/tmp/counts.zip') as extra:
             assert len(extra.namelist())>100
             for name in extra.namelist():
@@ -95,12 +100,9 @@ with TemporaryDirectory() as tmp:
             print('Enhanced tiles:',len(extra.namelist()))
         for entry in z.infolist():
             name=entry.filename
+            if name.endswith('/libgmm-jni.so'):continue
             if re.fullmatch(r'META-INF/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC))',name,re.I):continue
             new.writestr(entry,changes[name] if name in changes else z.read(entry))
-        index=len([k for k in z.namelist() if re.fullmatch('classes[0-9]*.dex',k)])+1
-        add=f'classes{index}.dex'
-        assert add not in z.namelist()
-        new.writestr(add,(dex/'classes.dex').read_bytes())
         with ZipFile('/tmp/ort.aar') as ort:
             for n in ort.namelist():
                 if n.startswith('jni/') and n.endswith('.so'):
@@ -122,22 +124,13 @@ with TemporaryDirectory() as tmp:
         new.writestr('assets/tw104.db',Path('/tmp/tw.db').read_bytes(),compress_type=ZIP_DEFLATED)
         new.write('local124/scenery125.pack','assets/scenery125.pack',compress_type=0)
     run(bt/'zipalign','-P','16','-f','4',w/'new.apk',apk)
-    # Same application, lower version code for a real install -r upgrade check.
-    old=struct.pack('<I',CODE)
-    assert changes['AndroidManifest.xml'].count(old)==1
-    with ZipFile(w/'new.apk') as src, ZipFile(w/'prior.apk','w') as dst:
-        for item in src.infolist():
-            data=src.read(item)
-            if item.filename=='AndroidManifest.xml':
-                data=data.replace(old,struct.pack('<I',CODE-(2 if VERSION == 127 else 1)))
-            dst.writestr(item,data)
-    run(bt/'zipalign','-P','16','-f','4',w/'prior.apk',out/'prior.apk')
     run(bt/'zipalign','-P','16','-c','4',apk)
     info=output(bt/'aapt','dump','badging',apk)
     print(info.splitlines()[0]); assert "name='"+alt+"'" in info and f"versionName='sr{VERSION}.0'" in info
     assert f"application-label:'CarrotSR{VERSION}.0'" in info
     manifest=output(bt/'aapt','dump','xmltree',apk,'AndroidManifest.xml')
     assert perm not in manifest and 'srtw116x0' in manifest and pkg not in manifest and alt+'.fileprovider' in manifest
+    assert 'com.navdashn.' not in manifest and 'com.google.android.libraries.' not in manifest
     assert 'com.jixiexiaoge.drivingassist.sr96' not in manifest and 'srtw096x0' not in manifest
     assert 'android.permission.REQUEST_INSTALL_PACKAGES' in manifest
     # aapt may print a decoded name and its Raw value on the same attribute.
@@ -164,8 +157,7 @@ with TemporaryDirectory() as tmp:
             assert z.read('assets/sr106/'+n)==Path('/tmp',n).read_bytes()
         assert CERT.encode() in z.read(add) and alt.encode() in z.read(add)
         assert b'Trips114;' in z.read(add)
-        # The independent NOO feature belongs to the base APK.
-        assert z.read('classes5.dex')==original.read('classes5.dex')
+        verify_public(z)
         sr_dex=z.read(add)
         sr_page=z.read('assets/sr103.html')
         for symbol in (b'GooglePanel116',b'Noo116;',b'Dual122;',b'com.google.android.gms.maps',b'com/google/android/gms/maps',b'GoogleKeySettings'):
@@ -190,7 +182,7 @@ with TemporaryDirectory() as tmp:
         assert b'Lcom/navipilot/obf/SrNav;' in z.read(add) and b'Lcom/navipilot/obf/SrNav;' in z.read('classes9.dex') and b'Lcom/navipilot/obf/SrTw;' in z.read('classes.dex')
         assert sum(n.startswith('assets/tw_hcop/') for n in z.namelist())==5927
         for n in original.namelist():
-            if n not in changes and not n.startswith('META-INF/'): assert z.read(n)==original.read(n)
+            if n not in changes and not n.startswith('META-INF/') and not n.endswith('/libgmm-jni.so'): assert z.read(n)==original.read(n)
     digest=hashlib.sha256(apk.read_bytes()).hexdigest()
     print('APK SHA256',digest)
     (out/'SHA256SUMS.txt').write_text(digest+'  '+apk.name+'\n')

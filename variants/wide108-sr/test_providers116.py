@@ -120,7 +120,7 @@ def test():
               return panel.scrollWidth<=panel.clientWidth+1&&list.children.length===10&&
                 list.firstChild.getBoundingClientRect().bottom<=innerHeight&&
                 ['google116','paste116','saved104','query104'].every(k=>y(k)<y('list104'))&&
-                ['openSource119','updates116','lite104','pair108','setting112'].every(k=>y(k)>y('list104'))
+                ['openSource119','updates116','lite104','pair108'].every(k=>y(k)>y('list104'))
             }"""),(w,h)
             run("el('list104').firstChild.click()")
             assert run("el('plan108').getBoundingClientRect().top<el('updates116').getBoundingClientRect().top")

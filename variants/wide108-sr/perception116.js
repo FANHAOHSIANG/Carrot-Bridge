@@ -217,7 +217,8 @@ const perception116=(()=>{
    const box=el('speedBox');
    box.classList.toggle('braking116',!!brake);
    box.classList.toggle('left116',!!(on&&key&1));box.classList.toggle('right116',!!(on&&key&2));
-   if(!on&&!brake)return;
+   const lamps=active&&window.srLamps139?.read?.();
+   if(!on&&!brake&&!lamps?.tailLights)return;
    ctx.save();
    if(brake){
      ctx.fillStyle=ctx.shadowColor='#ff2639';ctx.shadowBlur=9;
@@ -229,9 +230,9 @@ const perception116=(()=>{
      const turn=on&&(side<0?key&1:key&2);
      for(let i=0;i<4;i++){
        const amber=turn&&(!brake||i>0);
-       if(!amber&&!brake)continue;
-       ctx.fillStyle=ctx.shadowColor=amber?'#ffb213':'#ff2639';ctx.shadowBlur=amber?7:4;
-       ctx.fillRect((.23+i*.058)*side-.023,-.23,.046,.09)
+       if(!amber&&!brake&&!lamps?.tailLights)continue;
+       ctx.fillStyle=ctx.shadowColor=amber?'#ffb415':brake?'#ff2639':'#b32335';ctx.shadowBlur=amber?12:brake?6:2;
+       ctx.fillRect((.23+i*.058)*side-.024,amber?-.245:-.23,amber?.057:.048,amber?.116:.09)
      }
    }
    ctx.restore()

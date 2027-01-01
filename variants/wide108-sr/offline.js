@@ -172,8 +172,7 @@ const sr108=(()=>{
   if(window.Bridge111){note('正在搜尋 C4…');Bridge111.retry('')}else note('需要 SR111 App')
  };
  el('export111').onclick=()=>window.Bridge111?.export();
- const mode112=el('mode112');let savedTDX='',supports113=false,reading119=0;
- const probe=el('checkTDX119'),probeText=el('testTDX119');
+ let reading119=0;
  function roadStatus(s,missing='C4 未回報路況，請檢查配對或版本'){
   const sources=Array.isArray(s?.sources)?s.sources:[];
   const live=s?.state==='live',fallback=live&&sources.includes('Public');
@@ -183,7 +182,7 @@ const sr108=(()=>{
   else if(s?.mode==='public')msg='未啟用 · 高公局公開資料'+(fallback?'可用':'');
   else if(s?.mode==='tdx'){
     if(s.state==='loading')msg='正在取得路況…';
-    else if(s.tdx==='failed'){msg='未取得 TDX 路況，請檢查網路、金鑰與額度';tone='warn'}
+    else if(s.tdx==='failed'){msg='未取得 TDX 路況，請確認 C4 連線';tone='warn'}
     else if(live&&routes.length&&['ok','partial'].includes(s.tdx)){
       tone=routes.length===2&&s.tdx==='ok'?'ok':'warn';
       msg=(tone==='ok'?'已取得':'部分可用 · ')+routes.map(p=>p[1]).join('、')+'路況'
@@ -192,72 +191,11 @@ const sr108=(()=>{
     if(fallback)msg+=' · 高公局備援'
   }
   for(const id of ['trafficStatus112','roadNote119']){
-    el(id).textContent='TDX · '+msg;el(id).dataset.tone=tone
+    el(id).textContent='路況 · '+msg;el(id).dataset.tone=tone
   }
   return msg
  }
- function unavailable119(msg){
-   if(el('backup120')){el('backup120').textContent='';el('forget120').hidden=true}
-   savedTDX='';supports113=false;probe.hidden=true;probeText.textContent='';
-   el('stored113').textContent='尚未確認 C4 的金鑰狀態';roadStatus(null,msg)
- }
- probe.onclick=async()=>{
-   if(probe.disabled||!supports113||ip!==savedTDX||!ip)return;
-   if(active||view.nav||!stationary116()){probeText.textContent='請先停妥並結束導航';return}
-   if(el('id112').value||el('secret112').value){probeText.textContent='請先儲存剛輸入的金鑰';return}
-   if(!confirm('沿用 C4 已存金鑰及更新間隔，重新取得國道與省道路況。會使用 TDX 額度。'))return;
-   const host=ip;probe.disabled=true;probeText.textContent='確認 C4 設定中…';
-   try{
-     const {roadState:s}=await rpc('status',{},3600);
-     if(host!==ip||s?.mode!=='tdx'||![60,120].includes(s.interval)||!stationary116()||active)throw Error('狀態已改變，請重新讀取');
-     if(s.state!=='loading')await rpc('traffic_settings',{mode:'tdx',client_id:'',client_secret:'',reuse:true,interval:s.interval});
-     if(ip!==host)return;
-     probeText.textContent='正在讀取 TDX 路況…';await refresh()
-   }catch(e){if(ip===host){roadStatus(null,'無法測試，請確認 C4 連線');probeText.textContent=e.message}}
-   finally{probe.disabled=false}
- };
- mode112.onchange=()=>{el('credentials112').hidden=mode112.value!=='tdx';probe.hidden=!supports113||!ip||savedTDX!==ip||mode112.value!=='tdx'};
- el('setting112').ontoggle=()=>{if(!el('setting112').open){el('secret112').value='';el('id112').value=''}};
- const backup=el('backup120');
- const kept=()=>!!window.Places?.kept120?.(ip);
- function backupStatus(){
-   const has=kept();el('forget120').hidden=!has;
-   backup.textContent=has?'車機已加密保留 · 切回 TDX 可留空沿用':savedTDX?'僅 C4 已儲存，切換前請重填並儲存一次':''
- }
- el('forget120').onclick=()=>{
-   if(confirm('移除車機的加密備份？C4 目前的路況來源不變。')){Places.forgetTDX120();backupStatus()}
- };
- el('save112').onclick=async()=>{
-  const mode=mode112.value, client_id=el('id112').value.trim(),client_secret=el('secret112').value.trim();
-  const reuse=mode==='tdx'&&!client_id&&!client_secret&&savedTDX===ip&&supports113;
-  const host=ip,restore=mode==='tdx'&&!reuse&&!client_id&&!client_secret&&kept();
-  if(mode==='tdx'&&!restore&&!reuse&&(!client_id||!client_secret)){note('請輸入 TDX Client ID 與 Client Secret');return}
-  if(active){note('請先結束導航再更改設定');return}
-  if(!host||!confirm(reuse?'沿用 C4 已儲存的金鑰並更新頻率？':restore?'使用車機已保留的金鑰切回 TDX？':mode==='tdx'?'儲存至 C4，並在車機加密保留這組金鑰？':'切換路況來源？車機已備份的金鑰會保留。'))return;
-  el('secret112').value='';el('id112').value='';
-  try{
-   if(mode!=='tdx'){
-     const b=await rpc('status',{},3600);
-     if(host!==ip||!b.roadState||active)throw Error('請重新確認 C4 路況設定');
-     if(b.roadState.mode==='tdx'&&!kept()){
-       if(!confirm('舊金鑰只在 C4，切換會永久移除。按取消可先重填並儲存一次，確定要放棄舊金鑰嗎？')){
-         mode112.value='tdx';mode112.onchange();backup.textContent='請重新輸入兩欄並儲存一次';return
-       }
-     }
-   }
-   if(active||host!==ip)throw Error('連線已改變');
-   const args=mode==='tdx'?{mode,client_id,client_secret,reuse,interval:Number(el('cadence113').value)}:{mode};
-   if(restore)args.restoreTDX120=host;
-   const s=await rpc('traffic_settings',args);
-   if(host!==ip||s.roadState?.mode!==mode)throw Error('請更新 C4');
-   if(mode==='tdx'&&client_id&&!window.Places?.store120?.(host,client_id,client_secret)){
-     window.Places?.forgetTDX120?.();
-     backup.textContent='C4 已儲存，車機備份失敗，請勿切換來源';return
-   }
-   backupStatus();
-   el('setting112').open=false;await refresh()
-  }catch(e){note(e.message)}
- };
+ function unavailable119(msg){roadStatus(null,msg)}
  async function refresh(){
   const generation=++reading119;
   if(demo||!validIP(ip)||window.Bridge111&&Bridge111.status()!=='verified')window.srTransfer125?.('roadMap');
@@ -274,19 +212,7 @@ const sr108=(()=>{
    if(generation!==reading119)return;
    if(host!==ip||window.Bridge111&&Bridge111.status()!=='verified')return unavailable119('等待 C4 重新連線');
    if(!s.roadState)unavailable119();
-   const report=roadStatus(s.roadState);
-   if(probeText.textContent)probeText.textContent=report;
-   if(s.roadState){
-    supports113=!!s.roadState.interval;
-    savedTDX=s.roadState.mode==='tdx'?host:'';backupStatus();
-    el('stored113').textContent=!supports113?'請更新 C4 以支援省額模式':savedTDX?'C4 已儲存金鑰 · 留空即沿用':kept()?'留空即可從車機還原':'首次設定請輸入金鑰';
-    el('cadence113').disabled=!supports113;
-    probe.hidden=!supports113||!savedTDX||mode112.value!=='tdx';
-    if(!el('setting112').open){
-     mode112.value=s.roadState.mode;mode112.onchange();
-     el('cadence113').value=String(savedTDX?s.roadState.interval||60:120)
-    }
-   }
+   roadStatus(s.roadState);
    if(!el('panel104').hidden||!el('picker116').hidden){
      const delay=s.roadState?.state==='loading'?3200:30000;
      if(!['downloading','verifying'].includes(s.stage))poll=setTimeout(()=>{if(!el('panel104').hidden||!el('picker116').hidden)refresh()},delay)

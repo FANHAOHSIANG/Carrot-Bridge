@@ -56,7 +56,7 @@ const enhance125=(()=>{
    const depth=Math.max(.44,1+z*.020*scale),k=across/depth;
    return [W*.50+(x-yaw*.52*Math.max(0,z))*k,baseline-z*(ahead/depth),k]
  }
- const sunny=()=>day??light;
+ const sunny=()=>typeof mapDay139==='function'&&srPrefs.mapTheme139!=='auto'?mapDay139():day??light;
  function line(pts,color,w){
    if(pts.length<2)return;
    ctx.beginPath();ctx.moveTo(...pts[0].slice(0,2));
@@ -120,6 +120,7 @@ const enhance125=(()=>{
      const w=ctx.measureText(t).width+19;
      if(w>W*.32)return;
      const x=u<W*.5?limit(u,w/2+8,W*.33-w/2):limit(u,W*.67+w/2,W-w/2-8);
+     if((x-w/2<190&&v<169)||(x+w/2>W-128&&v<235))return;
      if(pos.some(([a,b,l])=>Math.abs(a-x)<(w+l)/2+5&&Math.abs(b-v)<36))return;
      ctx.fillStyle=sunny()?'#183849d9':'#06192bdd';ctx.beginPath();ctx.roundRect(x-w/2,v-14,w,28,7);ctx.fill();
      ctx.fillStyle=c;ctx.fillText(t,x,v+.5);pos.push([x,v,w]);used.add(t)

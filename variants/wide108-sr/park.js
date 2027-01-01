@@ -141,10 +141,10 @@ for(const name of ['lostpointercapture','pointerup','pointercancel'])cv.addEvent
 function drawPark107(){
  const {q,hasArea}=position107;
  const rotation108=-(bearing116(q)??0)*rad;
- const key=[W,H,zoom,parkFit119,rotation108,sr108.key,light,q?.lat,q?.lon,q?.last,q?.accuracy,hasArea,...pan107].join('/');
+ const key=[W,H,zoom,parkFit119,rotation108,sr108.key,mapDay139(),q?.lat,q?.lon,q?.last,q?.accuracy,hasArea,...pan107].join('/');
  if(parkCache107?.route===parkRoute119&&parkCache107?.key===key&&parkCache107.rows===rows&&parkCache107.city===nearby3d&&parkCache107.canvasWidth===cv.width)return;
  parkCache107={route:parkRoute119,key,rows,city:nearby3d,q,canvasWidth:cv.width};
- const color=(sun,moon)=>light?sun:moon;
+ const color=(sun,moon)=>mapDay139()?sun:moon;
  ctx.save();
  ctx.fillStyle=color('#e7eee9','#152738');ctx.fillRect(0,0,W,H);
  let cx=W*.5+pan107[0],cy=H*.535+pan107[1],scale=Math.max(.85,Math.min(W/355,H/254))*zoom;

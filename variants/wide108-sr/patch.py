@@ -8,6 +8,12 @@ def patch():
         assert s.count(old)==1,(old,s.count(old))
         s=s.replace(old,new)
     sub("connect-src ws:;", "connect-src ws:; img-src data:;")
+    sub('<span id="connection">連線診斷</span>', '<span id="connection">C4</span>')
+    sub("  const connected=!!(car||fresh('modelV2',650)||fresh('radarState',700));\n"
+        "  put('connection',demo?'模擬中':connected?'C4 已連線':'連線診斷');\n"
+        "  el('connection').className=demo?'simulated':connected?'live':'';", '  window.srLamps139?.links?.();')
+    sub('點右上 C4 狀態可重新開啟此頁。', '點選工具列的 C4 可重新開啟此頁。')
+    sub('<label for="ip">', '<div id="diagLink139"></div><label for="ip">')
     sub('<button id="setup"', '<button id="frontButton116" aria-controls="front116" aria-pressed="false">前鏡頭</button><button id="setup"')
     # The new projector owns validation and coordinates for both SR and the split map.
     sub(s[s.index('function route(c,fix,nav){'):s.index('function validIP(s){')], '')
@@ -140,7 +146,7 @@ function unpack(buf){""")
     # A WebView can paint between the two scripts while parsing the page.
     # Start after the dashboard, trip log and update callbacks have registered.
     sub('\nrequestAnimationFrame(render);\n</script>', '\n</script>')
-    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','speedAlerts116','dashboard116','updates116','map_ui124'])+'\nrequestAnimationFrame(render);\n</script></html>')
+    sub('</script></html>' , '\n'+Path('motion.js').read_text()+'\n</script>'+Path('nav.html').read_text()+Path('dashboard116.html').read_text()+Path('diagnostics139.html').read_text()+'<script>'+Path('search116.js').read_text()+'\n'+Path('nav.js').read_text()+'\n'+Path('lanes.js').read_text()+'\n'+Path('integration.js').read_text()+'\n'+'\n'.join(Path(f+'.js').read_text() for f in ['navigation116','scene114','evidence','corridor','display','location','park','traffic','sync','offline','fusion113','settings113','front116','perception116','speedAlerts116','dashboard116','updates116','map_ui124','diagnostics139'])+'\nrequestAnimationFrame(render);\n</script></html>')
     sub("folded&&road106?.painted?", "folded&&road106?.wait?'wait':folded&&road106?.painted?")
     sub("lane:'車道示意'", "wait:'近端車道示意',lane:'車道示意'")
     # Patch only this generated variant. 106 uses the same base detector.
@@ -234,7 +240,7 @@ function unpack(buf){""")
   perception116.paintSpace(data116,radar);
   if(radar&&showCars){""")
     sub('  car(0,0,true);','  perception116.actors(shown127,targets116,radar?.leadOne,types123);\n  models123.draw("ego",0,0);')
-    sub(f'SR {VERSION} · ©', f'SR {VERSION} 測試 · ©')
+    sub(f'SR {VERSION} · ©', f'SR {VERSION} 公開版 · ©')
     sub('view={fix,m,r,nav};','view={fix,m,r,nav,rest116};')
     # Omit whole-line JS comments from the embedded asset, keeping line breaks.
     s=re.sub(r'(?m)^[ \t]*//[^\n]*$', '', s)

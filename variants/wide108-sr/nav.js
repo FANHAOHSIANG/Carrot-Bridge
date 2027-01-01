@@ -1,6 +1,8 @@
 let srPrefs={recent:[],lite:true};
 try{Object.assign(srPrefs,JSON.parse(Places.load()))}catch(_){}
 if(window.Bridge111&&srPrefs.lanes113==null)srPrefs.lanes113=true;
+if(!['auto','day','night','lamps'].includes(srPrefs.mapTheme139))srPrefs.mapTheme139='auto';
+const mapDay139=()=>srPrefs.mapTheme139==='lamps'?(window.srLamps139?.mapDay?.()??light):srPrefs.mapTheme139==='auto'?light:srPrefs.mapTheme139==='day';
 const srLight=()=>!demo&&srPrefs.lite;
 (()=>{
 const node=k=>document.getElementById(k+'104'),show=msg=>node('msg').textContent=msg;

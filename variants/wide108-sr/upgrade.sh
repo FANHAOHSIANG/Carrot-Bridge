@@ -15,7 +15,7 @@ sed -i -E '/^(hw.lcd.(width|height|density)|skin.(name|path|dynamic))[[:space:]]
 printf '\nhw.lcd.width=900\nhw.lcd.height=1440\nhw.lcd.density=320\nskin.dynamic=yes\nskin.name=900x1440\n' >> "$cfg"
 printf 'avd.ini.encoding=UTF-8\npath=%s/srtest.avd\ntarget=android-31\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/srtest.ini"
 emulator -list-avds | grep -Fx srtest
-# Install the published SR115, independent of the synthetic upgrade fixture.
+# Install the published SR115, alongside the current SR package.
 curl -fsSL --retry 4 'https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v115/Carrot-Bridge-wide115-SR-TW.apk' -o /tmp/sr115.apk
 echo '0b1ffd5c645810ce262c297ff0f555bd9af369ce4b730a04746f107d7d18c6f2  /tmp/sr115.apk' | sha256sum -c -
 adb start-server
@@ -52,8 +52,11 @@ test "${GITHUB_ACTIONS:-}" = true
 test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 31
 bt="$ANDROID_HOME/build-tools/35.0.0"
 lib="$ANDROID_HOME/platforms/android-35/android.jar"
-# Test the published SR116 and a separately signed lower-code fixture.
-# The SR127 fixture uses the SR125 code without uploading a private APK.
+# Use the real last public APK for the in-app upgrade, including its old installed data.
+curl -fsSL --retry 4 'https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v127/Carrot-Bridge-wide127-SR-TW.apk' -o upgrade-test.apk
+echo "$(jq -er '.assets[] | select(.name=="Carrot-Bridge-wide127-SR-TW.apk" and .state=="uploaded") | .digest | select(test("^sha256:[a-f0-9]{64}$")) | .[7:]' /tmp/meta127.json)  upgrade-test.apk" | sha256sum -c -
+"$bt/aapt" dump badging upgrade-test.apk > "/tmp/sr127.badge"
+grep -F "name='$pkg' versionCode='26122827' versionName='sr127.0'" "/tmp/sr127.badge"
 curl -fsSL --retry 4 'https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/download/carrot-bridge-sr-tw-v116/Carrot-Bridge-wide116-SR-TW.apk' -o /tmp/sr116.apk
 echo '4a0a0da90fd8a1d9205a1c0cd186130cab37f50fc8823870ffa208924811d272  /tmp/sr116.apk' | sha256sum -c -
 for apk in /tmp/sr116.apk upgrade-test.apk; do
@@ -81,8 +84,7 @@ adb install -r release/Carrot-Bridge-wide*-SR-TW.apk
 check_upgrade 116
 # Reset just the SR fixture in this disposable VM to test a second starting version.
 adb uninstall "$pkg"
-prior=$((code-26122700-1))
-if ((code == 26122827)); then prior=125; fi
+prior=127
 mark_install "$prior" upgrade-test.apk
 
 # Compile an isolated dialog host from the production updater and test sources.
@@ -124,7 +126,7 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb logcat -c
 # Isolated GPS test on the disposable emulator only. Use the shipping foreground
-# service, Android Keystore and a separate fixture Activity with synthetic fixes.
+# service and a separate fixture Activity with synthetic fixes.
 panel=org.carrotbridge.paneltest
 # Test one-shot ACTION_SEND delivery through the SR WebView.
 adb shell am start -W -n "$panel/com.navipilot.obf.ShareTest"
@@ -150,7 +152,7 @@ for i in {1..45}; do
   sleep 1
 done
 cat "$work/nav.log"
-grep -F 'PASS Android Keystore TDX restore' "$work/nav.log"
+grep -F 'PASS paired transport without a credential input' "$work/nav.log"
 grep -F 'PASS foreground location service advanced' "$work/nav.log"
 adb shell dumpsys activity services "$panel" > "$work/services.txt"
 grep -E 'Guidance120|isForeground' "$work/services.txt"

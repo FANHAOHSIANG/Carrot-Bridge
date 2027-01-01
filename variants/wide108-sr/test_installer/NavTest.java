@@ -36,16 +36,15 @@ public final class NavTest extends Activity {
         .setBlockModes("GCM").setEncryptionPaddings("NoPadding").build();
       SrNav.store().setEntry(SrNav.KEY,new java.security.KeyStore.SecretKeyEntry(new SecretKeySpec(sample,"AES")),protection);
       SrNav sr=new SrNav(this,web);
-      String dummy=UUID.randomUUID().toString();
-      if(!sr.store120(host,"fixture",dummy)||sr.kept120("10.0.2.2"))throw new AssertionError("pair isolation");
-      byte[] data=new android.util.AtomicFile(new File(getNoBackupFilesDir(),"tdx120.bin")).readFully();
-      if(new String(data,"UTF-8").contains(dummy))throw new AssertionError("plaintext");
+      for(java.lang.reflect.Method m:SrNav.class.getDeclaredMethods()){
+        if(m.getName().matches("store120|kept120|forgetTDX120"))throw new AssertionError("credential method exposed");
+      }
       String aad="sr110/"+Pair111.nonce()+"/"+Pair111.nonce()+"/c/1";
-      String req=new JSONObject().put("op","traffic_settings").put("mode","tdx").put("restoreTDX120",host).toString();
-      JSONObject restored=new JSONObject(SrNav.seal120(aad,sr.frame110(aad,req),false));
-      if(!dummy.equals(restored.getString("client_secret"))||restored.has("restoreTDX120"))throw new AssertionError("restore");
-      sr.forgetTDX120();if(sr.kept120(host))throw new AssertionError("forget");
-      Log.i(TAG,"PASS Android Keystore TDX restore, peer isolation and removal");
+      String req=new JSONObject().put("op","status").toString();
+      String sealed=sr.frame110(aad,req);
+      if(sealed.isEmpty()||!req.equals(SrNav.seal120(aad,sealed,false)))throw new AssertionError("pair transport");
+      if(!sr.frame110("invalid",req).isEmpty())throw new AssertionError("invalid frame");
+      Log.i(TAG,"PASS paired transport without a credential input");
       gps=getSystemService(LocationManager.class);
       gps.addTestProvider("gps",false,true,false,false,true,true,true,3,1);
       gps.setTestProviderEnabled("gps",true);

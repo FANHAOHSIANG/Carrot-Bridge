@@ -9,6 +9,7 @@ const receiver116=(()=>{
  function close(ms=0){
    const old=stream;
    if(typeof perception116!=='undefined')perception116.clear();
+   window.srLamps139?.clear?.();
    if(host){
      // A lost pairing must also release the independent parked-map cache.
      // A still-live external receiver can repopulate it on the next update.
@@ -28,6 +29,7 @@ const receiver116=(()=>{
        return
      }
      const options=typeof perception116==='undefined'?{}:perception116.request();
+     if(options.instruments&&window.srLamps139){options.diagnostics139=true;options.corners139=true}
      sent=now;sentMode=options.visionMode;waiting=++serial;
      next=now+(options.scene?135:options.instruments?200:380);
      try{stream.send(JSON.stringify({id:waiting,op:'gps116',...options}))}catch{close(2500)}
@@ -44,6 +46,7 @@ const receiver116=(()=>{
          const r=JSON.parse(e.data),at=clock();
          if(!waiting||r.id!==waiting||r.error||!('fix' in r))return close(60000);
          waiting=0;
+         try{window.srLamps139?.accept?.(r.display?.meters,sent,at)}catch(_){window.srLamps139?.clear?.()}
          if(typeof perception116!=='undefined'&&sentMode===visionMode127())perception116.accept(r.display,sent);
          // Only newer paired C4 builds send the short-lived cluster source.
          // Do not extend the lifetime of a previous reading.

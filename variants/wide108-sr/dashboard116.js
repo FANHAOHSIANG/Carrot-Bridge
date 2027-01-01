@@ -42,7 +42,27 @@ const dashboard116=(()=>{
  // Keep the original controls and their listeners. Camera preview is unrelated to automatic detection.
  const more=el('more127'),tools=el('tools127');
  tools.prepend(el('top'),el('frontButton116'),el('tray116'));
- el('actions').append(el('theme'),el('leave'),el('dest104'),more,el('setup'));
+ const links139=el('links139');
+ links139.prepend(el('setup'));
+ el('actions').append(el('theme'),el('leave'),el('dest104'),more,links139);
+ const end139=document.createElement('button');
+ end139.id='endNavigation139';end139.textContent='結束導航';end139.hidden=true;
+ end139.onclick=()=>{if(sr108.active||sr108.pending)sr108.end();end139.hidden=true};
+ el('speedBox').append(end139);
+ function updateTheme139(){
+   const hint=el('lampHint139');
+   hint.hidden=srPrefs.mapTheme139!=='lamps';
+   if(!hint.hidden)hint.textContent=window.srLamps139?.themeHint?.()||'等待大燈狀態';
+   for(const b of el('mapTheme139').children)b.setAttribute('aria-pressed',String(b.dataset.mode===srPrefs.mapTheme139));
+   parkCache107=null;nextMap=atMap=0
+ }
+ el('mapTheme139').onclick=e=>{
+   const choice=e.target.closest('button')?.dataset.mode;
+   if(!choice)return;
+   srPrefs.mapTheme139=choice;updateTheme139();prefs()
+ };
+ window.addEventListener('srLampTheme139',()=>{if(srPrefs.mapTheme139==='lamps')updateTheme139()});
+ updateTheme139();
  function showTools(open){
    if(tools.hidden===!open)return;
    if(open){
@@ -231,6 +251,7 @@ const dashboard116=(()=>{
    text('distance',Number.isFinite(nav.remaining)&&nav.remaining>=0?(nav.remaining/1000).toFixed(nav.remaining<1000?2:1)+' km':'—')
  }
  function frame(now,p,radar){
+   end139.hidden=!(sr108.active||sr108.pending);
    speedAlerts116.tick(now,p);
    if(!body.classList.contains('drive116'))return;
    if(now>=nextStatus||now===atMap){
@@ -259,7 +280,7 @@ const dashboard116=(()=>{
  let latestRoute=null;
  function drawMap(){
    const m=bird.getContext('2d'),w=split,h=innerHeight;
-   const color=(a,b)=>light?a:b;
+   const color=(a,b)=>mapDay139()?a:b;
    m.fillStyle=color('#e3e9eb','#152c42');m.fillRect(0,0,w,h);
    m.font='600 13px system-ui';m.textAlign='center';m.textBaseline='middle';
    const f=view.fix;
@@ -336,9 +357,14 @@ const dashboard116=(()=>{
    if(path.length>1){
      const q=new Path2D();
      for(const p of path)q.lineTo(...screen(p));
-     line(q,'#085ab8',full?7:10);line(q,view.r?.held?'#82adcb':'#3ccaff',full?4:6);
+     line(q,view.r?.held?'#477290':'#0045ba',full?10:14);line(q,view.r?.held?'#82adcb':'#4ed8ff',full?5:8);
      if(active){
-       const [x,y]=screen(path.at(-1));circle(x,y,9,'white');circle(x,y,6,'#ed4760')
+       const [x,y]=screen(path.at(-1));
+       m.save();m.translate(x,y);
+       m.beginPath();m.moveTo(0,0);m.quadraticCurveTo(-12,-12,-12,-20);
+       m.arc(0,-20,12,Math.PI,Math.PI*2);m.quadraticCurveTo(12,-12,0,0);
+       m.closePath();m.lineWidth=2.5;m.strokeStyle='#fff';m.stroke();m.fillStyle='#e63550';m.fill();
+       circle(0,-20,5,'#fff');m.restore()
      }
    }
    // At regional zoom the local road cache only covers the car. Annotate

@@ -20,7 +20,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          sparse-checkout: variants/wide108-sr
+          sparse-checkout: |
+            variants/wide108-sr
+            docs/sr139
       - name: Verify source and unsigned files
         env:
           GH_TOKEN: ${{ github.token }}
@@ -34,6 +36,7 @@ jobs:
           git merge-base --is-ancestor "$sha" HEAD
           git diff --exit-code "$sha" HEAD -- . ':!approved.json' ':!SIGNING.md' ':!upgrade.sh'
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/carrot-bridge-sr-tw-v115" > /tmp/meta115.json
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/carrot-bridge-sr-tw-v127" > /tmp/meta127.json
           gh run download "$id" -n sr-unsigned -D out
           (cd out && sha256sum -c SHA256SUMS.txt)
       - uses: actions/setup-java@v4
@@ -55,8 +58,9 @@ jobs:
           python3 external.py complete
           v=$(jq -er '.version|numbers' approved.json)
           cp "notes$v.md" release/notes.md
+          cp ../../docs/sr139/{navigation,overview}.jpg release/
           echo "$v" > release/version.txt
-      - name: Test SR115 coexistence, new app upgrade and Android 12 launch
+      - name: Test SR115 coexistence, SR116 and SR127 upgrades, and Android 12 launch
         run: bash upgrade.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -87,12 +91,13 @@ jobs:
           test "$(cat SIGNER.sha256)" = 'f98ebf831b2e746d4ca20d911abcca85228f5c11116c394145c7e87b7c97e7cb'
           test "$(gh api repos/$GH_REPO/commits/$GITHUB_REF_NAME --jq .sha)" = "$GITHUB_SHA"
           previous_version=$((v-1))
+          if ((v==139)); then previous_version=127; fi
           # SR124 shipped as map data only. SR123 is the previous signed APK.
           if ((v==125)); then previous_version=123; fi
           # SR116 is the most recent signed public APK before SR126.
           if ((v==126)); then previous_version=116; fi
           gh release download "carrot-bridge-sr-tw-v$previous_version" -p SIGNER.sha256 -D previous
-          title="Carrot Bridge SR $v · 固定簽章更新版"
+          title="Carrot Bridge SR $v · 台灣離線地圖版"
           if ((v==126)); then title="Carrot Bridge SR 126 · 台灣離線地圖版"; fi
           if ((v==116)); then
             test "$(cat previous/SIGNER.sha256)" = '185631bbd55754c7448c5bb748d4a4ba0d1170cc556ff3d7b0e730696638e929'
@@ -100,5 +105,12 @@ jobs:
           else
             cmp previous/SIGNER.sha256 SIGNER.sha256
           fi
-          gh release create "$tag" "$apk" SHA256SUMS.txt SIGNER.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title "$title" --notes-file notes.md
-          test "$(gh release view "$tag" --json assets --jq '.assets[]|select(.name|endswith(".apk"))|.digest')" = "sha256:$(sha256sum "$apk" | cut -d' ' -f1)"
+          gh release create "$tag" "$apk" SHA256SUMS.txt SIGNER.sha256 navigation.jpg overview.jpg --target "$GITHUB_SHA" --prerelease --latest=false --title "$title" --notes-file notes.md
+          gh api "repos/$GH_REPO/releases/tags/$tag" > /tmp/public139.json
+          jq -e --arg tag "$tag" '.tag_name==$tag and .draft==false' /tmp/public139.json
+          for name in "$apk" SIGNER.sha256 SHA256SUMS.txt navigation.jpg overview.jpg; do
+            jq -e --arg name "$name" --arg hash "sha256:$(sha256sum "$name" | cut -d' ' -f1)" --argjson n "$(stat -c %s "$name")" '
+              [.assets[]|select(.name==$name and .state=="uploaded" and .digest==$hash and .size==$n)] | length==1' /tmp/public139.json
+          done
+          jq -c '.assets[]|{name,size,digest}' /tmp/public139.json
+          echo "PASS SR$v public release, verified illustrations and signed APK"

@@ -180,42 +180,9 @@ with sync_playwright() as pw:
         js('s=>{Object.assign(road,s);return sr108.refresh()}',dict(state=state,tdx=tdx,sources=sources))
         assert js("el('trafficStatus112').dataset.tone") == tone, errors
     assert js("calls.every(q=>q.op==='status')")
-    click('#setting112>summary')
-    page.once('dialog',lambda dialog:dialog.dismiss())
-    click('#checkTDX119')
-    assert js("!calls.some(q=>q.op==='traffic_settings')")
-    page.once('dialog',lambda dialog:dialog.accept())
-    click('#checkTDX119')
-    wait("calls.some(q=>q.op==='traffic_settings')")
-    assert js("""()=>{const q=calls.find(v=>v.op==='traffic_settings');
-        return q.reuse===true&&!q.client_secret&&!q.client_id&&q.interval===120}""")
-    print('PASS TDX fallback, partial, stale, loading, success and explicit test consent')
-    js('''()=>{
-       window.hasBackup=false;
-       Places.kept120=()=>hasBackup;
-       Places.store120=(host,id,sec)=>hasBackup=id==='dummy'&&sec==='dummy-test';
-       Places.forgetTDX120=()=>hasBackup=false
-    }''')
-    wait("!el('checkTDX119').disabled")
-    page.select_option('#mode112','off')
-    page.once('dialog',lambda d:d.dismiss())
-    click('#save112')
-    assert js("road.mode==='tdx'")
-    page.select_option('#mode112','tdx')
-    page.fill('#id112','dummy')
-    page.fill('#secret112','dummy-test')
-    page.once('dialog',lambda d:d.accept())
-    click('#save112')
-    wait("hasBackup&&!el('setting112').open")
-    for mode in ['public','off','tdx']:
-        click('#setting112>summary')
-        page.select_option('#mode112',mode)
-        page.once('dialog',lambda d:d.accept())
-        click('#save112')
-        wait(f"road.mode==='{mode}'&&!el('setting112').open")
-        assert js("hasBackup&&!JSON.stringify(savedPrefs).includes('dummy')")
-    assert js("calls.filter(q=>q.op==='traffic_settings').at(-1).restoreTDX120===ip")
-    print('PASS TDX encrypted backup bridge, public/off and explicit restore without plaintext preferences')
+    assert not page.locator('#setting112,#mode112,#checkTDX119,#id112,#secret112,#save112,input[type=password]').count()
+    assert js("calls.every(q=>q.op==='status')")
+    print('PASS read-only C4 traffic, fallback, partial, stale, loading, success and no credential controls')
     js("ip='';autoNav(JSON.stringify({road:'開封街',gen:3,distance:250,remaining:1200}),0)")
     assert js("()=>{const before=autoAt;suspendSR();resumeSR();return auto?.gen===3&&autoAt===before}")
     assert js("()=>{suspendSR();autoWall119-=5000;resumeSR();return auto===null}")

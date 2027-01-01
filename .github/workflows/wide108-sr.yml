@@ -9,7 +9,7 @@ jobs:
   android:
     if: github.repository == 'FANHAOHSIANG/Carrot-Bridge'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: variants/wide108-sr
@@ -110,7 +110,7 @@ jobs:
           export SR108_TEST_DATA="$PWD/navdata"
           python -m unittest openpilot.selfdrive.carrot.server.features.sr108.test_service
           python test_offline.py
-      - name: Build and check APK pair for offline signing
+      - name: Build and check the offline map APK before signing
         run: |
           python3 build.py
           (cd out && sha256sum -c SHA256SUMS.txt)

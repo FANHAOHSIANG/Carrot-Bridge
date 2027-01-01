@@ -1,0 +1,120 @@
+<style>
+#actions #links139{display:inline-flex;flex:none;align-items:stretch;gap:0;border-radius:13px;box-shadow:var(--shadow)}
+#actions #links139 button{display:inline-flex;justify-content:center;align-items:center;gap:7px;white-space:nowrap;min-width:46px;min-height:41px;padding:6px 10px;box-shadow:none;line-height:1.2;font-family:Arial,sans-serif;letter-spacing:0}
+#links139 #setup{border-radius:13px 0 0 13px}
+#links139 #obdStatus139{border-radius:0 13px 13px 0;border-left:none}
+#actions #links139 button:focus-visible{outline:2px solid #68daf0;outline-offset:-3px}
+#actions #connection:before{display:none}
+#actions #links139 button:after{content:'';display:block;width:10px;height:10px;border-radius:50%;background:#ff9c33;box-shadow:0 0 0 1px #7d440740}
+#actions #links139 [data-link=up]:after{background:#21cf83;box-shadow:0 0 0 1px #00612f4d}
+#actions #links139 [data-link=down]:after{background:#ff535b;box-shadow:0 0 0 1px #8f192f47}
+#settings #diagLink139{padding:9px 12px;margin:12px 0 6px;border-left:3px solid #ff9c33;border-radius:5px;background:#8197ac17;font-size:15px;line-height:1.45;white-space:pre-line}
+#settings #diagLink139[data-link=up]{border-color:#21cf83}
+#settings #diagLink139[data-link=down]{border-color:#ff535b}
+.slim125 #actions #links139 button{padding:5px 7px;gap:5px}
+.tight125 #actions #links139 button{min-height:40px;min-width:42px;padding:4px 5px;font-size:12px;gap:4px}
+@media(max-width:610px){#actions #links139 button{min-height:36px;min-width:40px;padding:4px;gap:3px;font-size:12px}#actions #links139 button:after{width:9px;height:9px}}
+#panel104 #diagOpen139,#drivePanel116 #diagTray139{display:block;width:100%;padding:12px 15px;text-align:left;background:#173b54;color:#caf1ff;border:1px solid #386683;font-size:16px;margin:8px 0}
+#diagOpen139:after,#diagTray139:after{content:'›';float:right}
+#diag139{box-sizing:border-box;color-scheme:dark;margin:auto;padding:0;color:#ecf6ff;background:#0b1928;border:1px solid #40617a;border-radius:18px;max-width:none;width:min(1000px,96vw);max-height:95vh;overflow:auto;overscroll-behavior:contain;font:15px/1.45 system-ui,sans-serif;text-align:left;box-shadow:0 8px 45px #00102077}
+#diag139::backdrop{background:#021022bc}
+#diag139 *{box-sizing:border-box}
+#diag139 .top139{position:sticky;top:0;background:#102339;display:flex;align-items:center;justify-content:space-between;padding:9px 16px;gap:10px;border-bottom:1px solid #31516a;z-index:1}
+#diag139 h2,#diag139 h3{font-size:19px;line-height:1.3;letter-spacing:.02em;margin:0}
+#diag139 h3{font-size:16px;color:#94d9ff;margin-bottom:7px}
+#diag139 button,#diag139 select{border-radius:10px;min-height:44px;margin:0;color:#d9f0ff;background:#193951;border:1px solid #406581;padding:7px 14px;font:600 15px/1.3 system-ui,sans-serif}
+#diag139 button:disabled{opacity:.54}
+#diag139 button:active{background:#006d75}
+#diag139 summary{cursor:pointer;padding:12px 0;color:#b3ebff}
+#diag139 .grid139{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px}
+#diag139 section{width:auto;max-height:none;margin:0;min-width:0;background:#12283d;padding:13px 14px;border:1px solid #253f56;border-radius:13px}
+#diag139 .wide139{grid-column:1/-1}
+#diag139 dl,#diag139 dd{margin:0}
+#diag139 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 8px;font-variant-numeric:tabular-nums}
+#diag139 dt,#diag139 p{color:#acc4d7}
+#diag139 dd{font-weight:600;text-align:right;overflow-wrap:anywhere}
+#diag139 p{font-size:14px;margin:8px 0 0}
+#diag139 .inline139{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#diag139 .array139{display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));margin-bottom:9px;font-variant-numeric:tabular-nums}
+#diag139 .array139 span{background:#0b1b2b;padding:5px 7px;border-radius:6px}
+#diag139 .array139 small{color:#8fb1ca}
+#diag139 #diagStatus139{font-size:14px;color:#ffda93}
+#diag139 #diagStatus139[data-live="1"],#diag139 #diagOBD139,#diag139 #diagCAN139{color:#7decce}
+#diag139 #diagDtcResult139{white-space:pre-wrap;color:#c4e4f7}
+#diag139 label{display:flex;align-items:center;gap:7px;min-height:42px;color:#c2e4f4}
+#diag139 input{width:22px;height:22px;accent-color:#77e1cb}
+@media(max-width:880px){#diag139 .grid139{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){#diag139 .grid139{grid-template-columns:minmax(0,1fr);padding:8px}#diag139 .top139{padding:7px 10px}#diag139 h2{font-size:17px}#diag139 #diagClose139{padding:7px 10px;flex:none}}
+</style>
+<div id="links139" role="group" aria-label="裝置連線"><button id="obdStatus139" type="button" aria-haspopup="dialog" aria-controls="diag139">OBD</button></div>
+<dialog id="diag139" aria-labelledby="diagTitle139">
+<div class="top139"><div><h2 id="diagTitle139">車輛診斷中心</h2><div id="diagStatus139" role="status">等待 C4</div></div>
+<button id="diagClose139" type="button">關閉</button></div>
+<div class="grid139">
+<section><h3>即時車況 · CAN / OBD</h3><dl>
+<dt>C4</dt><dd id="diagCAN139"></dd>
+<dt>目前電量</dt><dd id="diagSoc139"></dd>
+<dt>電池功率</dt><dd id="diagKw139"></dd>
+<dt>電壓 / 電流</dt><dd id="diagVA139"></dd>
+<dt>前車距離</dt><dd id="diagLead139"></dd>
+<dt>前車相對速度</dt><dd id="diagRel139"></dd>
+<dt>左前方</dt><dd id="diagNearLeft139"></dd>
+<dt>右前方</dt><dd id="diagNearRight139"></dd>
+</dl><p>前雷達融合目標 · 相對速度為負值時，兩車距離正在縮短。</p></section>
+<section><h3>動力電池 · OBD</h3><dl>
+<dt>藍牙 OBD</dt><dd id="diagOBD139"></dd>
+<dt>健康度 SOH</dt><dd id="diagSoh139"></dd>
+<dt>剩餘能量</dt><dd id="diagEnergy139"></dd>
+<dt>電池溫度</dt><dd id="diagTemp139"></dd>
+<dt>電芯電壓</dt><dd id="diagCells139"></dd>
+<dt>最大壓差</dt><dd id="diagSpread139"></dd>
+</dl></section>
+<section><h3>車燈 · CAN</h3><dl>
+<dt>近燈</dt><dd id="diagLow139"></dd>
+<dt>遠燈</dt><dd id="diagHigh139"></dd>
+<dt>旋鈕代碼</dt><dd id="diagKnob139"></dd>
+<dt>遠燈撥桿</dt><dd id="diagStalk139"></dd>
+<dt>環境感光</dt><dd id="diagDark139"></dd>
+<dt>車模光源</dt><dd id="diagFrom139"></dd>
+</dl><p id="diagMap139"></p></section>
+<section><h3>馬達與供電 · OBD</h3><dl>
+<dt>前馬達</dt><dd id="diagFront139"></dd>
+<dt>後馬達</dt><dd id="diagRear139"></dd>
+<dt>輔助電池</dt><dd id="diagAux139"></dd>
+<dt>可充 / 可放</dt><dd id="diagPower139"></dd>
+<dt>累計充電</dt><dd id="diagCharge139"></dd>
+<dt>累計放電</dt><dd id="diagDischarge139"></dd>
+</dl></section>
+<section><h3>胎壓與胎溫</h3><dl>
+<dt>左前</dt><dd id="diagFL139"></dd>
+<dt>右前</dt><dd id="diagFR139"></dd>
+<dt>左後</dt><dd id="diagRL139"></dd>
+<dt>右後</dt><dd id="diagRR139"></dd>
+</dl><p id="diagTireNote139"></p></section>
+<section><h3>盲點與角雷達</h3><dl>
+<dt>左側盲點</dt><dd id="diagLeft139"></dd>
+<dt>右側盲點</dt><dd id="diagRight139"></dd>
+<dt>後角訊框</dt><dd id="diagBackFrame139"></dd>
+<dt>前角訊框</dt><dd id="diagFrontFrame139"></dd>
+</dl><p>四角的獨立距離、相對速度仍待解碼。</p></section>
+<section class="wide139"><h3>電池模組 · OBD</h3>
+<details id="diagModules139"><summary>查看各模組溫度與健康度</summary>
+<div id="diagTemps139" class="array139"></div><div id="diagHealth139" class="array139"></div></details>
+</section>
+<section class="wide139"><h3>ECU 故障碼 · OBD</h3>
+<div class="inline139"><select id="diagEcu139" aria-label="控制器"><option value="BMS">電池管理</option><option value="MCU">馬達控制</option>
+<option value="VCU">整車控制</option><option value="ICCU">充電控制</option><option value="BDC">車身控制</option>
+<option value="FR_RDR">前雷達</option><option value="ADAS">駕駛輔助</option></select>
+<button type="button" id="diagDtc139" disabled>讀取故障碼</button></div>
+<p id="diagDtcResult139" role="status"></p><p>停妥並排入 P 檔後可單次讀取所選控制器，保留原始故障紀錄。</p></section>
+<section class="wide139"><h3>連線與顯示</h3>
+<p>初次使用請在 C4 的 Carrot Web 藍牙頁面，將相容的 ELM327 設為 OBD2。通電連線後，診斷讀值會自動補上。斷線後仍顯示可用的 CAN 資料。</p>
+<details><summary>停車校正手動大燈旋鈕</summary>
+<p>沒有近燈回報時，可用手動旋鈕位置推估。請在 P 檔先轉到關燈位置並記錄，再轉到手動近燈位置並記錄。兩次代碼必須不同。請勿用 AUTO 或小燈校正。</p>
+<p id="diagTeach139" role="status"></p>
+<div class="inline139"><button type="button" id="diagOff139">記錄關燈</button><button type="button" id="diagOn139">記錄近燈</button><button type="button" id="diagForget139">清除校正</button></div>
+</details>
+<label><input id="diagGuess139" type="checkbox">沒有近燈回報及對應校正時，依感光模擬近燈和尾燈</label>
+<p>只影響車模及「跟隨大燈」配色。感光推估可能與實際燈光不同，遠燈只依車輛回報顯示。</p>
+</section>
+</div></dialog>

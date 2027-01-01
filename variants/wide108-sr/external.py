@@ -15,17 +15,18 @@ if sign:
     auth=json.loads(Path('approved.json').read_text())
     assert auth['version']==VERSION and auth['cert']==CERT
 Path('release').mkdir(exist_ok=True)
-for kind,file,vc in [('prior','prior.apk',CODE-(2 if VERSION == 127 else 1)),('current','unsigned.apk',CODE)]:
+for kind,file,vc in [('current','unsigned.apk',CODE)]:
     apk=Path('out')/file
     sha=digest(apk)
     badge=output(bt/'aapt','dump','badging',apk).splitlines()[0]
     print(badge)
-    assert f"name='{PACKAGE}' versionCode='{vc}'" in badge
-    dest=Path('release')/f'Carrot-Bridge-wide{VERSION}-SR-TW.apk' if kind=='current' else Path('upgrade-test.apk')
+    assert f"name='{PACKAGE}' versionCode='{vc}' versionName='sr{VERSION}.0'" in badge
+    dest=Path('release')/f'Carrot-Bridge-wide{VERSION}-SR-TW.apk'
     args=['java','-cp',str(jar)+':.','ExternalSigner',apk,dest]
     if sign:
         assert auth[kind]['sha']==sha
         run(*args,auth[kind]['signature'])
+        assert digest(dest)==auth['signedSHA256']
         report=output(bt/'apksigner','verify','--min-sdk-version','31','--verbose','--print-certs',dest)
         assert 'Verified using v3 scheme (APK Signature Scheme v3): true' in report
         assert 'Signer #1 certificate SHA-256 digest: '+CERT in report
