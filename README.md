@@ -1,5 +1,22 @@
 # Carrot Bridge
 
+## Carrot Bridge SR139 台灣公開版
+
+使用台灣離線地圖搜尋與規劃路線，提供深淺配色、3D 車道與 C4／OBD 連線燈號。此版不含內嵌 Google 地圖或 API 金鑰輸入欄位。仍可另開外部地圖 App。
+
+<img width="49%" src="docs/sr139/navigation.jpg" alt="深色 3D 導航">
+<img width="49%" src="docs/sr139/overview.jpg" alt="淺色路線全覽">
+
+*SR139 介面預覽，使用模擬車況與路線。*
+
+**[SR139 下載與更新說明](https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/tag/carrot-bridge-sr-tw-v139)** · [操作圖解與配對方式](docs/sr139/README.md)
+
+已安裝公開 SR127 的使用者，可在 App 內檢查更新並覆蓋安裝。請先停妥並結束導航。
+
+---
+
+## Carrot Bridge wide 系列
+
 **一個 Android App，整合導航、神盾、comma 車況與外接 HUD。**
 
 適用 Android 12 以上手機／車機。可單獨當分割畫面使用，也可搭配支援 Carrot Navi v2 的 C3、C3X 或 comma four。高德與內建 Google 導航可提供有效引導；車輛是否採用資料仍由 Carrot 版本、車型、設定及安全條件決定。
