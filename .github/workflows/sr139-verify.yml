@@ -1,0 +1,88 @@
+name: SR139 signed APK verification
+on:
+  push:
+    branches: [release/sr-tw]
+    paths: ['.github/workflows/sr139-verify.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify139:
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: variants/wide108-sr
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: variants/wide108-sr
+      - name: Verify successful build and exact artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat >/tmp/assert.json <<'PINNED'
+          {
+            "version": 139,
+            "source": "cf481c7fbeb37c6c27f7ec1d2805b28f4583f3dc",
+            "run": 53159615785,
+            "artifact": {
+              "id": 18410365189,
+              "sha256": "6601c71685ec0ce17e1ff83dd1335b80cf7ec34c183ca871808a6e879072dbcc"
+            },
+            "cert": "f98ebf831b2e746d4ca20d911abcca85228f5c11116c394145c7e87b7c97e7cb",
+            "current": {
+              "sha": "b3fc314b648795b9664cc794ef303ae59d0b64717084cd25dfdd74cfd1c69d9b",
+              "signature": "NGqMtuWP11MKl1JY/LsqOjjg0ebzw2dF7Mk5taHhoo7Zzp1hPbzwCQCFyBk3n4QxE1pMRs3dWhEJc06379o7Qt0DSHH+Y6vYDglvcGLDwq48LKaAFK/rNQfHv2zWS848Y52/opM7z0hhIuYtq0Cpc1+QRih948LEj9PZ+wX+55lafgE54tWiRThQW/4n/6NVNo/nuHjHy96kKvFlb2vjx22VSBXz1WqjY1fTZNKj315fUWevJ4FGsPs8KdDPQa3fKtXSSi21rwDvsF8eN7Fpz/82GYoI/vKel4Ty8mO10nBhkADbAT+Qt/1Or1D0Wpz6obBOvJgRZrGlJw5gkxpHuLCy5xlevZ9mhpy383PLkNb35GN6MCKXmvxHp90ISWf13XVxs7M765PLQUSFYiKNGwos3l3HfLFgb19v9DvHDs0sec8Rhb45Z1djfCXkTF7A3X9PVmnOE06JFygfQ536uq5wQyTWswgaSWSFEvSFO5lGFdZqr5h0WmLOoalXktis",
+              "requestSHA256": "545f292ce44b72acea3931e8411ef58b67459a5a8fb4fc19c2d8a526405ea796"
+            }
+          }
+          PINNED
+          readattr() { jq -er "$1" /tmp/assert.json; }
+          run=$(readattr .run)
+          source=$(readattr .source)
+          test "$source" = "$(git rev-parse HEAD^)"
+          git diff --exit-code "$source" HEAD -- .
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg sha "$source" '
+            .head_sha==$sha and .head_branch=="release/sr-tw" and .event=="push" and
+            .conclusion=="success" and .path==".github/workflows/wide108-sr.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$(readattr .artifact.id)" | jq -e --argjson run "$run" --arg digest "sha256:$(readattr .artifact.sha256)" '
+            .workflow_run.id==$run and .name=="sr-unsigned" and .expired==false and .digest==$digest'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$(readattr .artifact.id)/zip" > /tmp/build.zip
+          echo "$(readattr .artifact.sha256)  /tmp/build.zip" | sha256sum -c -
+          unzip -q /tmp/build.zip -d out
+          echo "$(readattr .current.sha)  out/unsigned.apk" | sha256sum -c -
+          (cd out && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Inspect package and verify offline signature without publishing
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("out/unsigned.apk") as z:
+              assert len(z.namelist())==len(set(z.namelist()))
+              html=z.read('assets/sr103.html').decode()
+              assert 'OBD' in html and 'C4' in html
+              from public139 import verify_public
+              verify_public(z)
+              assert 'com.google.android.geo.API_KEY'.encode('utf-16le') not in z.read('AndroidManifest.xml')
+              assert not any(key in html for key in ('GooglePanel116','GoogleKeySettings','GoogleKeyGate','API 金鑰','輸入金鑰'))
+              print('Public SR139 standalone navigation and absence of embedded map and credential fields confirmed')
+          PY
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          python3 external.py prepare >/tmp/sign-request.log
+          head -1 /tmp/sign-request.log
+          echo "$(jq -r .current.requestSHA256 /tmp/assert.json)  request.bin" | sha256sum -c -
+          java -cp "$bt/lib/apksigner.jar:." ExternalSigner out/unsigned.apk /tmp/signed.apk "$(jq -er .current.signature /tmp/assert.json)"
+          "$bt/apksigner" verify --min-sdk-version 31 --verbose --print-certs /tmp/signed.apk > /tmp/report
+          grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' /tmp/report
+          grep -F "Signer #1 certificate SHA-256 digest: $(jq -r .cert /tmp/assert.json)" /tmp/report
+          "$bt/zipalign" -P 16 -c 4 /tmp/signed.apk
+          echo "SR139_VERIFIED $(sha256sum /tmp/signed.apk | cut -d' ' -f1) $(stat -c %s /tmp/signed.apk)"
