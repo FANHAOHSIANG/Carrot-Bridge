@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   verify:
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == '6e5b77ddfe6d5dda215442f23e81a4510790654e'
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == 'ab5e89688cfd466374bd6eee1fe17d91ad32eded'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions: {}
@@ -43,9 +43,10 @@ jobs:
           set -euo pipefail
           git clone --quiet --depth 1 --recurse-submodules -b 1221 https://github.com/FANHAOHSIANG/openpilot.git checkout
           cd checkout
-          test "$(git rev-parse HEAD)" = '30692c4491c2cdc54f236006a68966fb42dc3db7'
+          test "$(git rev-parse HEAD)" = '63609e8d24f2b1c9a84c0ff44f9ca31a7f0c50a8'
           test -x launch_openpilot.sh
           bash -n launch_openpilot.sh
+          sha256sum launch_env.sh openpilot/common/version.h openpilot/system/hardware/tici/agnos*.json > ../manifest
           ./launch_openpilot.sh --prepare-only 2>../checkout.err || { tail -c 750 ../checkout.err; exit 1; }
           branch=test/c4-hud-upstream-candidate-20261221
           url=https://github.com/FANHAOHSIANG/openpilot-carrot.git
@@ -56,11 +57,12 @@ jobs:
           test "$(git config remote.origin.url)" = "$url"
           test "$(git rev-parse --abbrev-ref '@{upstream}')" = "origin/$branch"
           test "$(git rev-parse HEAD)" = "$(git ls-remote "$url" "refs/heads/$branch" | cut -f1)"
+          sha256sum --check ../manifest
           git diff --exit-code --quiet HEAD --
           echo "Verified unmodified HUD, tracking $branch at $(git rev-parse HEAD)"
   publish:
     needs: verify
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == '6e5b77ddfe6d5dda215442f23e81a4510790654e'
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == 'ab5e89688cfd466374bd6eee1fe17d91ad32eded'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     permissions:
