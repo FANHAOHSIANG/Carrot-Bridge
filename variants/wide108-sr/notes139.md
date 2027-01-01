@@ -1,6 +1,8 @@
 # SR139 公開版｜台灣離線地圖與車輛診斷
 
-開啟 SR 就能用台灣離線地圖搜尋地點、規劃路線。**沒有內嵌 Google 地圖，也沒有 API 金鑰輸入欄位。** 若要從 Google 地圖選點，可用「另開」切換到手機上的地圖 App，複製地點連結或座標後，回到 SR 點「貼上地點」並核對終點。
+**SR 離線導航與車況同步需要搭配 C4。** 請在 C4 上使用 [1221 HUD](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/c4-hud-upstream-candidate-20261221) 或 [長期 test](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/carrot-wip-upstream-20261104)，擇一即可。
+
+SR 可在手機或車機上顯示台灣離線地圖、搜尋地點。若要從 Google 地圖選點，可用「另開」切換到手機上的地圖 App，複製地點連結或座標後，回到 SR 點「貼上地點」並核對終點。
 
 ## 深色導航
 
@@ -18,6 +20,7 @@
 ## 安裝與配對
 
 - 已安裝公開 SR127 的使用者，可在停妥並結束導航後按「檢查更新」，依 Android 提示覆蓋安裝。首次安裝請下載下方的 Carrot-Bridge-wide139-SR-TW.apk。
+- 首次使用離線導航前，請讓手機或車機與 C4 連上同一個區域網路，在 SR 點「授權導航」，再到 C4 確認配對。依提示將台灣離線圖資下載到 C4，才能規劃路線。
 - OBD 讀值需要支援新版診斷的 C4。請在 Carrot Web 的藍牙頁面把相容的 ELM327 設為 OBD2，通電連線後即可讀取。未連線時保留可用的 CAN 資料。安裝此 APK 只會更新 SR。
 
 地圖 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（ODbL 1.0），資料來自 [Geofabrik Taiwan](https://download.geofabrik.de/asia/taiwan.html)。模型來自 [Ultralytics YOLO](https://github.com/ultralytics/ultralytics)（AGPL-3.0）。本版程式與建置方式位於本標籤的 variants/wide108-sr。
