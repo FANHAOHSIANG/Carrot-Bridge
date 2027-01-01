@@ -1,8 +1,8 @@
 # Carrot Bridge
 
-## Carrot Bridge SR139 台灣公開版
+## Carrot Bridge SR139 台灣公開正式版
 
-**SR 離線導航與車況同步需要搭配 C4。** 請在 C4 上使用 [1221 HUD](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/c4-hud-upstream-candidate-20261221) 或 [長期 test](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/carrot-wip-upstream-20261104)，擇一即可。
+**SR 離線導航與車況同步需要搭配 C4。** 建議使用 [1221 HUD](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/c4-hud-upstream-candidate-20261221) 搭配分支。已在使用 [長期 test](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/carrot-wip-upstream-20261104) 的使用者可繼續使用原分支。
 
 SR 可在手機或車機上顯示台灣離線地圖、搜尋地點。介面提供深淺配色、3D 車道與 C4／OBD 連線燈號，也可另開外部地圖 App。
 

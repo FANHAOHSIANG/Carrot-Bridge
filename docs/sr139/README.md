@@ -1,10 +1,10 @@
-# SR139 公開版｜台灣離線地圖與車輛診斷
+# SR139 公開正式版｜台灣離線地圖與車輛診斷
 
-[前往 SR139 公開版發行頁](https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/tag/carrot-bridge-sr-tw-v139)
+[前往 SR139 公開正式版發行頁](https://github.com/FANHAOHSIANG/Carrot-Bridge/releases/tag/carrot-bridge-sr-tw-v139)
 
 已安裝公開 SR127 的使用者，可在 App 內檢查更新並覆蓋安裝。
 
-**SR 離線導航與車況同步需要搭配 C4。** 請在 C4 上使用 [1221 HUD](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/c4-hud-upstream-candidate-20261221) 或 [長期 test](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/carrot-wip-upstream-20261104)，擇一即可。
+**SR 離線導航與車況同步需要搭配 C4。** 建議使用 [1221 HUD](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/c4-hud-upstream-candidate-20261221) 搭配分支。已在使用 [長期 test](https://github.com/FANHAOHSIANG/openpilot-carrot/tree/test/carrot-wip-upstream-20261104) 的使用者可繼續使用原分支。
 
 SR 可在手機或車機上顯示台灣離線地圖、搜尋地點。若要從 Google 地圖選點，可用「另開」切換到手機上的地圖 App，複製地點連結或座標後，回到 SR 點「貼上地點」並核對終點。
 
