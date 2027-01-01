@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   verify:
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == '985ea8c3f59694d6fd930c2d86c0339c1467502c'
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == 'dec46f2f31483c037fbe5003572b9d0fa13d4750'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions: {}
@@ -14,11 +14,13 @@ jobs:
       - name: Inspect the comma installer without executing it
         run: |
           set -euo pipefail
-          curl --proto '=https' --proto-redir '=https' -fLsS --retry 3 --max-time 90 -w '%{response_code} %{size_download}\n' https://installer.comma.ai/FANHAOHSIANG/1221 -o installer
+          curl -A 'AGNOSSetup-20.8' -H 'X-openpilot-device-type: mici' --proto '=https' --proto-redir '=https' -fLsS --retry 3 --max-time 90 -w '%{response_code} %{size_download}\n' https://installer.comma.ai/FANHAOHSIANG/1221 -o installer
           file installer
           python3 - <<'PY'
           import re, pathlib
           data = pathlib.Path("installer").read_bytes()
+          print("Format", data[:65] if len(data) < 200 else data[:4])
+          print("References", [m.group()[:85] for m in re.finditer(rb"[ -~]{0,12}(?:1221|fanhaohsiang)[ -~]{0,48}",data,re.I)][:8])
           assert data.startswith(b"\x7fELF\x02\x01") and int.from_bytes(data[18:20], 'little') == 183
           match = re.search(rb"https://github\.com/fanhaohsiang/openpilot(?:\.git)?(?=[\x00 ?])", data, re.I)
           assert match, "Check embedded GitHub URL"
@@ -48,7 +50,7 @@ jobs:
           echo "Verified unmodified HUD, tracking $branch at $(git rev-parse HEAD)"
   publish:
     needs: verify
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == '985ea8c3f59694d6fd930c2d86c0339c1467502c'
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == 'dec46f2f31483c037fbe5003572b9d0fa13d4750'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     permissions:
