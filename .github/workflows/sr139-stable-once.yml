@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   verify:
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == 'f3c92791f1632510333ed741de15ae8c3e810f78'
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == '6e5b77ddfe6d5dda215442f23e81a4510790654e'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions: {}
@@ -17,6 +17,12 @@ jobs:
           publicurl='https://installer.comma.ai/FANHAOHSIANG/1221'
           curl --proto '=https' --proto-redir '=https' -LsS --max-time 60 "$publicurl" -o browser
           python3 -c "import pathlib; b = pathlib.Path('browser').read_bytes(); print('Browser response', repr(b[:160]))"
+          for path in commaai/master FANHAOHSIANG/1221; do
+            for os in 20.8 21; do
+              curl -A "AGNOSSetup-$os" -H 'X-openpilot-device-type: mici' -LsS --max-time 60 -w "$path $os %{response_code} %{size_download}\\n" "https://installer.comma.ai/$path" -o testfile
+              python3 -c "import pathlib; f=pathlib.Path('testfile').read_bytes(); print('Format',repr(f[:4] if len(f)>512 else f[:180]))"
+            done
+          done
           curl -A 'AGNOSSetup-20.8' -H 'X-openpilot-device-type: mici' --proto '=https' --proto-redir '=https' -LsS --retry 3 --max-time 90 -w '%{response_code} %{size_download}\n' https://installer.comma.ai/FANHAOHSIANG/1221 -o installer
           file installer
           python3 - <<'PY'
@@ -54,7 +60,7 @@ jobs:
           echo "Verified unmodified HUD, tracking $branch at $(git rev-parse HEAD)"
   publish:
     needs: verify
-    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == 'f3c92791f1632510333ed741de15ae8c3e810f78'
+    if: github.repository == 'FANHAOHSIANG/Carrot-Bridge' && github.event.before == '6e5b77ddfe6d5dda215442f23e81a4510790654e'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     permissions:
